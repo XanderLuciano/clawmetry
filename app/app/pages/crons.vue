@@ -137,6 +137,8 @@ async function runJob(jobId: string): Promise<void> {
   try {
     const res = await postJson('/cron/run', cronCommandResponseSchema, input.data)
     handleCommand(res, 'Job triggered')
+  } catch (err: unknown) {
+    showFlash('err', err instanceof Error ? err.message : 'Request failed')
   } finally {
     busyKey.value = null
   }
@@ -153,6 +155,8 @@ async function toggleJob(job: CronJob, enabled: boolean): Promise<void> {
   try {
     const res = await postJson('/cron/toggle', cronCommandResponseSchema, input.data)
     handleCommand(res, enabled ? 'Job enabled' : 'Job disabled')
+  } catch (err: unknown) {
+    showFlash('err', err instanceof Error ? err.message : 'Request failed')
   } finally {
     busyKey.value = null
   }
@@ -173,6 +177,8 @@ async function killJob(jobId: string): Promise<void> {
       {}
     )
     handleCommand(res, 'Job killed')
+  } catch (err: unknown) {
+    showFlash('err', err instanceof Error ? err.message : 'Request failed')
   } finally {
     busyKey.value = null
   }
@@ -189,6 +195,8 @@ async function deleteJob(jobId: string): Promise<void> {
   try {
     const res = await postJson('/cron/delete', cronCommandResponseSchema, input.data)
     handleCommand(res, 'Job deleted')
+  } catch (err: unknown) {
+    showFlash('err', err instanceof Error ? err.message : 'Request failed')
   } finally {
     busyKey.value = null
   }
