@@ -3,7 +3,7 @@
 
 Goal
 ====
-Audit the ClawMetry Tokens tab end-to-end by driving real OpenClaw turns
+Audit the ClawScope Tokens tab end-to-end by driving real OpenClaw turns
 through the gateway with known token usage, waiting for the sync daemon
 to flush them into DuckDB, then asserting that every relevant dashboard
 endpoint + time window reports those tokens accurately.
@@ -20,7 +20,7 @@ Usage
     python3 scripts/accuracy_harness/tokens.py
 
     # Override
-    CLAWMETRY_URL=http://localhost:8903 \\
+    CLAWSCOPE_URL=http://localhost:8903 \\
       python3 scripts/accuracy_harness/tokens.py --messages 5 --message-text "Say PONG"
 
     # File drift issues on failure (default: print only)
@@ -409,7 +409,7 @@ def _format_tokens_issue_body(
         "",
         "### To reproduce",
         "```bash",
-        f"CLAWMETRY_URL={dashboard_url} \\",
+        f"CLAWSCOPE_URL={dashboard_url} \\",
         f"  python3 scripts/accuracy_harness/tokens.py \\",
         f"  --messages {len(ground.events)} --message-text 'Say PONG and nothing else.'",
         "```",
@@ -429,7 +429,7 @@ def parse_args() -> argparse.Namespace:
                    help=f"message body (default: {DEFAULT_MESSAGE_TEXT!r})")
     p.add_argument("--dashboard-url", type=str, default=None,
                    help="override dashboard URL (default: auto-detect 8900/8903/8905, "
-                        "or $CLAWMETRY_URL)")
+                        "or $CLAWSCOPE_URL)")
     p.add_argument("--openclaw-timeout", type=int, default=120,
                    help="seconds to wait per openclaw turn (default: 120)")
     p.add_argument("--file-issues", action="store_true",

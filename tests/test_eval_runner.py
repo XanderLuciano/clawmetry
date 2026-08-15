@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.eval_runner`` — Phase 1 LLM-as-judge (refs #1619).
+"""Tests for ``clawscope.eval_runner`` — Phase 1 LLM-as-judge (refs #1619).
 
 Six scenarios per the PRD:
   1. Score parsing (SCORE: 4 / REASON: ...)
@@ -31,8 +31,8 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 
-from clawmetry import eval_runner  # noqa: E402
-from clawmetry.eval_runner import (  # noqa: E402
+from clawscope import eval_runner  # noqa: E402
+from clawscope.eval_runner import (  # noqa: E402
     EvalRunner,
     DEFAULT_RUBRIC,
     DEFAULT_RUBRIC_YAML,
@@ -242,7 +242,7 @@ def test_judge_failure_returns_null_score_and_logs(caplog):
     runner = EvalRunner(store=store)
     def _exploding_judge(model, prompt, *, timeout):
         raise RuntimeError("judge offline")
-    with caplog.at_level("WARNING", logger="clawmetry.eval_runner"):
+    with caplog.at_level("WARNING", logger="clawscope.eval_runner"):
         res = runner.score_session("s-1", judge_call=_exploding_judge)
     assert res is not None
     assert res.score is None
@@ -280,9 +280,9 @@ def test_score_persists_when_judge_succeeds():
 
 def test_eval_summary_avg_matches_persisted_scores(tmp_path, monkeypatch):
     db_path = tmp_path / "clawmetry.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
     # Force module-level singletons to re-init against the tmp path.
-    from clawmetry import local_store
+    from clawscope import local_store
     monkeypatch.setattr(local_store, "DB_PATH", db_path)
     monkeypatch.setattr(local_store, "_STORE", None, raising=False)
     store = local_store.LocalStore()
@@ -317,7 +317,7 @@ def test_eval_summary_avg_matches_persisted_scores(tmp_path, monkeypatch):
 def test_runner_extracts_v3_prompt_submitted_and_model_completed():
     """Bug-class gate per ``feedback_synthetic_tests_missed_real_event_shape``.
     Runner MUST handle ``prompt.submitted`` (v3) and ``model.completed``
-    (v3) shapes — earlier ClawMetry fast-paths silently returned zeros
+    (v3) shapes — earlier ClawScope fast-paths silently returned zeros
     because they only knew the synthetic ``message`` shape.
     """
     store = _FakeStore(_events_v3_shape())
@@ -339,7 +339,7 @@ def test_runner_extracts_v3_prompt_submitted_and_model_completed():
 
 
 def test_disabled_env_var_short_circuits(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_EVALS_ENABLED", "0")
+    monkeypatch.setenv("CLAWSCOPE_EVALS_ENABLED", "0")
     store = _FakeStore(_events_v3_shape())
     runner = EvalRunner(store=store)
     res = runner.score_session(
@@ -352,7 +352,7 @@ def test_disabled_env_var_short_circuits(monkeypatch):
 
 
 def test_enabled_by_default_when_env_unset(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_EVALS_ENABLED", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_EVALS_ENABLED", raising=False)
     assert eval_runner.is_enabled() is True
 
 

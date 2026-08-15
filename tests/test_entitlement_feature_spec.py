@@ -43,11 +43,11 @@ _SPEC_KEYS = {
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir so no
-    real ~/.clawmetry/license.key or cloud_plan.json leaks in. Enforcement off
+    real ~/.clawscope/license.key or cloud_plan.json leaks in. Enforcement off
     by default (grace mode)."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -190,7 +190,7 @@ def test_grace_locks_nothing(ent):
 
 
 def test_enforce_oss_locks_every_paid_feature(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     for fid in ent.FREE_FEATURES:
         row = ent.feature_spec(fid)
@@ -204,8 +204,8 @@ def test_enforce_oss_locks_every_paid_feature(ent, monkeypatch):
 
 
 def test_enforce_cloud_pro_unlocks_paid_but_not_enterprise(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro"}))
     ent.invalidate()

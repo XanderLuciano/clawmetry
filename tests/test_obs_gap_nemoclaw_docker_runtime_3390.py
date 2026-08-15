@@ -4,7 +4,7 @@ into DetectResult.meta as dockerRuntimeDown.
 import shutil
 import subprocess
 
-from clawmetry.adapters.openclaw import _is_docker_runtime_down
+from clawscope.adapters.openclaw import _is_docker_runtime_down
 
 
 def test_docker_down_when_info_fails(monkeypatch):

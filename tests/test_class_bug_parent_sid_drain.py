@@ -28,7 +28,7 @@ The 2 per-session-only sites (no rollup)
   walks back from an anchor to the nearest preceding ``prompt.submitted``
   in the SAME LLM call; rolling parent+child would mix two unrelated
   call chains. Test enforces no-rollup so the timeline can't regress.
-* ``clawmetry/local_store.py::query_context_window_peek`` — context-anatomy
+* ``clawscope/local_store.py::query_context_window_peek`` — context-anatomy
   gauge for the LIVE prompt context of one conversation. A child has its
   own context window; rolling would surface the child's most-recent
   context as the parent's.
@@ -57,14 +57,14 @@ def app(tmp_path, monkeypatch):
     routes/brain blueprints rooted at a tmp_path DuckDB.
 
     Matches the isolation pattern from ``test_subagent_attribution_v3.py``:
-    sets CLAWMETRY_LOCAL_STORE_PATH, reloads the store + routes, and
+    sets CLAWSCOPE_LOCAL_STORE_PATH, reloads the store + routes, and
     monkey-patches ``_read_discovery`` so the test never proxies to a
     contributor's running daemon."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)

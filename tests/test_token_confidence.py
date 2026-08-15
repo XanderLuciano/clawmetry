@@ -1,4 +1,4 @@
-"""Unit tests for ``clawmetry/token_confidence.py`` (issue #563)."""
+"""Unit tests for ``clawscope/token_confidence.py`` (issue #563)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from clawmetry.token_confidence import (
+from clawscope.token_confidence import (
     annotate_events,
     extract_token_confidence,
 )

@@ -2,7 +2,7 @@
 ``GET /api/entitlement/required-tier`` and
 ``GET /api/entitlement/lock-reason``.
 
-The Python helpers :func:`clawmetry.entitlements.min_tier_for_node_count` and
+The Python helpers :func:`clawscope.entitlements.min_tier_for_node_count` and
 :meth:`Entitlement.lock_reason(kind="nodes")` are pinned in
 ``tests/test_entitlements_min_tier_nodes.py`` and
 ``tests/test_entitlement_lock_reason_nodes.py``. This file pins the HTTP
@@ -25,9 +25,9 @@ def client(monkeypatch, tmp_path):
     """Flask test client wired with bp_entitlement and a clean HOME so the
     resolver collapses to OSS-free deterministically. Mirrors the fixture in
     ``tests/test_entitlement_required_tier_capacity.py``."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -215,8 +215,8 @@ def test_enforce_two_nodes_marks_not_allowed(client, monkeypatch):
     """Under enforce, an OSS install at 2 nodes (over the single-node grant)
     sees ``allowed=False`` -- the gate axis is wired through, just inert in
     grace."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    import clawmetry.entitlements as e
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    import clawscope.entitlements as e
 
     e.invalidate()
     d = client.get("/api/entitlement/required-tier?nodes=2").get_json()
@@ -228,8 +228,8 @@ def test_enforce_two_nodes_marks_not_allowed(client, monkeypatch):
 def test_enforce_lock_reason_two_nodes_returns_reason(client, monkeypatch):
     """Under enforce, lock-reason on 2 nodes returns the rendered string
     naming the overflow count, the cap, and the unlock tier."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    import clawmetry.entitlements as e
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    import clawscope.entitlements as e
 
     e.invalidate()
     d = client.get("/api/entitlement/lock-reason?nodes=2").get_json()

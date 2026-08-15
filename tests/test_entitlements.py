@@ -1,9 +1,9 @@
-"""Tests for clawmetry/entitlements.py — open-core entitlement resolution.
+"""Tests for clawscope/entitlements.py — open-core entitlement resolution.
 
 Validates the grace-vs-enforce behaviour, the free/paid runtime split,
 graceful fallback on bad input, and the /api/entitlement JSON shape.
 
-The headline invariant: with no license + no cloud plan + no CLAWMETRY_ENFORCE,
+The headline invariant: with no license + no cloud plan + no CLAWSCOPE_ENFORCE,
 the resolver returns OSS-free in GRACE mode where every allows_* check passes,
 so wiring the gate in changes no behaviour.
 """
@@ -19,11 +19,11 @@ import pytest
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir so no
-    real ~/.clawmetry/license.key or cloud_plan.json leaks in. Enforcement off
+    real ~/.clawscope/license.key or cloud_plan.json leaks in. Enforcement off
     by default."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)  # re-expand ~ against the patched HOME
     e.invalidate()
@@ -60,7 +60,7 @@ def test_available_runtimes_grace_shows_all(ent):
 
 
 def test_enforce_blocks_paid_runtime(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     assert en.grace is False
     assert en.tier == ent.TIER_OSS
@@ -72,17 +72,17 @@ def test_enforce_blocks_paid_runtime(ent, monkeypatch):
 
 
 def test_available_runtimes_enforced_oss_is_free_only(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     assert ent.available_runtimes() == sorted(ent.FREE_RUNTIMES)
 
 
 def test_is_enforced_env_parsing(ent, monkeypatch):
     for v in ("1", "true", "YES", "On"):
-        monkeypatch.setenv("CLAWMETRY_ENFORCE", v)
+        monkeypatch.setenv("CLAWSCOPE_ENFORCE", v)
         assert ent.is_enforced() is True
     for v in ("0", "false", "", "no"):
-        monkeypatch.setenv("CLAWMETRY_ENFORCE", v)
+        monkeypatch.setenv("CLAWSCOPE_ENFORCE", v)
         assert ent.is_enforced() is False
 
 
@@ -106,7 +106,7 @@ def test_nemo_governance_is_a_free_feature(ent):
 
 
 def test_cloud_plan_cache_grants_tier(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro", "node_limit": 10, "expiry": None}))
     en = ent.get_entitlement(force=True)
@@ -117,8 +117,8 @@ def test_cloud_plan_cache_grants_tier(ent, tmp_path):
 
 
 def test_expired_cloud_plan_blocks_when_enforced(ent, tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro", "node_limit": 5, "expiry": time.time() - 60}))
     en = ent.get_entitlement(force=True)
@@ -130,7 +130,7 @@ def test_expired_cloud_plan_blocks_when_enforced(ent, tmp_path, monkeypatch):
 
 
 def test_corrupt_cloud_plan_falls_back_to_oss(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text("{not valid json")
     en = ent.get_entitlement(force=True)
@@ -173,7 +173,7 @@ def test_to_dict_retention_days_matches_tier(ent, monkeypatch, tmp_path, plan, e
     silent retention-cap change in the table now breaks the API contract too,
     not just the method.
     """
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": plan, "node_limit": 1, "expiry": None}))
     d = ent.get_entitlement(force=True).to_dict()
@@ -204,7 +204,7 @@ def test_runtime_catalog_grace_locks_nothing(ent):
 
 
 def test_runtime_catalog_enforced_oss_locks_paid(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     cat = {r["id"]: r for r in ent.runtime_catalog()}
     # Free stays free + allowed.
@@ -260,7 +260,7 @@ def test_paid_runtimes_exact_membership(ent):
 
 def test_all_paid_runtimes_blocked_on_oss_enforced(ent, monkeypatch):
     """Every entry in PAID_RUNTIMES is denied for an OSS install once enforced."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     assert en.grace is False
     for rt in ent.PAID_RUNTIMES:
@@ -272,9 +272,9 @@ def test_all_paid_runtimes_blocked_on_oss_enforced(ent, monkeypatch):
 
 def test_paid_runtimes_allowed_on_paid_tiers_enforced(ent, monkeypatch, tmp_path):
     """Every paid runtime is allowed on trial / pro / cloud_pro even with
-    CLAWMETRY_ENFORCE=1 — the gate must pass for legitimate subscribers."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    CLAWSCOPE_ENFORCE=1 — the gate must pass for legitimate subscribers."""
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     for tier in (ent.TIER_TRIAL, ent.TIER_PRO, ent.TIER_CLOUD_PRO):
         cache.write_text(json.dumps({"plan": tier, "node_limit": 1, "expiry": None}))
@@ -474,7 +474,7 @@ def test_upgrade_diff_oss_to_enterprise_adds_enterprise_features(ent):
 
 
 def test_upgrade_diff_starter_to_pro_adds_only_pro_only_features(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_STARTER, "node_limit": 1,
                                  "expiry": None}))
@@ -486,7 +486,7 @@ def test_upgrade_diff_starter_to_pro_adds_only_pro_only_features(ent, tmp_path):
 
 
 def test_upgrade_diff_pro_to_enterprise_adds_only_enterprise_features(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_PRO, "node_limit": 1,
                                  "expiry": None}))
@@ -498,7 +498,7 @@ def test_upgrade_diff_pro_to_enterprise_adds_only_enterprise_features(ent, tmp_p
 
 
 def test_upgrade_diff_same_tier_is_empty(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_PRO, "node_limit": 1,
                                  "expiry": None}))
@@ -543,7 +543,7 @@ def test_upgrade_diff_case_insensitive_target(ent):
 
 
 def test_downgrade_diff_pro_to_starter_loses_only_pro_only_features(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_PRO, "node_limit": 1,
                                  "expiry": None}))
@@ -560,7 +560,7 @@ def test_downgrade_diff_pro_to_starter_loses_only_pro_only_features(ent, tmp_pat
 
 
 def test_downgrade_diff_enterprise_to_pro_loses_only_enterprise_features(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_ENTERPRISE, "node_limit": 1,
                                  "expiry": None}))
@@ -574,7 +574,7 @@ def test_downgrade_diff_enterprise_to_pro_loses_only_enterprise_features(ent, tm
 def test_downgrade_diff_pro_to_oss_loses_all_paid(ent, tmp_path):
     """The enforce-flip preview: when grace ends, a Pro install dropping to
     OSS-free loses every paid feature and every paid runtime in one shot."""
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_PRO, "node_limit": 1,
                                  "expiry": None}))
@@ -585,7 +585,7 @@ def test_downgrade_diff_pro_to_oss_loses_all_paid(ent, tmp_path):
 
 
 def test_downgrade_diff_starter_to_oss_loses_starter_features_and_paid_runtimes(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_STARTER, "node_limit": 1,
                                  "expiry": None}))
@@ -612,7 +612,7 @@ def test_downgrade_diff_oss_to_anywhere_is_empty(ent):
 
 
 def test_downgrade_diff_same_tier_is_empty(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_PRO, "node_limit": 1,
                                  "expiry": None}))
@@ -625,7 +625,7 @@ def test_downgrade_diff_same_tier_is_empty(ent, tmp_path):
 def test_downgrade_diff_higher_tier_target_is_empty(ent, tmp_path):
     """Asking what a *higher* tier would 'remove' is a no-op: the diff is the
     strict REMOVE list, so nothing should appear."""
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_STARTER, "node_limit": 1,
                                  "expiry": None}))
@@ -638,7 +638,7 @@ def test_downgrade_diff_higher_tier_target_is_empty(ent, tmp_path):
 def test_downgrade_diff_lost_features_never_includes_free(ent, tmp_path):
     """Free features survive every downgrade (they are in every tier's grant);
     the REMOVE list must never claim a free feature is lost."""
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_PRO, "node_limit": 1,
                                  "expiry": None}))
@@ -648,7 +648,7 @@ def test_downgrade_diff_lost_features_never_includes_free(ent, tmp_path):
 
 
 def test_downgrade_diff_lost_runtimes_never_includes_free(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_PRO, "node_limit": 1,
                                  "expiry": None}))
@@ -674,7 +674,7 @@ def test_downgrade_diff_empty_and_none_targets_are_safe(ent):
 
 
 def test_downgrade_diff_case_insensitive_target(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_PRO, "node_limit": 1,
                                  "expiry": None}))
@@ -687,7 +687,7 @@ def test_downgrade_diff_case_insensitive_target(ent, tmp_path):
 
 
 def test_downgrade_diff_module_helper_resolves_current(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_PRO, "node_limit": 1,
                                  "expiry": None}))
@@ -714,7 +714,7 @@ def test_downgrade_diff_is_inverse_of_upgrade_diff_oss_pro(ent, tmp_path):
     must equal the features removed on the way back down Pro->OSS (and same
     for runtimes). Pins the symmetry so a future shuffle of one half cannot
     silently diverge from the other."""
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": ent.TIER_CLOUD_PRO, "node_limit": 1,
                                  "expiry": None}))
@@ -726,11 +726,11 @@ def test_downgrade_diff_is_inverse_of_upgrade_diff_oss_pro(ent, tmp_path):
     assert set(down["lost_runtimes"]) == set(up["added_runtimes"])
 
 
-# ── CLAWMETRY_ENFORCE_AT (grace countdown) ────────────────────────────────────
+# ── CLAWSCOPE_ENFORCE_AT (grace countdown) ────────────────────────────────────
 
 
 def test_enforce_at_unset_is_none(ent, monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE_AT", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE_AT", raising=False)
     assert ent.enforce_at_epoch() is None
     en = ent.get_entitlement(force=True)
     assert en.grace_remaining_days() is None
@@ -744,7 +744,7 @@ def test_enforce_at_iso_date_future(ent, monkeypatch):
     future = time.time() + 30 * 86400
     from datetime import datetime, timezone
     iso = datetime.fromtimestamp(future, tz=timezone.utc).date().isoformat()
-    monkeypatch.setenv("CLAWMETRY_ENFORCE_AT", iso)
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE_AT", iso)
     at = ent.enforce_at_epoch()
     assert at is not None
     en = ent.get_entitlement(force=True)
@@ -758,14 +758,14 @@ def test_enforce_at_iso_date_future(ent, monkeypatch):
 
 def test_enforce_at_epoch_seconds_accepted(ent, monkeypatch):
     future = time.time() + 7 * 86400
-    monkeypatch.setenv("CLAWMETRY_ENFORCE_AT", str(int(future)))
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE_AT", str(int(future)))
     en = ent.get_entitlement(force=True)
     assert en.grace_remaining_days() in (6, 7)
     assert en.to_dict()["enforce_at"] == pytest.approx(float(int(future)))
 
 
 def test_enforce_at_iso_datetime_z_suffix(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE_AT", "2099-01-01T00:00:00Z")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE_AT", "2099-01-01T00:00:00Z")
     en = ent.get_entitlement(force=True)
     d = en.to_dict()
     assert d["enforce_at"] is not None
@@ -774,7 +774,7 @@ def test_enforce_at_iso_datetime_z_suffix(ent, monkeypatch):
 
 
 def test_enforce_at_past_clamps_to_zero(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE_AT", "2000-01-01")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE_AT", "2000-01-01")
     en = ent.get_entitlement(force=True)
     assert en.grace_remaining_days() == 0
     d = en.to_dict()
@@ -783,7 +783,7 @@ def test_enforce_at_past_clamps_to_zero(ent, monkeypatch):
 
 
 def test_enforce_at_malformed_is_graceful(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE_AT", "not-a-date")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE_AT", "not-a-date")
     assert ent.enforce_at_epoch() is None
     en = ent.get_entitlement(force=True)
     d = en.to_dict()
@@ -794,8 +794,8 @@ def test_enforce_at_malformed_is_graceful(ent, monkeypatch):
 
 def test_enforce_at_independent_of_enforce_flag(ent, monkeypatch):
     """Setting the countdown env var must NOT flip grace -> enforce."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE_AT", "2099-01-01")
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE_AT", "2099-01-01")
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     en = ent.get_entitlement(force=True)
     assert en.grace is True
     assert en.allows_runtime("claude_code") is True
@@ -808,7 +808,7 @@ def test_appjs_teaser_wiring():
     server flag + JS consumer must move together."""
     import os
     appjs = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                         "clawmetry", "static", "js", "app.js")
+                         "clawscope", "static", "js", "app.js")
     src = open(appjs).read()
     i = src.find("async function _cmLoadRuntimeCatalog")
     assert i != -1

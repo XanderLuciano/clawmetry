@@ -2,15 +2,15 @@
 
 OpenClaw PR #95030 added an identity ``target`` field to session and event
 transcript records so consumers can identify which agent/session context a
-transcript belongs to.  ClawMetry was not reading it: ``list_sessions()``
+transcript belongs to.  ClawScope was not reading it: ``list_sessions()``
 never placed it in ``Session.extra`` and the ``list_events()`` blob parser
 did not extract it from the event data.
 """
 
 import json
 
-from clawmetry.adapters.openclaw import OpenClawAdapter
-import clawmetry.adapters.openclaw as ocmod
+from clawscope.adapters.openclaw import OpenClawAdapter
+import clawscope.adapters.openclaw as ocmod
 
 
 class _FakeDash:
@@ -61,7 +61,7 @@ def test_list_events_surfaces_identity_target(monkeypatch):
             # id, event_type, ts, model, token_count, data, agent_id, node_id
             return [("e1", "message", "0", None, 0, data, "main", None)]
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     monkeypatch.setattr(ls, "get_store", lambda read_only=True: _FakeStore())
 
     events = OpenClawAdapter().list_events("sess-1", limit=10)
@@ -78,7 +78,7 @@ def test_list_events_surfaces_identity_target_camelcase(monkeypatch):
         def _fetch(self, sql, params):
             return [("e2", "message", "0", None, 0, data, "main", None)]
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     monkeypatch.setattr(ls, "get_store", lambda read_only=True: _FakeStore())
 
     events = OpenClawAdapter().list_events("sess-2", limit=10)

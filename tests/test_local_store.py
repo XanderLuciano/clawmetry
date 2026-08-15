@@ -1,4 +1,4 @@
-"""Tests for clawmetry.local_store — the local SQLite event store (#958)."""
+"""Tests for clawscope.local_store — the local SQLite event store (#958)."""
 
 from __future__ import annotations
 
@@ -19,12 +19,12 @@ def store(tmp_path, monkeypatch):
     """Fresh isolated store per test. We rebind the module-level paths/knobs
     before importing so a) every test gets its own DuckDB file and b) the
     flusher is fast enough that ingest→assert doesn't sleep all day."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     # Force a fresh import so the env vars take effect AND so module-level
     # singletons from previous tests don't leak.
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     s = ls.LocalStore()
     s.start()
@@ -272,7 +272,7 @@ def test_health_reports_size_and_count(store):
     # (was 6 at #1007, drifted to 9 by #1626; #1627). Reading the constant
     # lets the assertion auto-track future bumps while still catching the
     # "schema_version reported wrong" class of bug.
-    from clawmetry.local_store import SCHEMA_VERSION
+    from clawscope.local_store import SCHEMA_VERSION
     assert h["schema_version"] == SCHEMA_VERSION
     assert h["ring_depth"] == 0
     assert h["ring_dropped_total"] == 0
@@ -313,10 +313,10 @@ def test_vacuum_prunes_oldest_when_over_cap(store):
 
 def test_data_survives_restart(tmp_path, monkeypatch):
     """Stop the store, re-open it, verify data is still there."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     s1 = ls.LocalStore()
     s1.start()
@@ -338,11 +338,11 @@ def test_data_survives_restart(tmp_path, monkeypatch):
 def test_ring_overflow_increments_dropped_counter(monkeypatch, tmp_path):
     """If a producer sustained-floods past RING_MAX, oldest events drop and
     we count it. Disable the flusher so the ring actually fills."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.db"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "60")  # effectively off
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1000000")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_RING_MAX", "5")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.db"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "60")  # effectively off
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1000000")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_RING_MAX", "5")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     s = ls.LocalStore()
     # Don't start the flusher.
@@ -359,8 +359,8 @@ def test_ring_overflow_increments_dropped_counter(monkeypatch, tmp_path):
 def test_read_only_mode_skips_migration_and_flusher(tmp_path, monkeypatch):
     """RO LocalStore opens the DB without writing (no migration, no flusher).
     Required so the dashboard process can attach to a daemon-owned file."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # First open RW to materialise the schema
     rw = ls.LocalStore(read_only=False)
@@ -387,8 +387,8 @@ def test_get_store_ro_after_rw_returns_writer(tmp_path, monkeypatch):
     """Same-process: get_store(read_only=True) shares the writer's connection
     when one already exists (DuckDB rejects an RO handle next to an RW one
     in the same process)."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    import clawscope.local_store as ls
     importlib.reload(ls)
     ls._reset_singleton_for_tests()
     writer = ls.get_store(read_only=False)
@@ -400,9 +400,9 @@ def test_get_store_ro_after_rw_returns_writer(tmp_path, monkeypatch):
 def test_get_store_ro_first_isolated(tmp_path, monkeypatch):
     """When a process only ever reads (typical dashboard-only-mode), the RO
     singleton stands alone."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
     # Bootstrap the file by writing then closing (mimics daemon having run earlier)
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     seed = ls.LocalStore(read_only=False)
     seed.start()
@@ -817,17 +817,17 @@ def test_query_session_errors_edge(store):
     assert store.query_session_errors("") == []
 
 
-# ── exclude_daemon: keep ClawMetry's own diagnostics out of the agent feed ──
+# ── exclude_daemon: keep ClawScope's own diagnostics out of the agent feed ──
 
 def test_query_events_exclude_daemon(store):
-    """exclude_daemon drops agent_id='clawmetry-daemon' / event_type='daemon.*'
+    """exclude_daemon drops agent_id='clawscope-daemon' / event_type='daemon.*'
     at the SQL level so a noisy/erroring daemon can't bury real agent events
     inside the fetch limit window (the Brain feed depends on this)."""
     store.ingest(_ev(id="real-1", agent_id="main", event_type="tool_call",
                      session_id="sess-real"))
-    store.ingest(_ev(id="daemon-err", agent_id="clawmetry-daemon",
+    store.ingest(_ev(id="daemon-err", agent_id="clawscope-daemon",
                      event_type="daemon.error", session_id=""))
-    store.ingest(_ev(id="daemon-metric", agent_id="clawmetry-daemon",
+    store.ingest(_ev(id="daemon-metric", agent_id="clawscope-daemon",
                      event_type="daemon.metric", session_id=""))
     _wait_for_flush(store)
 

@@ -1,4 +1,4 @@
-"""Tests for the tier catalogue helpers in clawmetry/entitlements.py.
+"""Tests for the tier catalogue helpers in clawscope/entitlements.py.
 
 Pins:
 
@@ -27,11 +27,11 @@ import pytest
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir so no
-    real ~/.clawmetry/license.key or cloud_plan.json leaks in. Enforcement off
+    real ~/.clawscope/license.key or cloud_plan.json leaks in. Enforcement off
     by default (grace mode)."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -205,8 +205,8 @@ def test_tier_catalog_runtimes_are_sorted(ent):
 
 def test_tier_catalog_marks_active_paid_tier_when_license_resolves(ent, monkeypatch, tmp_path):
     """A cloud-plan cache file lights up the matching tier as current."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro", "node_limit": 3}))
     ent.invalidate()

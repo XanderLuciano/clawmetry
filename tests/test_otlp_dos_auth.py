@@ -8,7 +8,7 @@ Two bugs:
     `MAX_CONTENT_LENGTH` -> a few-KB gzip bomb OOM'd the daemon.
 
 Fix: gate `/v1/*` like `/api/*` (loopback trusted, non-loopback needs the
-gateway token, opt out with CLAWMETRY_OTLP_ALLOW_UNAUTH=1); bound gzip output
+gateway token, opt out with CLAWSCOPE_OTLP_ALLOW_UNAUTH=1); bound gzip output
 with `_gunzip_bounded`; set `MAX_CONTENT_LENGTH`.
 """
 import gzip
@@ -49,7 +49,7 @@ def test_max_content_length_is_capped():
 
 def test_otlp_rejected_from_network_without_token(monkeypatch):
     monkeypatch.setattr(dashboard, "GATEWAY_TOKEN", "secret-token", raising=False)
-    monkeypatch.delenv("CLAWMETRY_OTLP_ALLOW_UNAUTH", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_OTLP_ALLOW_UNAUTH", raising=False)
     with dashboard.app.test_request_context(
         "/v1/metrics", method="POST", environ_base={"REMOTE_ADDR": "203.0.113.9"}
     ):
@@ -68,7 +68,7 @@ def test_otlp_allowed_from_loopback(monkeypatch):
 
 def test_otlp_allowed_with_explicit_optout(monkeypatch):
     monkeypatch.setattr(dashboard, "GATEWAY_TOKEN", "secret-token", raising=False)
-    monkeypatch.setenv("CLAWMETRY_OTLP_ALLOW_UNAUTH", "1")
+    monkeypatch.setenv("CLAWSCOPE_OTLP_ALLOW_UNAUTH", "1")
     with dashboard.app.test_request_context(
         "/v1/metrics", method="POST", environ_base={"REMOTE_ADDR": "203.0.113.9"}
     ):
@@ -77,7 +77,7 @@ def test_otlp_allowed_with_explicit_optout(monkeypatch):
 
 def test_otlp_allowed_from_network_with_valid_token(monkeypatch):
     monkeypatch.setattr(dashboard, "GATEWAY_TOKEN", "secret-token", raising=False)
-    monkeypatch.delenv("CLAWMETRY_OTLP_ALLOW_UNAUTH", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_OTLP_ALLOW_UNAUTH", raising=False)
     with dashboard.app.test_request_context(
         "/v1/metrics", method="POST",
         headers={"Authorization": "Bearer secret-token"},

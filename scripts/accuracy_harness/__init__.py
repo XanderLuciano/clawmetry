@@ -1,4 +1,4 @@
-"""Accuracy harness — synthetic ground-truth verifiers for ClawMetry features.
+"""Accuracy harness — synthetic ground-truth verifiers for ClawScope features.
 
 Tokens-first proof-of-concept (PR #TBD). The shape established here
 (`drive ground truth → wait for flush → query every window → diff →

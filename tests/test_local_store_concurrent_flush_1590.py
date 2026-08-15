@@ -59,11 +59,11 @@ import pytest
 
 def _make_store(tmp_path, monkeypatch, *, flush_secs="0.001",
                 flush_batch="1000"):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH",
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH",
                        str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", flush_secs)
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", flush_batch)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", flush_secs)
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", flush_batch)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     return ls.get_store(), ls
 

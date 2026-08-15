@@ -8,7 +8,7 @@ the lookups leak the key into any public surface.
 
 Priority:
   1. ``ANTHROPIC_API_KEY`` env var
-  2. ``anthropic_api_key`` in ``~/.openclaw/.clawmetry/insights_config.json``
+  2. ``anthropic_api_key`` in ``~/.openclaw/.clawscope/insights_config.json``
   3. ``apiKey``/``api_key``/``key``/``token`` in
      ``~/.openclaw/openclaw.json`` under ``plugins.entries.anthropic``,
      ``providers.anthropic``, or ``auth.profiles."anthropic:api-key"``
@@ -44,7 +44,7 @@ def test_env_var_wins(monkeypatch, tmp_path):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-env-wins")
 
     # Even with an insights config key on disk the env var must win.
-    cfg_dir = tmp_path / ".openclaw" / ".clawmetry"
+    cfg_dir = tmp_path / ".openclaw" / ".clawscope"
     cfg_dir.mkdir(parents=True)
     (cfg_dir / "insights_config.json").write_text(
         json.dumps({"anthropic_api_key": "sk-ant-config-loses"})
@@ -58,7 +58,7 @@ def test_env_var_wins(monkeypatch, tmp_path):
 def test_insights_config_key_picked_up(monkeypatch, tmp_path):
     advisor = _fresh_advisor(monkeypatch, tmp_path)
 
-    cfg_dir = tmp_path / ".openclaw" / ".clawmetry"
+    cfg_dir = tmp_path / ".openclaw" / ".clawscope"
     cfg_dir.mkdir(parents=True)
     (cfg_dir / "insights_config.json").write_text(
         json.dumps({"anthropic_api_key": "sk-ant-from-insights"})

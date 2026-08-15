@@ -37,14 +37,14 @@ def overview_app(tmp_path, monkeypatch):
     from a previous test can't leak in via the module-level cache. We also
     short-circuit the daemon HTTP proxy (``local_store_via_daemon``) so the
     test never accidentally talks to a live developer daemon and reads the
-    real ``~/.clawmetry/events.duckdb`` instead of our tmp file.
+    real ``~/.clawscope/events.duckdb`` instead of our tmp file.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Reload local_query AFTER local_store so its in-memory caches start fresh
     # and so we can monkeypatch the daemon proxy to a no-op (forces tests to

@@ -3,10 +3,10 @@
 Headroom (chopratejas/headroom) earns the right to claim "compression-safe" by
 running needle-retention / UUID-retrieval / anomaly-preservation evals: prove the
 pipeline never silently drops the one token that mattered. This suite ports that
-rigor to ClawMetry's two cost-intelligence surfaces and hardens them against
+rigor to ClawScope's two cost-intelligence surfaces and hardens them against
 regressions:
 
-  * CCR reversible payload compression (``clawmetry/ccr.py``, #2843) — must be
+  * CCR reversible payload compression (``clawscope/ccr.py``, #2843) — must be
     byte-for-byte lossless, so a critical needle buried in a 100 KB tool result
     survives compress -> store -> decompress exactly.
   * The cache-risk / compression-potential METRICS (``proxy.scan_volatile_content``
@@ -26,9 +26,9 @@ Tiers (the CI gate is graduated, cheapest first):
 """
 import json
 
-import clawmetry.ccr as ccr
-import clawmetry.proxy as proxy
-import clawmetry.sync as sync
+import clawscope.ccr as ccr
+import clawscope.proxy as proxy
+import clawscope.sync as sync
 
 
 # ── Fixtures: a known needle, UUID and anomaly buried in bulk content ─────────

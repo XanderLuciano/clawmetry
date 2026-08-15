@@ -27,7 +27,7 @@ import time
 from datetime import datetime
 
 from flask import Blueprint, jsonify, request
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 
 bp_components = Blueprint('components', __name__)
 
@@ -156,7 +156,7 @@ def _try_local_store_component_tool(name: str):
     """Tier-1 DuckDB fast path for /api/component/tool/<name>.
 
     Pulls today's ``message`` / ``assistant`` rows from the local store
-    (the actual OpenClaw event types — see ``clawmetry/sync.py:1375``),
+    (the actual OpenClaw event types — see ``clawscope/sync.py:1375``),
     walks the ``message.content[]`` blocks for ``toolCall`` / ``tool_use``
     entries, filters by the tool family for ``name`` (per ``_TOOL_MAP``),
     and shapes them into the same response the legacy JSONL parser
@@ -213,7 +213,7 @@ def _try_local_store_component_tool(name: str):
     # daemon is the gatekeeper.
     if not rows:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             for et in _TOOL_HOST_EVENT_TYPES:
                 try:
@@ -299,7 +299,7 @@ def api_component_tool(name):
     if name in _api_tool_cache and (now - _api_tool_cache_time.get(name, 0)) < 15:
         return jsonify(_api_tool_cache[name])
 
-    # Tier-1 DuckDB fast path — opt-in via CLAWMETRY_LOCAL_STORE_READ=1.
+    # Tier-1 DuckDB fast path — opt-in via CLAWSCOPE_LOCAL_STORE_READ=1.
     # Falls through to legacy JSONL parser when flag is unset, store is
     # empty, or no matching events for `name`.
     if is_local_store_read_enabled():
@@ -656,7 +656,7 @@ def _try_local_store_component_runtime():
         from routes.local_query import local_store_via_daemon
         snaps = local_store_via_daemon("query_system_snapshots", kind="system", limit=1)
         if snaps is None:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             snaps = store.query_system_snapshots(kind="system", limit=1)
     except Exception:
@@ -1254,7 +1254,7 @@ def api_component_gateway():
            2026-04-15T09:36:55.977+02:00 [ws] ⇄ res ✗ cron.list 0ms errorCode=...
 
     Tier-1 DuckDB fast path (refs #1565): when
-    ``CLAWMETRY_LOCAL_STORE_READ=1`` and the daemon-ingested ``events``
+    ``CLAWSCOPE_LOCAL_STORE_READ=1`` and the daemon-ingested ``events``
     table holds rows that map to a gateway-flow lane, serve the panel
     from DuckDB instead of re-parsing today's gateway.log. Falls through
     to the legacy parser on empty store / unreachable daemon / any
@@ -1664,7 +1664,7 @@ def _try_local_store_component_brain(limit: int, offset: int):
         rows = local_store_via_daemon("query_events", event_type="message", limit=2000)
         if rows is None:
             # Daemon unreachable → single-process fallback (tests/dev mode).
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_events(event_type="message", limit=2000)
     except Exception:
@@ -1792,7 +1792,7 @@ def api_component_brain():
     limit = int(request.args.get("limit", 50))
     offset = int(request.args.get("offset", 0))
 
-    # Tier-1 DuckDB fast path — opt-in via CLAWMETRY_LOCAL_STORE_READ=1.
+    # Tier-1 DuckDB fast path — opt-in via CLAWSCOPE_LOCAL_STORE_READ=1.
     # Falls through to legacy JSONL parser when flag is unset, store is
     # empty, or no qualifying assistant turns are present.
     if is_local_store_read_enabled():
@@ -1898,11 +1898,11 @@ def api_component_brain():
                         # Fallback: if OpenClaw recorded $0 for this turn but
                         # tokens are non-zero (model not in OpenClaw's pricing
                         # table, e.g. @oi/beta or local providers), estimate
-                        # from clawmetry's per-provider pricing so the panel
+                        # from clawscope's per-provider pricing so the panel
                         # doesn't lie that the call was free.
                         if call_cost == 0 and (tokens_in + tokens_out) > 0:
                             try:
-                                from clawmetry.providers_pricing import estimate_cost_usd
+                                from clawscope.providers_pricing import estimate_cost_usd
                                 provider = (msg.get("provider")
                                             or _d._provider_from_model(model)
                                             or "anthropic")
@@ -2047,7 +2047,7 @@ def _try_local_store_component_mcp():
 
     if not rows:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             for et in _HOST_EVENT_TYPES:
                 try:

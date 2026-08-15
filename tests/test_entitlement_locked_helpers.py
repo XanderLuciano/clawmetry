@@ -32,11 +32,11 @@ import pytest
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir so no
-    real ~/.clawmetry/license.key or cloud_plan.json leaks in. Enforcement
+    real ~/.clawscope/license.key or cloud_plan.json leaks in. Enforcement
     off by default."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -63,7 +63,7 @@ def test_grace_locked_features_is_empty(ent):
 
 
 def test_enforce_oss_locks_every_paid_runtime(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     assert en.grace is False
     assert set(en.locked_runtimes()) == set(ent.PAID_RUNTIMES)
@@ -72,7 +72,7 @@ def test_enforce_oss_locks_every_paid_runtime(ent, monkeypatch):
 
 
 def test_enforce_oss_locks_paid_and_enterprise_features(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     expected = ent.PAID_FEATURES | ent.ENTERPRISE_FEATURES
     assert set(en.locked_features()) == expected
@@ -84,13 +84,13 @@ def test_enforce_oss_locks_paid_and_enterprise_features(ent, monkeypatch):
 
 
 def test_enforce_pro_unlocks_paid_runtimes(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     pro = ent._build(ent.TIER_PRO, "license")
     assert pro.locked_runtimes() == ()
 
 
 def test_enforce_pro_still_locks_enterprise_features(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     pro = ent._build(ent.TIER_PRO, "license")
     locked = set(pro.locked_features())
     # Pro covers PAID_FEATURES but not ENTERPRISE_FEATURES.
@@ -103,7 +103,7 @@ def test_enforce_pro_still_locks_enterprise_features(ent, monkeypatch):
 
 
 def test_enforce_enterprise_locks_nothing(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent_tier = ent._build(ent.TIER_ENTERPRISE, "license")
     assert ent_tier.locked_runtimes() == ()
     assert ent_tier.locked_features() == ()
@@ -113,7 +113,7 @@ def test_enforce_enterprise_locks_nothing(ent, monkeypatch):
 
 
 def test_enforce_expired_pro_locks_paid_runtimes(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     pro = ent._build(ent.TIER_PRO, "license", expiry=time.time() - 60)
     assert pro.expired is True
     # Expired short-circuit in allows_runtime → paid runtimes locked again.
@@ -121,7 +121,7 @@ def test_enforce_expired_pro_locks_paid_runtimes(ent, monkeypatch):
 
 
 def test_enforce_expired_pro_locks_paid_features(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     pro = ent._build(ent.TIER_PRO, "license", expiry=time.time() - 60)
     assert pro.expired is True
     expected = ent.PAID_FEATURES | ent.ENTERPRISE_FEATURES
@@ -132,7 +132,7 @@ def test_enforce_expired_pro_locks_paid_features(ent, monkeypatch):
 
 
 def test_locked_runtimes_is_sorted_tuple(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     result = en.locked_runtimes()
     assert isinstance(result, tuple)
@@ -140,7 +140,7 @@ def test_locked_runtimes_is_sorted_tuple(ent, monkeypatch):
 
 
 def test_locked_features_is_sorted_tuple(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     result = en.locked_features()
     assert isinstance(result, tuple)
@@ -151,7 +151,7 @@ def test_locked_features_is_sorted_tuple(ent, monkeypatch):
 
 
 def test_to_dict_carries_locked_lists(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     d = en.to_dict()
     assert "locked_runtimes" in d
@@ -175,7 +175,7 @@ def test_to_dict_in_grace_has_empty_locked_lists(ent):
 def test_helpers_never_change_allows_decisions(ent, monkeypatch):
     """Adding the inverse helpers must not alter what ``allows_*`` decides
     for the same input. This is the no-behaviour-change contract."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     pro = ent._build(ent.TIER_PRO, "license")
     # Trigger the helpers first — must not mutate any state.
     pro.locked_runtimes()

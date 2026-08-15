@@ -9,7 +9,7 @@ Proves the full daemon pipeline end to end, driven by a REAL OpenClaw turn
                                       batches them)
             → sync._flush_session_batch
                 → sync._local_ingest_session_batch
-                    → clawmetry.local_store DuckDB
+                    → clawscope.local_store DuckDB
                         → /api/local/events            (HTTP)
                         → /api/sessions                (HTTP, fast path)
                         → /api/brain-history           (HTTP, fast path)
@@ -61,7 +61,7 @@ RECIPIENT = "+15555550100"
 # something to chew on when the model cooperates. The pipeline assertions do
 # not depend on a tool actually running (a real turn is non-deterministic).
 TURN_MESSAGE = (
-    "Run the bash command `echo hello-clawmetry` using your tools, then reply "
+    "Run the bash command `echo hello-clawscope` using your tools, then reply "
     "with the word done."
 )
 
@@ -176,23 +176,23 @@ def pipeline(real_turn, tmp_path, monkeypatch):
     """Wire the real turn's workspace into a hermetic DuckDB store + Flask app
     with sessions/brain/local_query blueprints."""
     db_path = tmp_path / "clawmetry.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     monkeypatch.setenv("OPENCLAW_HOME", real_turn["home"])
     monkeypatch.setenv("OPENCLAW_SESSIONS_DIR", real_turn["sessions_dir"])
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    # Hermetic store: a real ClawMetry daemon on the dev box would otherwise
+    # Hermetic store: a real ClawScope daemon on the dev box would otherwise
     # make get_store() return a proxy to the daemon's DuckDB. Force the
     # in-process direct store on BOTH the write side (_daemon_registered) and
     # the read side (lq._read_discovery → None makes _proxy_dispatch fall
     # through to direct-open). No-op in CI (no daemon).
     monkeypatch.setattr(ls, "_daemon_registered", lambda *a, **k: False)
-    monkeypatch.delenv("CLAWMETRY_ROLE", raising=False)
-    import clawmetry.sync as sync
+    monkeypatch.delenv("CLAWSCOPE_ROLE", raising=False)
+    import clawscope.sync as sync
     importlib.reload(sync)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -401,7 +401,7 @@ def test_api_sessions_lists_the_session(pipeline):
     assert r.status_code == 200
     body = r.get_json()
     assert body.get("_source") == "local_store", (
-        "local-store fast path did not engage — check CLAWMETRY_LOCAL_STORE_READ."
+        "local-store fast path did not engage — check CLAWSCOPE_LOCAL_STORE_READ."
     )
     assert sid in {s["session_id"] for s in body["sessions"]}
 

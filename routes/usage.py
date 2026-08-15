@@ -39,7 +39,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 
 from flask import Blueprint, jsonify, make_response, request
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 from routes._dedupe import build_sibling_bucket_max, is_sibling_dup
 
 bp_usage = Blueprint('usage', __name__)
@@ -47,11 +47,11 @@ bp_usage = Blueprint('usage', __name__)
 # In-memory mirror of ``_runtime_session_id_clause`` for paths that read raw
 # events (query_events doesn't take a runtime param). Same canonical prefix
 # list as the SQL filter, so client-side and server-side runtime scoping agree.
-# Duplicated rather than imported from clawmetry.local_store because that
+# Duplicated rather than imported from clawscope.local_store because that
 # module imports duckdb at top level and routes/usage.py must stay importable
 # in test environments where duckdb isn't installed. Keep in sync with
-# ``_NON_OPENCLAW_RUNTIME_PREFIXES`` in clawmetry/local_store.py and
-# ``_CM_RT_LABEL`` in clawmetry/static/js/app.js.
+# ``_NON_OPENCLAW_RUNTIME_PREFIXES`` in clawscope/local_store.py and
+# ``_CM_RT_LABEL`` in clawscope/static/js/app.js.
 _NON_OPENCLAW_RT_SET = frozenset((
     "picoclaw", "nanoclaw", "hermes",
     "claude_code", "codex", "cursor", "aider", "goose", "opencode", "qwen_code",
@@ -81,7 +81,7 @@ _CLUSTER_CACHE_TTL_SECONDS = 120
 # Epic #964 — DuckDB local-store fast paths for the Usage tab.
 #
 # Each helper below is the FIRST path tried by its sibling Flask route when
-# CLAWMETRY_LOCAL_STORE_READ=1. They return ``None`` on any failure (import
+# CLAWSCOPE_LOCAL_STORE_READ=1. They return ``None`` on any failure (import
 # error, empty store, query crash, unknown shape) so the caller can fall
 # straight through to the legacy JSONL/gateway/OTLP path with no behaviour
 # change. Successful returns carry ``_source: "local_store"`` so callers (and
@@ -136,7 +136,7 @@ def _ls_get_store():
         pass
     # Single-process fallback (tests / dev mode without a sync daemon).
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         return local_store.get_store(read_only=True)
     except Exception:
         return None
@@ -1635,7 +1635,7 @@ def _try_local_store_token_attribution(wanted_sid: str = "", limit: int = 100):
 
     # Lazy import — only this fast path needs the v3 split extractor.
     try:
-        from clawmetry.local_store import (
+        from clawscope.local_store import (
             _extract_usage_splits, _extract_usage_cost,
         )
     except Exception:
@@ -1807,7 +1807,7 @@ def api_usage():
     # path; the legacy OTLP/cache fallback ignores it.
     _rt = (request.args.get("runtime") or "").strip() or None
 
-    # Epic #964 — local-store fast path. Opt-in via CLAWMETRY_LOCAL_STORE_READ=1;
+    # Epic #964 — local-store fast path. Opt-in via CLAWSCOPE_LOCAL_STORE_READ=1;
     # falls through to OTLP/transcript scan when the store is empty / disabled.
     if is_local_store_read_enabled():
         fast = _try_local_store_usage(runtime=_rt)
@@ -2392,7 +2392,7 @@ def api_sessions_clusters():
 
     Implements trace clustering similar to PostHog's Clusters for LLM Analytics,
     but with OpenClaw-native dimensions (tool names, skill invocations, cron sessions).
-    Closes vivekchand/clawmetry#406.
+    Closes vivekchand/clawscope#406.
     """
     import dashboard as _d
 
@@ -2762,7 +2762,7 @@ def api_usage_export():
     Tier-1 DuckDB fast path (refs #1565): the legacy JSONL walker
     silently returned 0 tokens on real v3 OpenClaw installs (tokens
     live in ``data.message.usage`` not the top-level keys the walker
-    probes). When ``CLAWMETRY_LOCAL_STORE_READ`` is on and DuckDB has
+    probes). When ``CLAWSCOPE_LOCAL_STORE_READ`` is on and DuckDB has
     rows we project the per-day rollup via ``query_aggregates``; fall
     back to the legacy paths otherwise (OTLP ring → JSONL walker) so
     nothing regresses on a fresh install.
@@ -2904,7 +2904,7 @@ def api_activity_today():
     unique tools) for the Overview activity strip. ``?runtime=`` scopes to one
     runtime (session_id prefix); omitted/"all" = node-wide. Mirrors the daemon
     ``activityToday`` snapshot slice (cloud serves it via cm-cloud-activity).
-    DuckDB-backed via ``clawmetry.sync._collect_activity_counters_today``;
+    DuckDB-backed via ``clawscope.sync._collect_activity_counters_today``;
     cached 30s per runtime; never 500s (empty dict on any error)."""
     runtime = (request.args.get("runtime") or "all").lower()
     rt_arg = None if runtime in ("", "all") else runtime
@@ -2914,7 +2914,7 @@ def api_activity_today():
         return jsonify(c["data"])
     out = {}
     try:
-        from clawmetry.sync import _collect_activity_counters_today
+        from clawscope.sync import _collect_activity_counters_today
         out = _collect_activity_counters_today(runtime=rt_arg) or {}
     except Exception:
         out = {}
@@ -3264,7 +3264,7 @@ def _ls_call_team(method: str, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method)(**kwargs)
     except Exception:
@@ -3322,7 +3322,7 @@ def api_usage_team_mappings_upsert():
     if key_type not in ('runtime', 'node'):
         return jsonify({'error': "key_type must be 'runtime' or 'node'"}), 400
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store()
         store.upsert_team_mapping(key_type, key_value, team_label)
     except Exception as exc:
@@ -3334,7 +3334,7 @@ def api_usage_team_mappings_upsert():
 def api_usage_team_mappings_delete(key_type: str, key_value: str):
     """Delete a team mapping by key_type + key_value."""
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store()
         deleted = store.delete_team_mapping(key_type, key_value)
     except Exception as exc:
@@ -3507,7 +3507,7 @@ def api_forward_progress():
             # Single-process fallback. Reuse writer if open to avoid
             # DuckDB's "same file, different config" connection error;
             # fall back to read_only only when no writer exists yet.
-            from clawmetry import local_store
+            from clawscope import local_store
             try:
                 store = local_store.get_store()
             except Exception:
@@ -4401,7 +4401,7 @@ def api_usage_optimization_recommendations():
         "total_projected_savings_usd_30d": 0,
         "total_analyzed_cost_usd_30d":   0,
         "window_days":                   30,
-        "note": "Enable clawmetry connect to see recommendations.",
+        "note": "Enable clawscope connect to see recommendations.",
     })
 
 
@@ -4410,7 +4410,7 @@ def api_efficiency():
     """Efficiency grade + measured savings (feat/efficiency-grade).
 
     Node-wide grade/score/metrics + ranked savings actions computed by
-    ``clawmetry.efficiency.build_efficiency_slice`` over the trailing-window
+    ``clawscope.efficiency.build_efficiency_slice`` over the trailing-window
     ``rollup_model_daily`` aggregates (``query_efficiency_rollup``, read via
     the daemon proxy — the daemon owns the DuckDB writer lock).
 
@@ -4426,7 +4426,7 @@ def api_efficiency():
     days = max(7, min(90, days))
     runtime = (request.args.get("runtime") or "").strip().lower()
     try:
-        from clawmetry.efficiency import build_efficiency_slice
+        from clawscope.efficiency import build_efficiency_slice
         rows = _ls_call("query_efficiency_rollup", days=days) or []
         out = build_efficiency_slice(rows, days=days)
     except Exception:
@@ -4441,7 +4441,7 @@ def api_efficiency():
             # Per-runtime honesty: no data for this runtime -> an honest
             # empty/insufficient shape, NEVER the node-wide numbers.
             try:
-                from clawmetry.efficiency import build_efficiency_slice
+                from clawscope.efficiency import build_efficiency_slice
                 entry = build_efficiency_slice([], days=days)
                 entry.pop("byRuntime", None)
             except Exception:

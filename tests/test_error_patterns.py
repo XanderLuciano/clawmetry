@@ -1,9 +1,9 @@
-"""Tests for clawmetry.error_patterns.summarize_error()."""
+"""Tests for clawscope.error_patterns.summarize_error()."""
 from __future__ import annotations
 
 import pytest
 
-from clawmetry.error_patterns import (
+from clawscope.error_patterns import (
     ERROR_PATTERNS,
     MAX_SUMMARY_LEN,
     register_pattern,
@@ -71,7 +71,7 @@ ERROR_FIXTURES = [
     ("socket-mode failed: WebSocket closed unexpectedly", "Slack socket-mode failed"),
     ("allowlist contains unknown entry: 'kody-coder-old'", "Allowlist contains unknown entry"),
     ("Hostname conflict: another node already registered as dhriti-2", "Hostname conflict"),
-    ("missing skill path: skills/clawmetry-release/SKILL.md", "Missing skill path"),
+    ("missing skill path: skills/clawscope-release/SKILL.md", "Missing skill path"),
     ("Gateway unreachable — connection refused on 127.0.0.1:18789", "Gateway unreachable"),
 ]
 
@@ -97,7 +97,7 @@ def test_fixture_count_meets_minimum():
         ("May 11 07:23:45 host1 [WARN] 429 too many requests", "API rate limit exceeded"),
         ("(12345) ERR: ENOENT no such file or directory", "File or directory not found"),
         ("WARNING: SQLITE_BUSY: database is locked", "SQLite database busy"),
-        ("[clawmetry][interceptor] retry failed for delivery", "Delivery retry failed"),
+        ("[clawscope][interceptor] retry failed for delivery", "Delivery retry failed"),
     ],
 )
 def test_preprocessor_strips_log_noise(raw, expected):
@@ -114,7 +114,7 @@ def test_fallback_pythonic_exception_extraction():
 
 
 def test_fallback_verb_phrase():
-    out = summarize_error("clawmetry: unable to reach pricing service at boot")
+    out = summarize_error("clawscope: unable to reach pricing service at boot")
     assert "unable to reach" in out.lower()
     assert len(out) <= MAX_SUMMARY_LEN
 

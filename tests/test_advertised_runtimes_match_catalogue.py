@@ -33,16 +33,16 @@ EXPECTED_ALL_RUNTIMES = EXPECTED_FREE_RUNTIMES | EXPECTED_PAID_RUNTIMES
 def fresh_entitlements(monkeypatch, tmp_path):
     """Force a clean entitlements module per test so catalogue lookups
     are deterministic regardless of dev-box state."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as _ent
+    import clawscope.entitlements as _ent
     importlib.reload(_ent)
     _ent.invalidate()
 
 
 def test_free_runtimes_matches_marketing():
     """The 2 Free runtimes advertised on /pricing must match FREE_RUNTIMES."""
-    from clawmetry.entitlements import FREE_RUNTIMES
+    from clawscope.entitlements import FREE_RUNTIMES
     assert FREE_RUNTIMES == EXPECTED_FREE_RUNTIMES, (
         f"FREE_RUNTIMES drift: catalogue={set(FREE_RUNTIMES)} "
         f"vs marketing={set(EXPECTED_FREE_RUNTIMES)}"
@@ -51,7 +51,7 @@ def test_free_runtimes_matches_marketing():
 
 def test_paid_runtimes_matches_marketing():
     """The 10 paid runtimes advertised on /pricing must match PAID_RUNTIMES."""
-    from clawmetry.entitlements import PAID_RUNTIMES
+    from clawscope.entitlements import PAID_RUNTIMES
     assert PAID_RUNTIMES == EXPECTED_PAID_RUNTIMES, (
         f"PAID_RUNTIMES drift: catalogue={set(PAID_RUNTIMES)} "
         f"vs marketing={set(EXPECTED_PAID_RUNTIMES)}"
@@ -61,7 +61,7 @@ def test_paid_runtimes_matches_marketing():
 def test_runtime_labels_cover_every_advertised_runtime():
     """RUNTIME_LABELS must have an entry for every advertised runtime so
     the UI never falls back to a raw id like 'qwen_code' in user-facing copy."""
-    from clawmetry.entitlements import RUNTIME_LABELS
+    from clawscope.entitlements import RUNTIME_LABELS
     for r in EXPECTED_ALL_RUNTIMES:
         assert r in RUNTIME_LABELS, f"RUNTIME_LABELS missing entry for {r!r}"
         assert RUNTIME_LABELS[r], f"RUNTIME_LABELS[{r!r}] is empty"
@@ -83,22 +83,22 @@ def test_api_runtimes_fallback_lists_both_free_runtimes():
 
 
 def test_oss_only_ships_free_runtime_adapters():
-    """OSS clawmetry/adapters/ must contain adapter files for the Free
+    """OSS clawscope/adapters/ must contain adapter files for the Free
     runtimes (openclaw, nemoclaw via the NemoClaw facade in nemo.py)."""
     import importlib
     # OpenClaw: dedicated file.
-    oc = importlib.import_module("clawmetry.adapters.openclaw")
+    oc = importlib.import_module("clawscope.adapters.openclaw")
     assert hasattr(oc, "OpenClawAdapter"), "OpenClawAdapter missing"
     # NemoClaw: facade lives in nemo.py (push-mode receiver shares the file).
-    nm = importlib.import_module("clawmetry.adapters.nemo")
-    assert hasattr(nm, "NemoClawAdapter"), "NemoClawAdapter missing from clawmetry.adapters.nemo"
+    nm = importlib.import_module("clawscope.adapters.nemo")
+    assert hasattr(nm, "NemoClawAdapter"), "NemoClawAdapter missing from clawscope.adapters.nemo"
 
 
 def test_no_orphan_runtime_in_paid_set():
     """Every entry in PAID_RUNTIMES must be one we can actually advertise
     + sell. Catches the case where someone adds a runtime id to the
     catalogue without updating /pricing."""
-    from clawmetry.entitlements import PAID_RUNTIMES
+    from clawscope.entitlements import PAID_RUNTIMES
     orphans = set(PAID_RUNTIMES) - EXPECTED_PAID_RUNTIMES
     assert not orphans, (
         f"PAID_RUNTIMES contains runtimes the marketing copy does not "
@@ -110,7 +110,7 @@ def test_no_orphan_runtime_in_paid_set():
 def test_no_unmodeled_runtime_in_free_set():
     """Symmetric guard: every entry in FREE_RUNTIMES has both an adapter
     and an advertised name."""
-    from clawmetry.entitlements import FREE_RUNTIMES
+    from clawscope.entitlements import FREE_RUNTIMES
     orphans = set(FREE_RUNTIMES) - EXPECTED_FREE_RUNTIMES
     assert not orphans, (
         f"FREE_RUNTIMES contains runtimes the marketing copy does not "

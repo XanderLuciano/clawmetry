@@ -23,11 +23,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 USER_FACING_FILES = [
     "PRD.md",
     "dashboard.py",
-    "clawmetry/sync.py",
-    "clawmetry/templates/partials/paywall_modal.html",
-    "clawmetry/templates/tabs/alerts.html",
-    "clawmetry/templates/tabs/approvals.html",
-    "clawmetry/templates/tabs/notifications.html",
+    "clawscope/sync.py",
+    "clawscope/templates/partials/paywall_modal.html",
+    "clawscope/templates/tabs/alerts.html",
+    "clawscope/templates/tabs/approvals.html",
+    "clawscope/templates/tabs/notifications.html",
 ]
 
 # "14 day" / "14-day" near "trial" — the exact regression we're guarding.
@@ -68,7 +68,7 @@ def test_prd_canonical_matrix_says_7_days():
 
 def test_paywall_cta_says_7_day_trial():
     """The paywall modal CTA is the highest-traffic trial copy surface."""
-    paywall = _read("clawmetry/templates/partials/paywall_modal.html")
+    paywall = _read("clawscope/templates/partials/paywall_modal.html")
     assert "7-day free trial" in paywall, (
         "paywall modal CTA must say '7-day free trial'"
     )

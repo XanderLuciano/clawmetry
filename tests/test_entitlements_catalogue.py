@@ -13,9 +13,9 @@ import pytest
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -104,8 +104,8 @@ def test_all_features_is_union(ent):
 def test_cloud_starter_grants_starter_only(ent, monkeypatch, tmp_path):
     import json
 
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_starter"}))
     en = ent.get_entitlement(force=True)
@@ -120,8 +120,8 @@ def test_cloud_starter_grants_starter_only(ent, monkeypatch, tmp_path):
 def test_cloud_pro_grants_starter_plus_pro(ent, monkeypatch, tmp_path):
     import json
 
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro"}))
     en = ent.get_entitlement(force=True)
@@ -134,8 +134,8 @@ def test_cloud_pro_grants_starter_plus_pro(ent, monkeypatch, tmp_path):
 def test_enterprise_grants_everything_paid(ent, monkeypatch, tmp_path):
     import json
 
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "enterprise"}))
     en = ent.get_entitlement(force=True)
@@ -156,7 +156,7 @@ def test_retention_oss_is_seven_days(ent):
 def test_retention_starter_is_thirty(ent, monkeypatch, tmp_path):
     import json
 
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_starter"}))
     en = ent.get_entitlement(force=True)
@@ -166,7 +166,7 @@ def test_retention_starter_is_thirty(ent, monkeypatch, tmp_path):
 def test_retention_pro_is_ninety(ent, monkeypatch, tmp_path):
     import json
 
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro"}))
     en = ent.get_entitlement(force=True)
@@ -176,7 +176,7 @@ def test_retention_pro_is_ninety(ent, monkeypatch, tmp_path):
 def test_retention_enterprise_is_unlimited(ent, monkeypatch, tmp_path):
     import json
 
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "enterprise"}))
     en = ent.get_entitlement(force=True)

@@ -79,7 +79,7 @@ def _ok_response(payload: dict | None = None):
 def _no_sleep(monkeypatch):
     """Skip real sleeps. _compute_backoff still runs; we only assert it
     was CALLED with the right attempt count and Retry-After hint."""
-    from clawmetry import sync
+    from clawscope import sync
     monkeypatch.setattr(sync.time, "sleep", lambda _s: None, raising=False)
     yield
 
@@ -88,7 +88,7 @@ def test_cloud_cold_start_burst_recovers_within_budget():
     """Cloud Run cold start often returns 503 once or twice before the
     container warms up. Verifies _post retries through the burst and
     surfaces the eventual 200 response (no DLQ parking, no event loss)."""
-    from clawmetry import sync
+    from clawscope import sync
     seq = [
         _http_error(503, '{"error":"warming"}'),
         _http_error(503, '{"error":"warming"}'),
@@ -107,7 +107,7 @@ def test_pgbouncer_restart_broken_pipe_retried():
     """PgBouncer sidecar restarts produce ConnectionResetError or
     BrokenPipeError on the WSGI socket. The daemon must treat these as
     retryable transient errors, not permanent failures."""
-    from clawmetry import sync
+    from clawscope import sync
     seq = [
         BrokenPipeError("PgBouncer connection dropped"),
         _ok_response({"ok": True, "written": 1}),
@@ -121,7 +121,7 @@ def test_pgbouncer_restart_broken_pipe_retried():
 def test_network_flap_url_error_retried():
     """Daemon must survive a transient DNS/TCP failure (laptop wakes from
     sleep, VPN reconnects, etc.) without dropping the batch."""
-    from clawmetry import sync
+    from clawscope import sync
     seq = [
         urllib.error.URLError("dns lookup failed"),
         _ok_response({"ok": True, "written": 5}),
@@ -135,7 +135,7 @@ def test_network_flap_url_error_retried():
 def test_429_honors_retry_after_header():
     """When cloud sends Retry-After: 3, the daemon must wait at most 3s
     (capped at 60s) before its NEXT retry, not its standard backoff."""
-    from clawmetry import sync
+    from clawscope import sync
     sleeps: list[float] = []
     seq = [
         _http_error(429, '{"plan":"trial_expired"}', retry_after="3"),
@@ -152,7 +152,7 @@ def test_429_honors_retry_after_header():
 def test_429_retry_after_capped_at_60s():
     """A malicious / misconfigured cloud sending Retry-After: 86400
     (one day) must not stall the daemon for a day."""
-    from clawmetry import sync
+    from clawscope import sync
     sleeps: list[float] = []
     seq = [
         _http_error(429, '{}', retry_after="86400"),
@@ -167,7 +167,7 @@ def test_429_retry_after_capped_at_60s():
 def test_persistent_5xx_gives_up_after_max_attempts():
     """5 consecutive 502s must surface RuntimeError so the caller can
     park the payload in sync_dlq for the next tick."""
-    from clawmetry import sync
+    from clawscope import sync
     seq = [_http_error(502, '{"error":"bad gateway"}')] * sync._HTTP_MAX_ATTEMPTS
     with mock.patch.object(sync.urllib.request, "urlopen", side_effect=seq) as urlopen:
         with pytest.raises(RuntimeError) as excinfo:
@@ -179,7 +179,7 @@ def test_persistent_5xx_gives_up_after_max_attempts():
 def test_client_400_raises_immediately_no_retries():
     """A 400 means the payload is bad; retrying wastes the daemon's
     budget and delays the next legitimate call. Must NOT retry."""
-    from clawmetry import sync
+    from clawscope import sync
     seq = [_http_error(400, '{"error":"bad payload"}')]
     with mock.patch.object(sync.urllib.request, "urlopen", side_effect=seq) as urlopen:
         with pytest.raises(RuntimeError) as excinfo:
@@ -192,7 +192,7 @@ def test_client_400_raises_immediately_no_retries():
 
 def test_client_404_raises_immediately_no_retries():
     """Unknown endpoint = permanent failure. Don't burn retries on it."""
-    from clawmetry import sync
+    from clawscope import sync
     seq = [_http_error(404, '{"error":"not found"}')]
     with mock.patch.object(sync.urllib.request, "urlopen", side_effect=seq) as urlopen:
         with pytest.raises(RuntimeError):
@@ -205,7 +205,7 @@ def test_429_caches_trial_state_even_when_retried():
     NEXT large upload short-circuits, even though _post itself retries
     the 429. (Previously the 429 was raised before _TRIAL_STATE was
     written if the retry path skipped that branch.)"""
-    from clawmetry import sync
+    from clawscope import sync
     # Reset trial state so this test is order-independent.
     sync._TRIAL_STATE["sync_allowed"] = True
     sync._TRIAL_STATE["plan"] = None
@@ -225,7 +225,7 @@ def test_429_caches_trial_state_even_when_retried():
 def test_backoff_grows_exponentially_and_jitters():
     """Sanity check on _compute_backoff: doubles each attempt, stays
     within ~25% jitter, never exceeds _HTTP_MAX_BACKOFF_S."""
-    from clawmetry import sync
+    from clawscope import sync
     # Use the module's own default base/max so this test stays accurate
     # if the env-overridable knobs are tuned later.
     base = sync._HTTP_BASE_BACKOFF_S
@@ -253,9 +253,9 @@ def test_dlq_replay_drains_post_failures_after_outage():
     """End-to-end: simulate a cloud outage that parks N batches in the
     DLQ, then a recovery. _dlq_replay must drain all parked rows on
     the next tick."""
-    from clawmetry import sync
+    from clawscope import sync
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store()
     except Exception as e:
         # DuckDB lock conflict (live daemon), or local_store not available
@@ -306,9 +306,9 @@ def test_daemon_crash_mid_flush_no_event_loss(tmp_path, monkeypatch):
     The Cloud POST can fail; the local write cannot have been silently
     skipped.
     """
-    from clawmetry import sync
+    from clawscope import sync
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store()
     except Exception as e:
         pytest.skip(f"local_store not available in test env (live daemon?): {e}")

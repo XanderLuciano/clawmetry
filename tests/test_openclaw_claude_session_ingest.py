@@ -28,15 +28,15 @@ import pytest
 def sync_with_isolated_store(tmp_path, monkeypatch):
     """Reload sync + local_store with an isolated DuckDB per test."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH",
+        "CLAWSCOPE_LOCAL_STORE_PATH",
         str(tmp_path / "events.duckdb"),
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     # Make sure the escape hatch is OFF for the test (default-on behavior).
-    monkeypatch.delenv("CLAWMETRY_DISABLE_CLAUDE_SESSION_INGEST", raising=False)
-    import clawmetry.local_store as ls
-    import clawmetry.sync as sync
+    monkeypatch.delenv("CLAWSCOPE_DISABLE_CLAUDE_SESSION_INGEST", raising=False)
+    import clawscope.local_store as ls
+    import clawscope.sync as sync
     importlib.reload(ls)
     importlib.reload(sync)
     yield sync, ls
@@ -241,10 +241,10 @@ def test_offset_tracking_picks_up_only_new_lines(sync_with_isolated_store, tmp_p
 
 
 def test_escape_hatch_disables_ingest(sync_with_isolated_store, tmp_path, monkeypatch):
-    """CLAWMETRY_DISABLE_CLAUDE_SESSION_INGEST=1 short-circuits the syncer."""
+    """CLAWSCOPE_DISABLE_CLAUDE_SESSION_INGEST=1 short-circuits the syncer."""
     sync, ls = sync_with_isolated_store
     session_id, jsonl_path = _setup_fake_session_file(tmp_path)
-    monkeypatch.setenv("CLAWMETRY_DISABLE_CLAUDE_SESSION_INGEST", "1")
+    monkeypatch.setenv("CLAWSCOPE_DISABLE_CLAUDE_SESSION_INGEST", "1")
 
     with patch.object(
         sync,
@@ -260,7 +260,7 @@ def test_escape_hatch_disables_ingest(sync_with_isolated_store, tmp_path, monkey
 
 def test_encode_cwd_matches_claude_code_convention():
     """Sanity-check the slug encoder against known examples."""
-    from clawmetry import sync as sync_mod
+    from clawscope import sync as sync_mod
     enc = sync_mod._encode_cwd_for_claude_projects
     # macOS user with the OpenClaw default workspace.
     assert (

@@ -13,9 +13,9 @@ import pytest
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     s = ls.get_store()
     yield s
@@ -37,7 +37,7 @@ def test_ingest_session_inserts_row(store):
         "total_tokens": 12500,
         "cost_usd": 0.42,
         "message_count": 17,
-        "metadata": {"workspace": "/Users/vivek/projects/clawmetry"},
+        "metadata": {"workspace": "/Users/vivek/projects/clawscope"},
     })
     rows = store._fetch(
         "SELECT agent_type, session_id, title, total_tokens, cost_usd FROM sessions",
@@ -216,8 +216,8 @@ def test_v1_to_v2_migration_adds_agent_type_column(tmp_path, monkeypatch):
         )
 
     # Open via the production code path → should migrate seamlessly.
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    import clawscope.local_store as ls
     importlib.reload(ls)
     store = ls.get_store()
     try:

@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.eval_suite_runner`` — Phase 2 evals (refs #1619).
+"""Tests for ``clawscope.eval_suite_runner`` — Phase 2 evals (refs #1619).
 
 Ten scenarios per the PRD:
   1. YAML loading (valid)
@@ -33,8 +33,8 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 
-from clawmetry import eval_suite_runner as esr  # noqa: E402
-from clawmetry.eval_suite_runner import (  # noqa: E402
+from clawscope import eval_suite_runner as esr  # noqa: E402
+from clawscope.eval_suite_runner import (  # noqa: E402
     AgentResponse,
     Suite,
     SuiteRun,
@@ -361,9 +361,9 @@ def test_watch_mode_reruns_on_file_change(tmp_path, monkeypatch):
 
 
 def test_local_store_eval_suite_runs_round_trip(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "ls.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "ls.duckdb"))
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
     except Exception as e:
         pytest.skip(f"local_store import failed: {e}")
     # Reset the singleton if the module is already loaded from a prior test.

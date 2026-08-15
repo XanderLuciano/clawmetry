@@ -12,8 +12,8 @@ silently shows zeros while their local dashboard shows real data.
 
 What this script does
 ---------------------
-1. Auto-discovers the cloud API key + node_id from ``~/.clawmetry/config.json``
-   (the file ``clawmetry connect`` writes after the user pairs their node).
+1. Auto-discovers the cloud API key + node_id from ``~/.clawscope/config.json``
+   (the file ``clawscope connect`` writes after the user pairs their node).
 2. Probes 6 cloud API surfaces backing the Node Detail page:
      - /api/cloud/account            (auth works)
      - /api/cloud/nodes              (user has the expected node)
@@ -66,9 +66,9 @@ from _lib import discover_dashboard_url, http_get_json  # noqa: E402
 
 # --- Config -----------------------------------------------------------------
 
-DEFAULT_CLOUD_BASE = os.environ.get("CLAWMETRY_CLOUD_URL",
+DEFAULT_CLOUD_BASE = os.environ.get("CLAWSCOPE_CLOUD_URL",
                                     "https://app.clawmetry.com").rstrip("/")
-CONFIG_PATH = Path.home() / ".clawmetry" / "config.json"
+CONFIG_PATH = Path.home() / ".clawscope" / "config.json"
 HTTP_TIMEOUT_S = 15.0
 
 
@@ -136,10 +136,10 @@ def discover_cloud_creds(override_key: str | None,
     cannot run without a paired cloud account.
     """
     api_key = (override_key
-               or os.environ.get("CLAWMETRY_API_KEY")
+               or os.environ.get("CLAWSCOPE_API_KEY")
                or "")
     node_id = (override_node
-               or os.environ.get("CLAWMETRY_NODE_ID")
+               or os.environ.get("CLAWSCOPE_NODE_ID")
                or "")
     if not (api_key and node_id) and CONFIG_PATH.exists():
         try:
@@ -152,12 +152,12 @@ def discover_cloud_creds(override_key: str | None,
                   file=sys.stderr)
     if not api_key:
         raise RuntimeError(
-            f"no api_key found (looked in --api-key, $CLAWMETRY_API_KEY, "
-            f"{CONFIG_PATH}). Run `clawmetry connect` to pair this node."
+            f"no api_key found (looked in --api-key, $CLAWSCOPE_API_KEY, "
+            f"{CONFIG_PATH}). Run `clawscope connect` to pair this node."
         )
     if not node_id:
         raise RuntimeError(
-            f"no node_id found (looked in --node-id, $CLAWMETRY_NODE_ID, "
+            f"no node_id found (looked in --node-id, $CLAWSCOPE_NODE_ID, "
             f"{CONFIG_PATH})."
         )
     return api_key, node_id
@@ -455,9 +455,9 @@ def run(args) -> int:
             print(f"  - {d.axis}: local={d.local!r} cloud={d.cloud!r}")
         print("[cloud-keystone] Diagnostic hints:")
         print("  1. Is the sync daemon running? "
-              "`ps aux | grep clawmetry.sync | grep -v grep`")
+              "`ps aux | grep clawscope.sync | grep -v grep`")
         print("  2. Has the daemon shipped events to ingest? "
-              "`tail -50 ~/.clawmetry/sync.log | grep ingest/events`")
+              "`tail -50 ~/.clawscope/sync.log | grep ingest/events`")
         print("  3. Is the ingest writing to Postgres? "
               "Check cloud heartbeat-relay logs in Cloud Run.")
         print("  4. Does the cloud API query the right table? "

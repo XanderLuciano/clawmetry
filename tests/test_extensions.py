@@ -1,17 +1,17 @@
-"""Tests for clawmetry/extensions.py — plugin entry-point loading.
+"""Tests for clawscope/extensions.py — plugin entry-point loading.
 
 Regression focus: ``_select_entry_points`` must work on Python 3.9 (where
 ``entry_points(group=...)`` raises TypeError) as well as 3.10+, so the
-closed-source clawmetry-pro package actually loads on every supported runtime.
+closed-source clawscope-pro package actually loads on every supported runtime.
 """
 from __future__ import annotations
 
-import clawmetry.extensions as ext
+import clawscope.extensions as ext
 
 
 def test_select_entry_points_returns_list():
     # Never raises on any Python version; returns a list of EntryPoint.
-    eps = ext._select_entry_points("clawmetry.extensions")
+    eps = ext._select_entry_points("clawscope.extensions")
     assert isinstance(eps, list)
 
 

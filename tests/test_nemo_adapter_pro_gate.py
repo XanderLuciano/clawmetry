@@ -23,7 +23,7 @@ import pytest
 
 
 class _RecordingStore:
-    """Minimal stand-in for clawmetry.local_store.LocalStore."""
+    """Minimal stand-in for clawscope.local_store.LocalStore."""
 
     def __init__(self) -> None:
         self.rows: list[dict] = []
@@ -49,7 +49,7 @@ def _make_event(i: int) -> dict:
 @pytest.fixture
 def fresh_adapter(monkeypatch):
     """Adapter + store with cap state reset; Pro=False by default."""
-    from clawmetry.adapters import nemo as nemo_mod
+    from clawscope.adapters import nemo as nemo_mod
 
     nemo_mod._reset_cap_state_for_tests()
     monkeypatch.setattr(nemo_mod, "_is_pro", lambda: False)
@@ -65,7 +65,7 @@ def fresh_adapter(monkeypatch):
 
 
 def test_cap_constant_is_1000():
-    from clawmetry.adapters.nemo import NEMO_FREE_DAILY_CAP
+    from clawscope.adapters.nemo import NEMO_FREE_DAILY_CAP
     assert NEMO_FREE_DAILY_CAP == 1000
 
 
@@ -88,7 +88,7 @@ def test_cap_state_shape(fresh_adapter):
 def test_free_user_capped_at_1000(fresh_adapter, caplog):
     """Free user fires 5000 events -> first 1000 ingested, 4000 dropped."""
     adapter, store, nemo_mod = fresh_adapter
-    caplog.set_level("WARNING", logger="clawmetry.adapters.nemo")
+    caplog.set_level("WARNING", logger="clawscope.adapters.nemo")
 
     rows_returned = 0
     for i in range(5000):

@@ -1,11 +1,11 @@
 """Tests for the open-core plugin wiring in the sync daemon.
 
 Regression focus: ``run_daemon()`` is the entry point for the long-running
-ClawMetry sync/ingest process — started as ``python -m clawmetry.sync`` from
+ClawScope sync/ingest process — started as ``python -m clawscope.sync`` from
 launchd / systemd. ``dashboard.py`` runs ``load_plugins()`` at import time so
-plugins (e.g. clawmetry-pro adapters) register in the dashboard process;
+plugins (e.g. clawscope-pro adapters) register in the dashboard process;
 without the matching call in ``run_daemon()`` the sync daemon would silently
-skip entry-point plugins, and clawmetry-pro could never hook the ingest path
+skip entry-point plugins, and clawscope-pro could never hook the ingest path
 that is the daemon's primary job.
 
 The full daemon does heavy setup (PID lock, DuckDB warm-up, gateway WS tap,
@@ -27,17 +27,17 @@ def _stub_call_counter():
 
 
 def test_run_daemon_calls_load_plugins(monkeypatch):
-    """``sync.run_daemon`` must invoke ``clawmetry.extensions.load_plugins``
+    """``sync.run_daemon`` must invoke ``clawscope.extensions.load_plugins``
     before any ingest setup. We short-circuit ``load_config`` to raise
     immediately after the call, so we observe the plugin call without running
     the rest of the daemon."""
-    from clawmetry import extensions as ext
-    from clawmetry import sync as sync_mod
+    from clawscope import extensions as ext
+    from clawscope import sync as sync_mod
 
     counter, fake_load = _stub_call_counter()
     monkeypatch.setattr(ext, "load_plugins", fake_load)
     # The sync module imports the function lazily inside run_daemon
-    # (`from clawmetry.extensions import load_plugins as _ext_load`), so the
+    # (`from clawscope.extensions import load_plugins as _ext_load`), so the
     # monkeypatch on ``ext.load_plugins`` is what the daemon picks up.
 
     # Make _acquire_pid_lock pass so we reach the load_plugins call.
@@ -59,7 +59,7 @@ def test_run_daemon_calls_load_plugins(monkeypatch):
         pass
 
     assert counter["n"] == 1, (
-        "sync.run_daemon must call clawmetry.extensions.load_plugins exactly "
+        "sync.run_daemon must call clawscope.extensions.load_plugins exactly "
         "once at startup so paid-plugin entry points register in the daemon "
         "process, not only in the dashboard process."
     )
@@ -69,8 +69,8 @@ def test_run_daemon_swallows_plugin_load_errors(monkeypatch):
     """A broken plugin must NOT crash the sync daemon. The daemon's ingest
     job is the OSS install's only data source — losing it because one paid
     plugin's ``register_all`` raised would silently break every dashboard."""
-    from clawmetry import extensions as ext
-    from clawmetry import sync as sync_mod
+    from clawscope import extensions as ext
+    from clawscope import sync as sync_mod
 
     def _raise(*_a, **_kw):
         raise RuntimeError("simulated broken plugin")

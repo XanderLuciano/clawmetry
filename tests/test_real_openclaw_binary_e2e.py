@@ -14,7 +14,7 @@ unit tests):
 
     subprocess.run([openclaw, "agent", "--local", "--message", ...])
         → openclaw writes ~/.openclaw/agents/main/sessions/<sid>.jsonl
-            → clawmetry.sync.sync_sessions_recent (REAL daemon entry point)
+            → clawscope.sync.sync_sessions_recent (REAL daemon entry point)
                 → _flush_session_batch
                     → _local_ingest_session_batch
                         → DuckDB ``events`` table
@@ -102,9 +102,9 @@ def _run_openclaw_agent(home: str, timeout: int = 60) -> subprocess.CompletedPro
     # Pin a known-bad key for every provider OpenClaw might try, so the LLM
     # call resolves quickly (auth error in ~2s) instead of hanging on a
     # network timeout. Bogus keys also keep us off real billing.
-    env["OPENAI_API_KEY"] = "sk-fake-clawmetry-test-key"
-    env["ANTHROPIC_API_KEY"] = "sk-ant-fake-clawmetry-test-key"
-    env["GEMINI_API_KEY"] = "fake-clawmetry-test-key"
+    env["OPENAI_API_KEY"] = "sk-fake-clawscope-test-key"
+    env["ANTHROPIC_API_KEY"] = "sk-ant-fake-clawscope-test-key"
+    env["GEMINI_API_KEY"] = "fake-clawscope-test-key"
     # Quiet the CLI's update probe — irrelevant to the test, slow when
     # offline.
     env["OPENCLAW_DISABLE_UPDATE_CHECK"] = "1"
@@ -114,7 +114,7 @@ def _run_openclaw_agent(home: str, timeout: int = 60) -> subprocess.CompletedPro
         OPENCLAW_BIN,
         "agent",
         "--local",
-        "--message", "echo hello clawmetry",
+        "--message", "echo hello clawscope",
         "--to", "+15555550100",
         "--json",
         "--timeout", "30",
@@ -200,17 +200,17 @@ def real_openclaw(tmp_path, monkeypatch):
 
     # 2) Wire up the daemon's local-first stack against this hermetic home.
     db_path = tmp_path / "clawmetry.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     monkeypatch.setenv("OPENCLAW_HOME", str(home))
     monkeypatch.setenv("OPENCLAW_SESSIONS_DIR", sessions_dir)
 
     # Reload modules that read env at import time so they see the tmp paths.
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     importlib.reload(sync)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -480,7 +480,7 @@ def test_api_sessions_lists_the_real_session(real_openclaw):
     body = r.get_json()
     assert body.get("_source") == "local_store", (
         "Local-store fast path did not engage — check "
-        "CLAWMETRY_LOCAL_STORE_READ + populated-sessions-table gate."
+        "CLAWSCOPE_LOCAL_STORE_READ + populated-sessions-table gate."
     )
     sids = {s["session_id"] for s in body["sessions"]}
     assert sid in sids, (

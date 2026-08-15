@@ -28,11 +28,11 @@ def isolated_store(tmp_path, monkeypatch):
     The adapter calls ``local_store.get_store(read_only=True)`` to fetch
     the singleton; we patch it to return our test instance so the read
     path sees the events we ingest in tests."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
     monkeypatch.setenv("HOME", str(tmp_path))  # daemon-detection shield
-    import clawmetry.local_store as _ls
+    import clawscope.local_store as _ls
     importlib.reload(_ls)
     s = _ls.LocalStore()
     s.start()
@@ -71,7 +71,7 @@ def _wait_flush(store, timeout=2.0):
 
 def test_nemoclaw_detect_false_when_no_events(isolated_store):
     """Empty store -> detected=False so we don't clutter /api/agents."""
-    from clawmetry.adapters.nemo import NemoClawAdapter
+    from clawscope.adapters.nemo import NemoClawAdapter
     res = NemoClawAdapter().detect()
     assert res.detected is False
     assert res.name == "nemoclaw"
@@ -81,7 +81,7 @@ def test_nemoclaw_detect_false_when_no_events(isolated_store):
 def test_nemoclaw_detect_true_after_ingest(isolated_store):
     _seed_nemoclaw_event(isolated_store)
     _wait_flush(isolated_store)
-    from clawmetry.adapters.nemo import NemoClawAdapter
+    from clawscope.adapters.nemo import NemoClawAdapter
     res = NemoClawAdapter().detect()
     assert res.detected is True
     assert res.meta["event_count"] == 1
@@ -95,7 +95,7 @@ def test_nemoclaw_list_sessions_groups_by_session_id(isolated_store):
     _seed_nemoclaw_event(isolated_store, session_id="sess-a", event_type="model.completed")
     _seed_nemoclaw_event(isolated_store, session_id="sess-b")
     _wait_flush(isolated_store)
-    from clawmetry.adapters.nemo import NemoClawAdapter
+    from clawscope.adapters.nemo import NemoClawAdapter
     sessions = NemoClawAdapter().list_sessions()
     ids = {s.id for s in sessions}
     assert ids == {"sess-a", "sess-b"}
@@ -111,7 +111,7 @@ def test_nemoclaw_list_events_for_session(isolated_store):
     _seed_nemoclaw_event(isolated_store, session_id="sess-c", event_type="prompt.submitted")
     _seed_nemoclaw_event(isolated_store, session_id="sess-c", event_type="model.completed")
     _wait_flush(isolated_store)
-    from clawmetry.adapters.nemo import NemoClawAdapter
+    from clawscope.adapters.nemo import NemoClawAdapter
     events = NemoClawAdapter().list_events("sess-c")
     types = [e.type for e in events]
     assert set(types) == {"prompt.submitted", "model.completed"}
@@ -122,8 +122,8 @@ def test_nemoclaw_list_events_for_session(isolated_store):
 
 
 def test_nemoclaw_capabilities():
-    from clawmetry.adapters.nemo import NemoClawAdapter
-    from clawmetry.adapters.base import Capability
+    from clawscope.adapters.nemo import NemoClawAdapter
+    from clawscope.adapters.base import Capability
     caps = NemoClawAdapter().capabilities()
     assert Capability.SESSIONS in caps
     assert Capability.EVENTS in caps
@@ -158,7 +158,7 @@ def test_nemoclaw_detect_surfaces_skill_catalog_meta(isolated_store, tmp_path, m
     _seed_nemoclaw_event(isolated_store)
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.nemo import NemoClawAdapter
+    from clawscope.adapters.nemo import NemoClawAdapter
     res = NemoClawAdapter().detect()
     assert res.meta["skill_catalog_min_version"] == "1.2.0"
     assert res.meta["skill_catalog_tested_version"] == "1.4.1"
@@ -174,14 +174,14 @@ def test_nemoclaw_detect_no_catalog_meta_when_file_absent(isolated_store):
     _seed_nemoclaw_event(isolated_store)
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.nemo import NemoClawAdapter
+    from clawscope.adapters.nemo import NemoClawAdapter
     res = NemoClawAdapter().detect()
     assert "skill_catalog_min_version" not in res.meta
 
 
 def test_nemoclaw_extract_skill_names_tolerates_mixed_shapes():
     """_extract_skill_names handles str entries, dict-with-name, dict-with-id, dict-with-skillName."""
-    from clawmetry.adapters.nemo import _extract_skill_names
+    from clawscope.adapters.nemo import _extract_skill_names
     raw = {
         "skills": [
             "plain_string",
@@ -213,7 +213,7 @@ def test_nemoclaw_detect_surfaces_model_router_model_list(isolated_store, tmp_pa
     _seed_nemoclaw_event(isolated_store)
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.nemo import NemoClawAdapter
+    from clawscope.adapters.nemo import NemoClawAdapter
     res = NemoClawAdapter().detect()
     assert res.meta["modelRouterModelList"] == ["gpt-4o", "claude-3-haiku"]
     assert res.meta["modelRouterModelCount"] == 2
@@ -228,7 +228,7 @@ def test_nemoclaw_detect_no_model_list_when_config_absent(isolated_store, tmp_pa
     _seed_nemoclaw_event(isolated_store)
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.nemo import NemoClawAdapter
+    from clawscope.adapters.nemo import NemoClawAdapter
     res = NemoClawAdapter().detect()
     assert "modelRouterModelList" not in res.meta
     assert "modelRouterModelCount" not in res.meta
@@ -253,7 +253,7 @@ def test_nemoclaw_model_list_regex_fallback(tmp_path, monkeypatch):
     config_path.write_text(config_text)
     monkeypatch.setenv("NEMOCLAW_MODEL_ROUTER_CONFIG", str(config_path))
 
-    from clawmetry.adapters.nemo import _read_model_router_model_list
+    from clawscope.adapters.nemo import _read_model_router_model_list
     result = _read_model_router_model_list()
     assert result.get("modelRouterModelList") == ["llama-3-70b", "mistral-7b"]
     assert result.get("modelRouterModelCount") == 2
@@ -275,7 +275,7 @@ def test_nemoclaw_ignores_non_nemo_events(isolated_store):
         "ts": time.time(),
     })
     _wait_flush(isolated_store)
-    from clawmetry.adapters.nemo import NemoClawAdapter
+    from clawscope.adapters.nemo import NemoClawAdapter
     assert NemoClawAdapter().detect().detected is False
 
 
@@ -287,7 +287,7 @@ def test_resolve_ollama_host_loopback(monkeypatch):
     monkeypatch.delenv("OLLAMA_HOST", raising=False)
     monkeypatch.delenv("OLLAMA_IN_DOCKER", raising=False)
     monkeypatch.setattr("os.path.exists", lambda p: False)
-    from clawmetry.adapters.nemo import _resolve_ollama_host, _OLLAMA_LOCALHOST
+    from clawscope.adapters.nemo import _resolve_ollama_host, _OLLAMA_LOCALHOST
     host, mode = _resolve_ollama_host()
     assert host == _OLLAMA_LOCALHOST
     assert mode == "loopback"
@@ -297,7 +297,7 @@ def test_resolve_ollama_host_docker(monkeypatch):
     """Inside a container (/.dockerenv present) -> docker-internal host."""
     monkeypatch.delenv("OLLAMA_HOST", raising=False)
     monkeypatch.setattr("os.path.exists", lambda p: p == "/.dockerenv")
-    from clawmetry.adapters.nemo import _resolve_ollama_host, _OLLAMA_HOST_DOCKER_INTERNAL
+    from clawscope.adapters.nemo import _resolve_ollama_host, _OLLAMA_HOST_DOCKER_INTERNAL
     host, mode = _resolve_ollama_host()
     assert host == _OLLAMA_HOST_DOCKER_INTERNAL
     assert mode == "docker-internal"
@@ -306,7 +306,7 @@ def test_resolve_ollama_host_docker(monkeypatch):
 def test_resolve_ollama_host_explicit_normalises_scheme(monkeypatch):
     """An explicit OLLAMA_HOST wins and a bare host:port gets an http:// scheme."""
     monkeypatch.setenv("OLLAMA_HOST", "ollama.internal:11434")
-    from clawmetry.adapters.nemo import _resolve_ollama_host
+    from clawscope.adapters.nemo import _resolve_ollama_host
     host, mode = _resolve_ollama_host()
     assert host == "http://ollama.internal:11434"
     assert mode == "explicit"
@@ -333,7 +333,7 @@ def test_ollama_inference_roster_parsed(monkeypatch):
     )
     monkeypatch.delenv("OLLAMA_HOST", raising=False)
     monkeypatch.setattr("os.path.exists", lambda p: False)
-    from clawmetry.adapters.nemo import _read_nemoclaw_ollama_inference
+    from clawscope.adapters.nemo import _read_nemoclaw_ollama_inference
     info = _read_nemoclaw_ollama_inference()
     assert info["ollama_host_mode"] == "loopback"
     assert info["ollama_local_models"] == ["llama3:8b", "qwen2:7b"]
@@ -346,7 +346,7 @@ def test_ollama_inference_unreachable_still_returns_host(monkeypatch):
     monkeypatch.setattr("urllib.request.urlopen", _boom)
     monkeypatch.delenv("OLLAMA_HOST", raising=False)
     monkeypatch.setattr("os.path.exists", lambda p: False)
-    from clawmetry.adapters.nemo import _read_nemoclaw_ollama_inference
+    from clawscope.adapters.nemo import _read_nemoclaw_ollama_inference
     info = _read_nemoclaw_ollama_inference()
     assert "ollama_host" in info and "ollama_host_mode" in info
     assert "ollama_local_models" not in info
@@ -359,7 +359,7 @@ def test_detect_meta_includes_ollama_inference(isolated_store, monkeypatch):
     monkeypatch.setattr("urllib.request.urlopen", _boom)
     _seed_nemoclaw_event(isolated_store)
     _wait_flush(isolated_store)
-    from clawmetry.adapters.nemo import NemoClawAdapter
+    from clawscope.adapters.nemo import NemoClawAdapter
     meta = NemoClawAdapter().detect().meta
     assert "ollama_inference" in meta
     assert "ollama_host" in meta["ollama_inference"]

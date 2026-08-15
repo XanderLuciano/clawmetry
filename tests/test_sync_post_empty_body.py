@@ -1,4 +1,4 @@
-"""Regression: clawmetry.sync._post must tolerate an empty / 204 response body.
+"""Regression: clawscope.sync._post must tolerate an empty / 204 response body.
 
 The cloud /ingest/cache endpoint answers ("", 204) after storing a result
 (process_control kill/pause/resume, cron_killall, dives_query, ...). Before
@@ -16,7 +16,7 @@ import urllib.request
 
 import pytest
 
-from clawmetry import sync
+from clawscope import sync
 
 
 class _FakeResp:

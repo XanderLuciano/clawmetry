@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ClawMetry i18n autotranslate bot.
+ClawScope i18n autotranslate bot.
 
 English (`en.json`) is the single source of truth. This script fills every
 enabled locale's missing/changed keys via the Claude API, prunes orphaned keys,
@@ -16,7 +16,7 @@ CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`). `--engine api` is an
 optional fallback that uses the Anthropic SDK + ANTHROPIC_API_KEY.
 
 Usage (local, zero config - Claude Code must be signed in):
-  python3 scripts/i18n_autotranslate.py --locales-dir clawmetry/static/locales \
+  python3 scripts/i18n_autotranslate.py --locales-dir clawscope/static/locales \
       [--since <git-ref>] [--only zh-CN,es] [--dry-run] [--engine claude-cli|api]
 """
 import argparse
@@ -68,8 +68,8 @@ def _integrity_ok(src, translated):
 # ---- the model call ---------------------------------------------------------
 
 GLOSSARY_DEFAULT = [
-    "ClawMetry", "OpenClaw", "NVIDIA NemoClaw", "NemoClaw", "DuckDB",
-    "pip install clawmetry", "cron", "OTLP", "OpenTelemetry", "Pro", "Cloud",
+    "ClawScope", "OpenClaw", "NVIDIA NemoClaw", "NemoClaw", "DuckDB",
+    "pip install clawscope", "cron", "OTLP", "OpenTelemetry", "Pro", "Cloud",
 ]
 
 def _system_prompt(lang_name, glossary):

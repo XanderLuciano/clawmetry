@@ -90,11 +90,11 @@ def preflight(args) -> tuple[str, dict]:
     if not daemon:
         raise RuntimeError(
             "sync daemon not running — start with `launchctl kickstart "
-            "-k com.clawmetry.sync` or `clawmetry sync start`"
+            "-k com.clawscope.sync` or `clawscope sync start`"
         )
     print(f"[keystone]   dashboard = {dashboard}")
     print(f"[keystone]   daemon    = 127.0.0.1:{daemon['port']} "
-          f"(pid via {os.path.expanduser('~/.clawmetry/local_query.json')})")
+          f"(pid via {os.path.expanduser('~/.clawscope/local_query.json')})")
     return dashboard, daemon
 
 
@@ -497,7 +497,7 @@ def check_subagents_vs_ground_truth(dashboard: str, daemon: dict,
                          "drove a subagent-spawning turn but DuckDB "
                          "subagents table is still empty — sync daemon "
                          "snapshot pass never ran (see "
-                         "clawmetry/sync.py:ingest_subagent call site)")
+                         "clawscope/sync.py:ingest_subagent call site)")
         return Check(ep, "subagents==0", "pass",
                      "no subagents in DuckDB today — legit zero")
     return Check(ep, "silent-zero", "fail",
@@ -576,7 +576,7 @@ def run(args) -> int:
     # The keystone probes are designed to fail loud when the DuckDB
     # events table is empty (silent-zero detector), which is the right
     # behaviour on a real install but a guaranteed false-positive in CI
-    # where the dashboard boots against an empty ~/.clawmetry/clawmetry.duckdb.
+    # where the dashboard boots against an empty ~/.clawscope/clawmetry.duckdb.
     # When --no-drive is set (the CI smoke invocation) AND --require-data
     # is NOT set AND we can confirm the table is truly empty via the
     # daemon proxy, exit 0 with an explicit SKIP banner instead of
@@ -676,7 +676,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--dashboard-url", default=None,
                    help="Override dashboard base URL (default: auto-detect "
-                   "on 8900/8903/8905 or $CLAWMETRY_URL)")
+                   "on 8900/8903/8905 or $CLAWSCOPE_URL)")
     p.add_argument("--openclaw-timeout", type=int, default=60,
                    help="Wall-clock seconds for the single openclaw agent run")
     p.add_argument("--flush-timeout", type=int, default=FLUSH_TIMEOUT_S,

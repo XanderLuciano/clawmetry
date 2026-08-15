@@ -158,7 +158,7 @@ def _build_global(path: str) -> None:
                 "createdAt": T3,
                 "toolFormerData": {
                     "name": "read_file",
-                    "params": {"path": "clawmetry/adapters/cursor.py"},
+                    "params": {"path": "clawscope/adapters/cursor.py"},
                     "status": "completed",
                 },
             },

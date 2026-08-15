@@ -39,12 +39,12 @@ def app(tmp_path, monkeypatch):
     """Flask app with bp_plugins registered, fresh DuckDB per test, plus
     a synthetic openclaw.json on disk so /api/plugins discovers a real
     plugin set to count against."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
 
     # Lay down a synthetic config file so _read_config_plugins finds

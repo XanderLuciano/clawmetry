@@ -8,7 +8,7 @@ import unittest
 
 def _make_store():
     """Create a minimal in-memory-ish LocalStore with only the events table."""
-    from clawmetry.local_store import LocalStore
+    from clawscope.local_store import LocalStore
     import duckdb
     tmp = pathlib.Path(tempfile.mkdtemp()) / "test_dives.duckdb"
     store = LocalStore.__new__(LocalStore)
@@ -69,7 +69,7 @@ class TestIngestDiveRun(unittest.TestCase):
         self.assertEqual(len(runs), 1)
         r = runs[0]
         self.assertEqual(r["event_type"], "dive_run")
-        self.assertEqual(r["agent_type"], "clawmetry")
+        self.assertEqual(r["agent_type"], "clawscope")
         self.assertEqual(r["node_id"], "local")
         self.assertEqual(r["agent_id"], "dives")
         self.assertEqual(r["data"]["question"], "How much did sessions cost today?")

@@ -7,7 +7,7 @@
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
   /* claw-red scale — centered on the brand red #E5342B so `primary: 'red'`
-     in app.config.ts resolves to the ClawMetry brand, not Tailwind's stock
+     in app.config.ts resolves to the ClawScope brand, not Tailwind's stock
      red. Values are hand-tuned around --claw-red / --claw-red-deep /
      --claw-red-soft / --claw-red-wash (see :root below). */
   --color-red-50:  #FBE4E0;
@@ -25,7 +25,7 @@
 
 /* ===========================================================================
    Design tokens — ported verbatim from frontend/src/styles.css (:root block)
-   so the ClawMetry brand (claw-red + paper/ink/sea/moss/amber/plum palette)
+   so the ClawScope brand (claw-red + paper/ink/sea/moss/amber/plum palette)
    survives the rewrite. Custom components read these via var(--*).
    =========================================================================== */
 

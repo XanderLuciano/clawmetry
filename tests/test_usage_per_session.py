@@ -68,16 +68,16 @@ def _seed_three_sessions(store):
 
 @pytest.fixture
 def fast_path_app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     # Isolate the daemon discovery file — if the dev machine has a real
     # daemon running, ``local_store_via_daemon`` would proxy our calls
     # to it and the test would read events from the wrong DuckDB.
     monkeypatch.setenv("HOME", str(tmp_path))
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     monkeypatch.setattr(lq, "_DISCOVERY_PATH", str(tmp_path / "no-daemon.json"))

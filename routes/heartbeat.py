@@ -23,7 +23,7 @@ import time
 from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 
 bp_heartbeat = Blueprint("heartbeat", __name__)
 
@@ -270,7 +270,7 @@ def _detect_heartbeat_loops(sessions_dir):
 
 
 def _try_local_store_heartbeat(interval, now):
-    """Epic #964 phase 1b fast path. When CLAWMETRY_LOCAL_STORE_READ=1 AND
+    """Epic #964 phase 1b fast path. When CLAWSCOPE_LOCAL_STORE_READ=1 AND
     the local DuckDB ``heartbeats`` table has rows, build the same response
     shape as the legacy session-transcript scanner. Returns ``None`` to
     defer to the JSONL scanner if:
@@ -298,7 +298,7 @@ def _try_local_store_heartbeat(interval, now):
         rows = None
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_heartbeats(limit=500)
         except Exception:
@@ -410,7 +410,7 @@ def api_heartbeat():
     now = time.time()
     interval = int(_d._heartbeat_interval_sec)
     # Epic #964 phase 1b: opt-in local-store fast path. When
-    # CLAWMETRY_LOCAL_STORE_READ=1 AND the local DuckDB heartbeats table has
+    # CLAWSCOPE_LOCAL_STORE_READ=1 AND the local DuckDB heartbeats table has
     # rows, serve directly from DuckDB. Falls through to JSONL scan otherwise
     # (so a fresh install with no local store sees the same data as before —
     # zero-change default).

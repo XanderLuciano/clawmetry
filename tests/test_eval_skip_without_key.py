@@ -6,7 +6,7 @@ log a WARNING each ("judge call failed ... ANTHROPIC_API_KEY not set"), spamming
 sync.log and implying the feature is broken. Now it returns a quiet SKIP and
 never invokes the judge, so nothing spams and nothing spends.
 """
-import clawmetry.eval_runner as er
+import clawscope.eval_runner as er
 
 
 def test_score_session_skips_when_no_key(monkeypatch):

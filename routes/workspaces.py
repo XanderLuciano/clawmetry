@@ -13,7 +13,7 @@ experiments). This module exposes two endpoints:
 
 Discovery scans only paths under ``$HOME`` (or an explicit JSON-listed path),
 does not follow symlinks, and never reads file contents outside the
-``~/.clawmetry/workspaces.json`` config file.
+``~/.clawscope/workspaces.json`` config file.
 
 Zero-config remains intact: when there is only one ``~/.openclaw``, the
 endpoint just returns a one-element list and the UI shows no dropdown.
@@ -29,9 +29,9 @@ bp_workspaces = Blueprint("workspaces", __name__)
 
 
 def _list_workspaces():
-    """Wrap clawmetry.sync.discover_workspaces with graceful fallback."""
+    """Wrap clawscope.sync.discover_workspaces with graceful fallback."""
     try:
-        from clawmetry.sync import discover_workspaces
+        from clawscope.sync import discover_workspaces
 
         return discover_workspaces()
     except Exception:
@@ -73,13 +73,13 @@ def api_workspaces():
 
 
 def _persist_active(path: str) -> None:
-    """Best-effort write of the chosen workspace to ~/.clawmetry/last_workspace.
+    """Best-effort write of the chosen workspace to ~/.clawscope/last_workspace.
 
     Survives dashboard restarts but failures are non-fatal (read-only FS, etc.)
     — the in-process switch still takes effect for this session.
     """
     try:
-        cfg_dir = Path(os.path.expanduser("~/.clawmetry"))
+        cfg_dir = Path(os.path.expanduser("~/.clawscope"))
         cfg_dir.mkdir(parents=True, exist_ok=True)
         (cfg_dir / "last_workspace").write_text(path + "\n")
     except (PermissionError, OSError):

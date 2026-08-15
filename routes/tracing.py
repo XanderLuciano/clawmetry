@@ -7,7 +7,7 @@ burst nests under the turn that ran it) and are laid out on a wall-clock
 timeline (waterfall) by their ``ts``. Sub-agent events
 (``subagent:*``) form the agent graph.
 
-Events-first by design: this reads the OpenClaw events ClawMetry already
+Events-first by design: this reads the OpenClaw events ClawScope already
 ingests, so it works without any OTLP exporter. OTel spans (the /v1/traces
 ``spans`` table) are merged in when present.
 
@@ -24,7 +24,7 @@ from datetime import datetime
 
 from flask import Blueprint, jsonify, request
 
-from clawmetry.config import is_local_store_read_enabled, hide_clawmetry_session
+from clawscope.config import is_local_store_read_enabled, hide_clawscope_session
 
 bp_tracing = Blueprint('tracing', __name__)
 
@@ -61,7 +61,7 @@ def _events_for(session_id=None, limit=12000):
         rows = None
     if rows is None and is_local_store_read_enabled():
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = (store.query_events(session_id=session_id, limit=limit)
                     if session_id else store.query_events(limit=limit))
@@ -114,7 +114,7 @@ def _event_cost(e):
     if not (ti or to or cr or cw):
         return 0.0
     try:
-        from clawmetry.providers_pricing import estimate_event_cost_usd
+        from clawscope.providers_pricing import estimate_event_cost_usd
         return float(estimate_event_cost_usd(
             str(model), input_tokens=ti, output_tokens=to,
             cache_read_tokens=cr, cache_write_tokens=cw) or 0.0)
@@ -262,13 +262,13 @@ def _short_name(event_type, data, is_subagent):
 def _derive_trace_title(rows):
     """Best-effort first-user-prompt → trace title (MLflow-style header).
 
-    Reuses the bug-class-gated probe from clawmetry.eval_regression_replay so
+    Reuses the bug-class-gated probe from clawscope.eval_regression_replay so
     we honour the same v3 event-shape coverage. Returns "" on no match; the
     frontend falls back to the trace id when title is empty. Cheap: walks
     ``rows`` once, stops at the first non-empty prompt text.
     """
     try:
-        from clawmetry.eval_regression_replay import _extract_first_prompt
+        from clawscope.eval_regression_replay import _extract_first_prompt
         txt = _extract_first_prompt(rows or []) or ""
     except Exception:
         txt = ""
@@ -326,7 +326,7 @@ def _summarize_trace(session_id, rows):
 def api_traces():
     """List traces (one per session), most-recent first.
 
-    DuckDB-first; ClawMetry's own helper sessions are hidden (plumbing).
+    DuckDB-first; ClawScope's own helper sessions are hidden (plumbing).
     Returns ``available:false`` (HTTP 200) when the store can't be read.
     """
     try:
@@ -345,7 +345,7 @@ def api_traces():
     by_sid = {}
     for e in rows:
         sid = (e.get("session_id") or "").strip()
-        if not sid or hide_clawmetry_session(sid):
+        if not sid or hide_clawscope_session(sid):
             continue
         by_sid.setdefault(sid, []).append(e)
 
@@ -598,7 +598,7 @@ def api_trace(session_id):
     DuckDB-first. Returns ``available:false`` (HTTP 200) when unreadable, and
     404 when the session has no events.
     """
-    if hide_clawmetry_session(session_id) and \
+    if hide_clawscope_session(session_id) and \
             request.args.get("include_internal") != "1":
         return jsonify({"available": True, "trace_id": session_id,
                         "spans": [], "agent_graph": {"nodes": [], "edges": []},

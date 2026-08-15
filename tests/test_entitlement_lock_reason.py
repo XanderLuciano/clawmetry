@@ -12,7 +12,7 @@ below pin that contract:
 * a higher tier (Pro) sees its grants as un-locked
 * a Starter tier still sees Pro-only items as locked
 * unknown / empty input is silently un-locked (never-raise, never-claim)
-* the module-level :func:`clawmetry.entitlements.lock_reason` mirrors the
+* the module-level :func:`clawscope.entitlements.lock_reason` mirrors the
   instance method
 """
 from __future__ import annotations
@@ -24,9 +24,9 @@ import pytest
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -53,7 +53,7 @@ def test_grace_locks_nothing_feature(ent):
 
 
 def test_free_runtime_never_locked_when_enforced(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     assert en.grace is False
@@ -62,7 +62,7 @@ def test_free_runtime_never_locked_when_enforced(ent, monkeypatch):
 
 
 def test_free_feature_never_locked_when_enforced(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     assert en.lock_reason("sessions") is None
@@ -74,7 +74,7 @@ def test_free_feature_never_locked_when_enforced(ent, monkeypatch):
 
 
 def test_paid_runtime_locked_on_oss(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     reason = en.lock_reason("claude_code")
@@ -84,7 +84,7 @@ def test_paid_runtime_locked_on_oss(ent, monkeypatch):
 
 
 def test_paid_feature_reason_names_starter(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     reason = en.lock_reason("fleet")
@@ -94,7 +94,7 @@ def test_paid_feature_reason_names_starter(ent, monkeypatch):
 
 
 def test_paid_feature_reason_names_pro(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     reason = en.lock_reason("self_evolve")
@@ -104,7 +104,7 @@ def test_paid_feature_reason_names_pro(ent, monkeypatch):
 
 
 def test_paid_feature_reason_names_enterprise(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     reason = en.lock_reason("sso")
@@ -117,7 +117,7 @@ def test_paid_feature_reason_names_enterprise(ent, monkeypatch):
 
 
 def test_kind_runtime_explicit(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     reason = en.lock_reason("claude_code", kind="runtime")
@@ -126,7 +126,7 @@ def test_kind_runtime_explicit(ent, monkeypatch):
 
 
 def test_kind_feature_explicit(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     reason = en.lock_reason("fleet", kind="feature")
@@ -138,7 +138,7 @@ def test_kind_feature_explicit(ent, monkeypatch):
 
 
 def test_pro_tier_unlocks_paid_runtimes(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     pro = ent._build(ent.TIER_PRO, "license", node_limit=1, expiry=None)
     assert pro.lock_reason("claude_code") is None
@@ -146,7 +146,7 @@ def test_pro_tier_unlocks_paid_runtimes(ent, monkeypatch):
 
 
 def test_starter_tier_still_locks_pro_only_feature(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     starter = ent._build(ent.TIER_CLOUD_STARTER, "cloud", node_limit=1, expiry=None)
     assert starter.lock_reason("fleet") is None
@@ -156,7 +156,7 @@ def test_starter_tier_still_locks_pro_only_feature(ent, monkeypatch):
 
 
 def test_starter_tier_still_locks_enterprise_feature(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     starter = ent._build(ent.TIER_CLOUD_STARTER, "cloud", node_limit=1, expiry=None)
     reason = starter.lock_reason("sso")
@@ -168,7 +168,7 @@ def test_starter_tier_still_locks_enterprise_feature(ent, monkeypatch):
 
 
 def test_expired_paid_runtime_reason_says_expired(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     expired = ent._build(ent.TIER_PRO, "license", node_limit=1, expiry=1.0)
     assert expired.expired is True
@@ -178,7 +178,7 @@ def test_expired_paid_runtime_reason_says_expired(ent, monkeypatch):
 
 
 def test_expired_paid_feature_reason_says_expired(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     expired = ent._build(ent.TIER_PRO, "license", node_limit=1, expiry=1.0)
     reason = expired.lock_reason("self_evolve")
@@ -190,7 +190,7 @@ def test_expired_paid_feature_reason_says_expired(ent, monkeypatch):
 
 
 def test_unknown_item_returns_none(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     assert en.lock_reason("not_a_real_thing") is None
@@ -207,7 +207,7 @@ def test_empty_and_none_input_is_safe(ent):
 
 
 def test_case_insensitive_input(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     reason = en.lock_reason("Claude_Code")
@@ -219,7 +219,7 @@ def test_case_insensitive_input(ent, monkeypatch):
 
 
 def test_module_level_lock_reason_mirrors_instance(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     assert ent.lock_reason("claude_code") is not None
     assert ent.lock_reason("openclaw") is None

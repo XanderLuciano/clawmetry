@@ -8,7 +8,7 @@ the engineering plan calls out explicitly:
      than the JSONL parser. We assert <100ms end-to-end for 5 rows so a
      regression that re-introduces a synchronous JSONL scan in the fast
      path will trip the test.
-  2. **Negative** — without ``CLAWMETRY_LOCAL_STORE_READ=1`` the route
+  2. **Negative** — without ``CLAWSCOPE_LOCAL_STORE_READ=1`` the route
      must NOT touch DuckDB. We patch ``query_events`` to blow up on call
      and assert the route still returns 200 (i.e. the legacy path runs).
 
@@ -59,15 +59,15 @@ def _build_app(tmp_path, monkeypatch, *, enable_fast_path: bool):
     imports the store inside the request handler, but reload is cheap
     and makes the test order-independent).
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     if enable_fast_path:
-        monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     else:
-        monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.brain as br
     importlib.reload(br)
@@ -151,7 +151,7 @@ def test_brain_history_latency_under_100ms(fast_path_app):
 
 
 def test_brain_history_skips_duckdb_when_env_unset(tmp_path, monkeypatch):
-    """Without ``CLAWMETRY_LOCAL_STORE_READ=1`` the handler must not call
+    """Without ``CLAWSCOPE_LOCAL_STORE_READ=1`` the handler must not call
     ``query_events`` at all — the legacy JSONL/log path runs instead.
 
     We prove this by monkey-patching ``LocalStore.query_events`` to raise
@@ -165,16 +165,16 @@ def test_brain_history_skips_duckdb_when_env_unset(tmp_path, monkeypatch):
     # Even though the env flag is off, populate the store so we can prove
     # the route is genuinely *skipping* DuckDB rather than just finding
     # an empty table.
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")  # for the seed write
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")  # for the seed write
     store = ls.get_store()
     _seed(store, n=3)
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
     # Now arm the trap. Any call to query_events from this point on
     # raises — the route MUST NOT touch it.
     def _boom(*_a, **_kw):
         raise AssertionError(
-            "query_events called even though CLAWMETRY_LOCAL_STORE_READ is unset"
+            "query_events called even though CLAWSCOPE_LOCAL_STORE_READ is unset"
         )
     monkeypatch.setattr(store, "query_events", _boom)
 

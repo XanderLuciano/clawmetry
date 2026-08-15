@@ -104,17 +104,17 @@ def _free_port() -> int:
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     """Hermetic DuckDB + reloaded sync module + running mock cloud server."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     # v3 OpenClaw shape (event_type=message + message.usage block) per

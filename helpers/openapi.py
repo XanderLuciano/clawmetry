@@ -2,7 +2,7 @@
 
 Goal: every endpoint that powers a UI tab is also queryable via API, so
 integrators (Clawnify, KiloCode, custom dashboards) can build on top of
-ClawMetry without screen-scraping.
+ClawScope without screen-scraping.
 
 Strategy:
   1. Walk app.url_map. For each rule whose path starts with `/api/`,
@@ -196,7 +196,7 @@ _COMPONENTS = {
             "scheme": "bearer",
             "description": (
                 "Either an OpenClaw gateway token (local OSS install) or a "
-                "ClawMetry cm_… key (cloud). Token can be passed in the "
+                "ClawScope cm_… key (cloud). Token can be passed in the "
                 "Authorization header (`Bearer <token>`) or for cloud "
                 "endpoints as `?token=<value>` query string."
             ),
@@ -369,10 +369,10 @@ def build_spec(app, v1_only: bool = False) -> dict:
     spec = {
         "openapi": "3.1.0",
         "info": {
-            "title": "ClawMetry API",
+            "title": "ClawScope API",
             "version": _detect_version(),
             "description": (
-                "ClawMetry — real-time observability + control plane for "
+                "ClawScope — real-time observability + control plane for "
                 "OpenClaw AI agents.\n\n"
                 "Every UI tab is backed by these endpoints. Build custom "
                 "dashboards, integrate with KiloCode/Clawnify/internal "
@@ -381,11 +381,11 @@ def build_spec(app, v1_only: bool = False) -> dict:
                 "cloud, gateway token for local OSS), or `?token=<value>` "
                 "query string on cloud-flavored routes."
             ),
-            "contact": {"name": "ClawMetry", "url": "https://clawmetry.com"},
+            "contact": {"name": "ClawScope", "url": "https://clawmetry.com"},
             "license": {"name": "MIT"},
         },
         "servers": [
-            {"url": "https://app.clawmetry.com", "description": "ClawMetry Cloud (production)"},
+            {"url": "https://app.clawmetry.com", "description": "ClawScope Cloud (production)"},
             {"url": "http://localhost:8900", "description": "Local OSS install"},
         ],
         "tags": _TAGS,
@@ -405,7 +405,7 @@ def _detect_version() -> str:
 
 @bp_openapi.route("/openapi.json")
 def openapi_json():
-    """Return the auto-generated OpenAPI 3.1 spec for this ClawMetry instance.
+    """Return the auto-generated OpenAPI 3.1 spec for this ClawScope instance.
 
     In cloud mode (CLOUD_MODE=true or v1_only query param), only show
     the clean /api/v1/* public API. Otherwise show all endpoints.
@@ -432,7 +432,7 @@ def swagger_ui():
     html = """<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<title>ClawMetry API — Swagger</title>
+<title>ClawScope API — Swagger</title>
 <link rel="icon" href="https://clawmetry.com/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
 <style>

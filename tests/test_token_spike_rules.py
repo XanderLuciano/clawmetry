@@ -10,7 +10,7 @@ import os
 import pytest
 
 # Match the convention from tests/test_track.py — keep import side effects quiet.
-os.environ.setdefault("CLAWMETRY_NO_INTERCEPT", "1")
+os.environ.setdefault("CLAWSCOPE_NO_INTERCEPT", "1")
 os.environ.setdefault("TESTING", "1")
 os.environ.setdefault("SKIP_INTEGRATION", "1")
 

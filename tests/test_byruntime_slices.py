@@ -1,7 +1,7 @@
 """Per-runtime snapshot slices for the cloud Cost + Context-economics tabs
 (issue #3004).
 
-The cloud runtime-scope sweep (clawmetry-cloud #1618) made every hosted tab
+The cloud runtime-scope sweep (clawscope-cloud #1618) made every hosted tab
 honest, but three sub-panels fell back to empty / lifetime-stand-in because the
 daemon snapshot carried no per-runtime slice for them. This test pins the three
 new slices the daemon now emits, all sourced from the materialized
@@ -30,12 +30,12 @@ import pytest
 @pytest.fixture
 def fresh_store(tmp_path, monkeypatch):
     """Isolated LocalStore on a tmp DuckDB path (manual flush)."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "3600")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "100000")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "3600")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "100000")
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "byruntime.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "byruntime.duckdb")
     )
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     ls = importlib.reload(ls)
     store = ls.LocalStore()
     try:
@@ -90,7 +90,7 @@ def _corpus_rows():
 def test_daily_usage_by_runtime_14d_series(fresh_store, monkeypatch):
     ls, store = fresh_store
     _seed_runtime_daily(store, _corpus_rows())
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     monkeypatch.setattr(sync, "_backfill_event_costs_once", lambda s: None)
     monkeypatch.setattr(sync, "_backfill_benign_errors_once", lambda s: None)
     monkeypatch.setattr(ls, "get_store", lambda *a, **k: store)
@@ -133,7 +133,7 @@ def test_daily_usage_by_runtime_14d_series(fresh_store, monkeypatch):
 def test_runtime_summary_7d_30d_windows(fresh_store, monkeypatch):
     ls, store = fresh_store
     _seed_runtime_daily(store, _corpus_rows())
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     monkeypatch.setattr(ls, "get_store", lambda *a, **k: store)
 
     rs = sync._build_runtime_summary()
@@ -165,7 +165,7 @@ def _util(sid, ts, pct):
 
 
 def test_context_econ_by_runtime_buckets_util_and_chips(monkeypatch):
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     monkeypatch.setattr(sync, "_runtime_of_session", lambda s: (
         s.split(":")[0] if ":" in s else "openclaw"))
 
@@ -217,7 +217,7 @@ def test_context_econ_by_runtime_buckets_util_and_chips(monkeypatch):
 def test_context_econ_by_runtime_no_util_back_compat(monkeypatch):
     """Old call shape (no utilization) still works: empty util/chips per
     runtime, peak inherits the node-wide value."""
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     monkeypatch.setattr(sync, "_runtime_of_session", lambda s: (
         s.split(":")[0] if ":" in s else "openclaw"))
     comps = [{"session_id": "goose:c", "trigger": "proactive", "reclaimed": 10}]

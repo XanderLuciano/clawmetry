@@ -9,7 +9,7 @@ Covers:
     {ok, url} for github/google.
   - GET /api/cloud-cta/oauth-status reports the bridge state shape the modal polls.
   - dashboard._start_oauth_bridge validates the provider and primes _OAUTH_BRIDGE.
-  - dashboard._full_connect_with_key writes ~/.clawmetry/config.json with the
+  - dashboard._full_connect_with_key writes ~/.clawscope/config.json with the
     api_key + an encryption key (so the node actually syncs after OAuth).
 """
 
@@ -82,23 +82,23 @@ def test_full_connect_writes_config_and_clears_nocloud(tmp_path, monkeypatch):
     """Connecting must (a) write config and (b) clear the local-only marker.
 
     The 'enabled Cloud Sync but 0 nodes' bug: a local-only install leaves
-    ~/.clawmetry/nocloud in place, so the daemon never pushes. Connect must
+    ~/.clawscope/nocloud in place, so the daemon never pushes. Connect must
     remove it.
     """
     import dashboard as _d
-    from clawmetry import sync as _sync
-    from clawmetry import config as _cfg
+    from clawscope import sync as _sync
+    from clawscope import config as _cfg
 
     home = tmp_path / "home"
-    (home / ".clawmetry").mkdir(parents=True)
-    nocloud = home / ".clawmetry" / "nocloud"
+    (home / ".clawscope").mkdir(parents=True)
+    nocloud = home / ".clawscope" / "nocloud"
     nocloud.write_text("")  # simulate a local-only install
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setattr(_d.os.path, "expanduser",
                         lambda p: p.replace("~", str(home)))
 
-    monkeypatch.setattr(_sync, "CONFIG_DIR", home / ".clawmetry")
-    monkeypatch.setattr(_sync, "CONFIG_FILE", home / ".clawmetry" / "config.json")
+    monkeypatch.setattr(_sync, "CONFIG_DIR", home / ".clawscope")
+    monkeypatch.setattr(_sync, "CONFIG_FILE", home / ".clawscope" / "config.json")
     monkeypatch.setattr(_sync, "validate_key", lambda *a, **k: {"node_id": "node-xyz"})
     monkeypatch.setattr(_cfg, "NOCLOUD_MARKER_PATH", str(nocloud))
     monkeypatch.setattr(_d, "_write_cloud_token", lambda tok: None)
@@ -112,7 +112,7 @@ def test_full_connect_writes_config_and_clears_nocloud(tmp_path, monkeypatch):
     assert node_id == "node-xyz"
     assert enc_key  # auto-generated
 
-    cfg = json.loads((home / ".clawmetry" / "config.json").read_text())
+    cfg = json.loads((home / ".clawscope" / "config.json").read_text())
     assert cfg["api_key"] == "cm_testkey123"
     assert cfg["node_id"] == "node-xyz"
     assert cfg["encryption_key"] == enc_key
@@ -120,12 +120,12 @@ def test_full_connect_writes_config_and_clears_nocloud(tmp_path, monkeypatch):
 
 
 def test_enable_cloud_removes_marker(tmp_path, monkeypatch):
-    from clawmetry import config as _cfg
+    from clawscope import config as _cfg
 
     marker = tmp_path / "nocloud"
     marker.write_text("")
     monkeypatch.setattr(_cfg, "NOCLOUD_MARKER_PATH", str(marker))
-    monkeypatch.delenv("CLAWMETRY_NO_CLOUD", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_NO_CLOUD", raising=False)
 
     assert _cfg.is_cloud_disabled() is True
     assert _cfg.enable_cloud() is True

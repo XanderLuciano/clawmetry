@@ -1,6 +1,6 @@
 """Tests for epic #964 phase 1b — local-store fast path on /api/heartbeat.
 
-The fast path is opt-in via CLAWMETRY_LOCAL_STORE_READ=1 so the legacy
+The fast path is opt-in via CLAWSCOPE_LOCAL_STORE_READ=1 so the legacy
 session-transcript scanner stays the default until ≥80% adoption.
 
 Daemon-emitted heartbeats are stored in DuckDB's `heartbeats` table by
@@ -20,12 +20,12 @@ from flask import Flask
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.heartbeat as hb
     importlib.reload(hb)
@@ -165,14 +165,14 @@ def test_heartbeat_fast_path_falls_back_when_store_empty(app):
 
 
 def test_heartbeat_fast_path_disabled_without_env_flag(tmp_path, monkeypatch):
-    """No CLAWMETRY_LOCAL_STORE_READ → fast path never runs, even with
+    """No CLAWSCOPE_LOCAL_STORE_READ → fast path never runs, even with
     populated store. Defaults to legacy JSONL scanner so existing deploys
     see zero change without explicit opt-in."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.heartbeat as hb
     importlib.reload(hb)
@@ -199,10 +199,10 @@ def test_heartbeat_fast_path_disabled_without_env_flag(tmp_path, monkeypatch):
 def test_query_heartbeats_filters(tmp_path, monkeypatch):
     """LocalStore.query_heartbeats() exposes since/until/node_id/agent_type
     filters so other consumers (alerts, fleet view) can scope reads."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
 
     store = ls.get_store()

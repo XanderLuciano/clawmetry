@@ -2,21 +2,21 @@
 
 Family runtimes (Claude Code / Codex / Cursor / …) ingest the N most-recent
 sessions per runtime. The default is 50 to bound storage + initial-sync payload
-on machines with thousands of historical sessions; CLAWMETRY_FAMILY_SESSION_LIMIT
+on machines with thousands of historical sessions; CLAWSCOPE_FAMILY_SESSION_LIMIT
 lets power users raise it. The parse must floor at 1 and never crash on a bad
 value (the daemon must not die on a typo'd env var).
 """
 
 import importlib
 
-import clawmetry.sync as sync
+import clawscope.sync as sync
 
 
 def _limit(monkeypatch, value):
     if value is None:
-        monkeypatch.delenv("CLAWMETRY_FAMILY_SESSION_LIMIT", raising=False)
+        monkeypatch.delenv("CLAWSCOPE_FAMILY_SESSION_LIMIT", raising=False)
     else:
-        monkeypatch.setenv("CLAWMETRY_FAMILY_SESSION_LIMIT", value)
+        monkeypatch.setenv("CLAWSCOPE_FAMILY_SESSION_LIMIT", value)
     return sync._family_session_limit()
 
 
@@ -46,13 +46,13 @@ def _reset_overrides():
 
 
 def test_effective_limit_default_is_family_limit(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_FAMILY_SESSION_LIMIT", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_FAMILY_SESSION_LIMIT", raising=False)
     _reset_overrides()
     assert sync._effective_family_limit("claude_code") == 50
 
 
 def test_backfill_raises_one_runtime_only(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_FAMILY_SESSION_LIMIT", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_FAMILY_SESSION_LIMIT", raising=False)
     _reset_overrides()
     sync._action_runtime_backfill({}, {"type": "runtime_backfill", "runtime": "claude_code", "limit": 500})
     assert sync._effective_family_limit("claude_code") == 500
@@ -61,7 +61,7 @@ def test_backfill_raises_one_runtime_only(monkeypatch):
 
 
 def test_backfill_is_monotonic(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_FAMILY_SESSION_LIMIT", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_FAMILY_SESSION_LIMIT", raising=False)
     _reset_overrides()
     sync._action_runtime_backfill({}, {"runtime": "claude_code", "limit": 500})
     sync._action_runtime_backfill({}, {"runtime": "claude_code", "limit": 200})  # lower — ignored
@@ -69,20 +69,20 @@ def test_backfill_is_monotonic(monkeypatch):
 
 
 def test_backfill_no_limit_steps_up_a_page(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_FAMILY_SESSION_LIMIT", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_FAMILY_SESSION_LIMIT", raising=False)
     _reset_overrides()
     sync._action_runtime_backfill({}, {"runtime": "claude_code"})  # no limit -> +page
     assert sync._effective_family_limit("claude_code") == 100  # 50 + 50
 
 
 def test_backfill_capped_and_never_below_default(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_FAMILY_SESSION_LIMIT", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_FAMILY_SESSION_LIMIT", raising=False)
     _reset_overrides()
     sync._action_runtime_backfill({}, {"runtime": "claude_code", "limit": 10 ** 9})
     assert sync._effective_family_limit("claude_code") == sync._RUNTIME_BACKFILL_MAX
     # a raised default still wins if larger than a small override
     _reset_overrides()
-    monkeypatch.setenv("CLAWMETRY_FAMILY_SESSION_LIMIT", "300")
+    monkeypatch.setenv("CLAWSCOPE_FAMILY_SESSION_LIMIT", "300")
     assert sync._effective_family_limit("codex") == 300
 
 

@@ -9,7 +9,7 @@ verbatim from the API).
 
 Headline invariant: in GRACE mode (the default) every catalog row reports
 ``locked=False`` so the UI behaves exactly as it did before this endpoint
-existed. ``CLAWMETRY_ENFORCE=1`` flips the paid rows to ``locked=True`` for an
+existed. ``CLAWSCOPE_ENFORCE=1`` flips the paid rows to ``locked=True`` for an
 OSS install.
 """
 from __future__ import annotations
@@ -24,9 +24,9 @@ from flask import Flask
 @pytest.fixture
 def client(monkeypatch, tmp_path):
     """Flask test client wired with bp_entitlement against a clean HOME."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -86,12 +86,12 @@ def test_features_grace_enforced_are_inverse(client):
 
 
 def test_features_enforced_oss_locks_paid(monkeypatch, tmp_path):
-    """When CLAWMETRY_ENFORCE=1 and no license/cloud plan is present every
+    """When CLAWSCOPE_ENFORCE=1 and no license/cloud plan is present every
     paid feature is reported locked — the UI uses this to render the 🔒
     affordance on features the OSS install cannot exercise."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -120,14 +120,14 @@ def test_features_enforced_oss_locks_paid(monkeypatch, tmp_path):
 
 
 def test_features_cloud_pro_unlocks_pro_keeps_enterprise_locked(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
 
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro"}))
 

@@ -19,7 +19,7 @@ This module installs five invariants against the live OSS daemon so the same
 class of bug surfaces inside one minute instead of weeks:
 
 1. ``test_sync_log_has_no_dispatch_failures`` — literal regression: tail
-   ``~/.clawmetry/sync.log`` for the past 60 s and assert zero
+   ``~/.clawscope/sync.log`` for the past 60 s and assert zero
    ``pending_query dispatch failed`` lines.
 2. ``test_pending_query_dispatch_handles_unknown_kwargs`` — exercises both
    action-style (``_dispatch_pending_action``) and shape-style
@@ -70,7 +70,7 @@ from _lib import (  # noqa: E402
     daemon_event_count,
 )
 
-_HOME = Path.home() / ".clawmetry"
+_HOME = Path.home() / ".clawscope"
 _SYNC_LOG = _HOME / "sync.log"
 _CONFIG = _HOME / "config.json"
 
@@ -108,7 +108,7 @@ def _read_config() -> dict | None:
 def _require_daemon() -> dict:
     d = discover_daemon()
     if not d:
-        pytest.skip("daemon local_query proxy not running; start `clawmetry sync`")
+        pytest.skip("daemon local_query proxy not running; start `clawscope sync`")
     return d
 
 
@@ -179,7 +179,7 @@ def test_pending_query_dispatch_handles_unknown_kwargs():
     # fine — we are only invoking the dispatcher with a synthetic entry,
     # not starting the heartbeat loop.
     sys.path.insert(0, str(_REPO_ROOT))
-    from clawmetry import sync as _sync  # noqa: E402
+    from clawscope import sync as _sync  # noqa: E402
 
     # 1. Action-style: an unknown 'type' must be silently dropped.
     try:
@@ -238,7 +238,7 @@ def test_local_to_cloud_session_count_within_threshold():
     """
     cfg = _read_config()
     if not cfg or not cfg.get("api_key") or not cfg.get("node_id"):
-        pytest.skip("~/.clawmetry/config.json missing api_key / node_id")
+        pytest.skip("~/.clawscope/config.json missing api_key / node_id")
     api_key = cfg["api_key"]
     node_id = cfg["node_id"]
 
@@ -251,7 +251,7 @@ def test_local_to_cloud_session_count_within_threshold():
     if local_count == 0:
         pytest.skip("local store has 0 sessions; nothing to compare against")
 
-    cloud_base = os.environ.get("CLAWMETRY_CLOUD_URL",
+    cloud_base = os.environ.get("CLAWSCOPE_CLOUD_URL",
                                  "https://app.clawmetry.com")
     url = f"{cloud_base.rstrip('/')}/api/cloud/node/{node_id}/summary"
     req = urllib.request.Request(
@@ -318,7 +318,7 @@ def test_event_count_grows_monotonically():
         f"event_count regressed: {first} -> {second} over 1 s. The daemon "
         f"is either reopening DuckDB against a different path or silently "
         f"dropping rows. Inspect `sync.log` for ingest exceptions and "
-        f"verify CLAWMETRY_LOCAL_STORE_PATH did not change between samples."
+        f"verify CLAWSCOPE_LOCAL_STORE_PATH did not change between samples."
     )
 
 

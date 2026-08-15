@@ -1,6 +1,6 @@
 """Tests for the DuckDB-backed approvals watcher (PRD #779 PR-E).
 
-Pre-2026-05-13, ``clawmetry/approvals.py:watch_iteration`` tail-globbed
+Pre-2026-05-13, ``clawscope/approvals.py:watch_iteration`` tail-globbed
 ``~/.openclaw/agents/main/sessions/*.jsonl``. That worked only for OpenClaw
 — Hermes / Codex / Claude Code adapters had no path to the policy engine.
 The watcher now reads ``local_store.query_events()`` directly, which every
@@ -24,7 +24,7 @@ What's covered:
 
 The fixture pattern mirrors ``tests/test_approvals_local_store.py`` —
 isolated per-test DuckDB under ``tmp_path`` via the
-``CLAWMETRY_LOCAL_STORE_PATH`` env var.
+``CLAWSCOPE_LOCAL_STORE_PATH`` env var.
 """
 
 from __future__ import annotations
@@ -96,20 +96,20 @@ def watcher(tmp_path, monkeypatch):
     """Reload local_store + approvals against an isolated DuckDB and a
     sync-state.json under tmp_path. Captures every process_tool_call
     invocation for assertion."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
 
     # Reload local_store FIRST so its module-level path constants pick up
-    # the env vars, then reload approvals so its lazy ``from clawmetry
+    # the env vars, then reload approvals so its lazy ``from clawscope
     # import local_store`` resolves to the freshly-loaded module.
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.approvals as ap
+    import clawscope.approvals as ap
     importlib.reload(ap)
 
     # Redirect the watermark file into the per-test tmp dir so we don't
-    # touch the developer's real ~/.clawmetry/sync-state.json.
+    # touch the developer's real ~/.clawscope/sync-state.json.
     state_path = tmp_path / "sync-state.json"
     monkeypatch.setattr(ap, "_STATE_PATH", state_path)
     # Force the in-memory watermark mirror to re-prime from disk.

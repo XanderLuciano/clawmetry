@@ -1,8 +1,8 @@
 """CI guard: Python ``RUNTIME_LABELS`` must match the JS ``_CM_RT_LABEL``
 runtime-switcher dictionary.
 
-``clawmetry/entitlements.py`` advertises a label for every known runtime; the
-dashboard frontend hard-codes the same map in ``clawmetry/static/js/app.js``
+``clawscope/entitlements.py`` advertises a label for every known runtime; the
+dashboard frontend hard-codes the same map in ``clawscope/static/js/app.js``
 as ``_CM_RT_LABEL``. The JS dict is the source of truth for:
 
 * the runtime chip switcher (``_cmRenderRuntimeSwitcher`` only renders keys
@@ -27,7 +27,7 @@ import re
 import pytest
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_APP_JS = os.path.join(_REPO_ROOT, "clawmetry", "static", "js", "app.js")
+_APP_JS = os.path.join(_REPO_ROOT, "clawscope", "static", "js", "app.js")
 
 
 def _parse_js_label_dict() -> dict:
@@ -56,11 +56,11 @@ def js_labels() -> dict:
 
 def test_every_python_runtime_has_js_label(js_labels):
     """Every key in ``RUNTIME_LABELS`` must appear in ``_CM_RT_LABEL``."""
-    from clawmetry.entitlements import RUNTIME_LABELS
+    from clawscope.entitlements import RUNTIME_LABELS
 
     missing = sorted(set(RUNTIME_LABELS) - set(js_labels))
     assert not missing, (
-        f"_CM_RT_LABEL (clawmetry/static/js/app.js) is missing runtime(s) "
+        f"_CM_RT_LABEL (clawscope/static/js/app.js) is missing runtime(s) "
         f"present in Python RUNTIME_LABELS: {missing}. Add them to the JS "
         f"dict or the runtime chip switcher will silently drop those sessions."
     )
@@ -70,12 +70,12 @@ def test_every_js_runtime_has_python_label(js_labels):
     """Every key in ``_CM_RT_LABEL`` must appear in ``RUNTIME_LABELS`` -- a JS
     entry without a Python counterpart means the catalogue side does not know
     about the runtime and ``/api/runtimes`` will not advertise it."""
-    from clawmetry.entitlements import RUNTIME_LABELS
+    from clawscope.entitlements import RUNTIME_LABELS
 
     extra = sorted(set(js_labels) - set(RUNTIME_LABELS))
     assert not extra, (
         f"_CM_RT_LABEL has runtime(s) not in Python RUNTIME_LABELS: {extra}. "
-        f"Add them to clawmetry/entitlements.py RUNTIME_LABELS (and the "
+        f"Add them to clawscope/entitlements.py RUNTIME_LABELS (and the "
         f"FREE_RUNTIMES / PAID_RUNTIMES sets) or remove them from the JS dict."
     )
 
@@ -84,7 +84,7 @@ def test_label_strings_match_between_python_and_js(js_labels):
     """The display labels must agree -- a mismatch means the dashboard shows a
     different name than the API response and the chip will look inconsistent
     next to the tab title."""
-    from clawmetry.entitlements import RUNTIME_LABELS
+    from clawscope.entitlements import RUNTIME_LABELS
 
     mismatches = sorted(
         (rt, RUNTIME_LABELS[rt], js_labels[rt])
@@ -101,7 +101,7 @@ def test_free_runtimes_all_present_in_js(js_labels):
     """Free-tier runtimes must always render in the switcher -- they are the
     OSS install's actual runtimes. A missing one means the user can't filter
     to it and its sessions get bucketed under openclaw."""
-    from clawmetry.entitlements import FREE_RUNTIMES
+    from clawscope.entitlements import FREE_RUNTIMES
 
     missing = sorted(set(FREE_RUNTIMES) - set(js_labels))
     assert not missing, (

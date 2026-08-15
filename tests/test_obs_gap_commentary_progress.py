@@ -7,7 +7,7 @@ fall through every branch, dropping the span and discarding the payload.
 """
 from __future__ import annotations
 
-from clawmetry.adapters.openclaw import OpenClawAdapter
+from clawscope.adapters.openclaw import OpenClawAdapter
 
 
 def test_commentary_event_produces_span_with_text():

@@ -59,7 +59,7 @@ def _try_local_store_read_tool_calls(*, since_ts: float):
     if rows is None:
         # Single-process fallback (tests + dev mode have no daemon).
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_recent_read_tool_calls(
                 since=since_iso,
@@ -434,7 +434,7 @@ def compute_skills_payload():
     # 50-200+ JSONL re-walk on every render).
     fidelity_stats = None
     try:
-        from clawmetry.config import is_local_store_read_enabled
+        from clawscope.config import is_local_store_read_enabled
         if is_local_store_read_enabled():
             rows = _try_local_store_read_tool_calls(since_ts=cutoff_7d)
             if rows is not None:
@@ -563,7 +563,7 @@ def api_skill_detail(skill_name):
     skill_dirs_map = {skill_name: skill_dir}
     fidelity_stats = None
     try:
-        from clawmetry.config import is_local_store_read_enabled
+        from clawscope.config import is_local_store_read_enabled
         if is_local_store_read_enabled():
             rows = _try_local_store_read_tool_calls(since_ts=cutoff_7d)
             if rows is not None:

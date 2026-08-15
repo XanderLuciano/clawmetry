@@ -31,7 +31,7 @@ import time as _time
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, jsonify, request
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 
 bp_overview = Blueprint('overview', __name__)
 
@@ -171,7 +171,7 @@ def _compute_overview_heartbeat(now=None, expected_seconds=_HEARTBEAT_EXPECTED_S
         rows = None
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_events(agent_id="main", limit=200)
         except Exception:
@@ -201,7 +201,7 @@ def _compute_overview_heartbeat(now=None, expected_seconds=_HEARTBEAT_EXPECTED_S
             hb_rows = None
         if hb_rows is None:
             try:
-                from clawmetry import local_store
+                from clawscope import local_store
                 store = local_store.get_store(read_only=True)
                 hb_rows = store.query_heartbeats(limit=20)
             except Exception:
@@ -321,7 +321,7 @@ def _detect_anthropic_oauth(limit=50):
         pass
     if not daemon_hit:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             direct = local_store.get_store(read_only=True).query_events(
                 limit=int(limit)
             )
@@ -412,7 +412,7 @@ def _ls_call_autonomy(method_name: str, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:
@@ -708,7 +708,7 @@ def api_channels():
 
 # ── Gateway-tap opt-in comms (issue #1233) ─────────────────────────────────
 #
-# PR #1228 flipped the live WS gateway tap (clawmetry/gateway_tap.py) from
+# PR #1228 flipped the live WS gateway tap (clawscope/gateway_tap.py) from
 # default-ON to default-OFF for the OpenClaw scope-grant transition. Users
 # who previously relied on the tap for inbound channel-message bodies
 # (Telegram, Signal, WhatsApp, Discord, ...) now silently see no new rows.
@@ -730,7 +730,7 @@ def _compute_gateway_tap_comms() -> dict:
     """Return ``{"show_gateway_tap_banner": bool, "show_pro_cta": bool}``.
 
     Heuristic for ``show_gateway_tap_banner``:
-      * The ``CLAWMETRY_ENABLE_WS_TAP`` env var is NOT set (i.e. user is on
+      * The ``CLAWSCOPE_ENABLE_WS_TAP`` env var is NOT set (i.e. user is on
         the post-#1228 default-OFF path).
       * The DuckDB ``channel_messages`` table has >=1 row in the
         ``[now-7d, now-24h]`` window (proves the user previously got tap
@@ -749,7 +749,7 @@ def _compute_gateway_tap_comms() -> dict:
     out = {"show_gateway_tap_banner": False, "show_pro_cta": False}
     try:
         # Tap already opted-in? Nothing to nag about.
-        if os.environ.get("CLAWMETRY_ENABLE_WS_TAP", "").strip() in ("1", "true", "yes"):
+        if os.environ.get("CLAWSCOPE_ENABLE_WS_TAP", "").strip() in ("1", "true", "yes"):
             _GATEWAY_TAP_COMMS_CACHE.update(ts=now, value=out)
             return out
 
@@ -790,8 +790,8 @@ def _try_local_store_context_peek():
     """Full context-window peek for the user's most-recent assistant turn.
 
     Returns ``{"input_tokens": int, "context_window": int}`` (other keys
-    from ``query_context_window_peek`` may be present). ``exclude_clawmetry``
-    is pinned True so the gauge tracks the user's agent, not ClawMetry's own
+    from ``query_context_window_peek`` may be present). ``exclude_clawscope``
+    is pinned True so the gauge tracks the user's agent, not ClawScope's own
     plumbing. ``context_window`` is sized from the turn's model + observed
     size so a 1M-context session (≈323K live) reads against a 1M window
     instead of the old hardcoded 200K (which showed ">100%"). Returns an
@@ -800,15 +800,15 @@ def _try_local_store_context_peek():
     try:
         from routes.local_query import local_store_via_daemon
         peek = local_store_via_daemon(
-            "query_context_window_peek", scan_sessions=5, exclude_clawmetry=True,
+            "query_context_window_peek", scan_sessions=5, exclude_clawscope=True,
         )
     except Exception:
         peek = None
     if peek is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             peek = local_store.get_store(read_only=True).query_context_window_peek(
-                scan_sessions=5, exclude_clawmetry=True,
+                scan_sessions=5, exclude_clawscope=True,
             )
         except Exception:
             return {}
@@ -878,7 +878,7 @@ def _try_local_store_overview():
         sess_rows = None
     if sess_rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             sess_rows = local_store.get_store(read_only=True).query_sessions_table(limit=200)
         except Exception:
             return None
@@ -903,23 +903,23 @@ def _try_local_store_overview():
             "model": meta.get("model"),
         })
 
-    # Pick the user's main session — first non-subagent, non-ClawMetry-
+    # Pick the user's main session — first non-subagent, non-ClawScope-
     # internal session in the most-recently-active-first order from
     # query_sessions_table (`ORDER BY last_active_at DESC`).
     #
-    # Without the ClawMetry filter OSS surfaced clawmetry-selfevolve /
-    # clawmetry-fix plumbing sessions as "main" — e.g. it reported the
+    # Without the ClawScope filter OSS surfaced clawscope-selfevolve /
+    # clawscope-fix plumbing sessions as "main" — e.g. it reported the
     # 204K cumulative tokens of a SelfEvolve run as the user's main
     # session while the cloud snapshot (which already filters them at
-    # clawmetry/sync.py:9167) reported the real ~38K. Bug surfaced
+    # clawscope/sync.py:9167) reported the real ~38K. Bug surfaced
     # 2026-05-23.
-    from clawmetry.config import hide_clawmetry_session
+    from clawscope.config import hide_clawscope_session
     def _is_subagent(s):
         sid = (s.get("session_id") or "").lower()
         return "subagent" in sid or "sub-agent" in sid
     def _is_user_main(s):
         sid = s.get("session_id") or ""
-        return not _is_subagent(s) and not hide_clawmetry_session(sid)
+        return not _is_subagent(s) and not hide_clawscope_session(sid)
     user_sessions = [s for s in sessions if _is_user_main(s)]
     main = user_sessions[0] if user_sessions else sessions[0]
 
@@ -939,7 +939,7 @@ def _try_local_store_overview():
             evs = None
         if evs is None:
             try:
-                from clawmetry import local_store
+                from clawscope import local_store
                 evs = local_store.get_store(read_only=True).query_events(limit=20)
             except Exception:
                 evs = []
@@ -1050,13 +1050,13 @@ def _try_local_store_overview():
         infra["storage"] = "Disk"
 
     # OSS/cloud parity: user-visible session count excludes sub-agents and
-    # ClawMetry-internal plumbing sessions so the OSS Overview matches the
-    # cloud snapshot's `sessionCount` (clawmetry/sync.py builds the same way).
+    # ClawScope-internal plumbing sessions so the OSS Overview matches the
+    # cloud snapshot's `sessionCount` (clawscope/sync.py builds the same way).
     user_session_count = len(user_sessions) if user_sessions else len(sessions)
 
     # `currentContextTokens` is the right "Context Window Usage" gauge —
     # the most recent assistant turn's live prompt size (input + cache),
-    # filtered to exclude clawmetry-* plumbing sessions. `contextWindow`
+    # filtered to exclude clawscope-* plumbing sessions. `contextWindow`
     # is sized from THAT turn's model + observed size so the gauge stays
     # coherent: a 1M-context session (≈323K live) reads against a 1M
     # window instead of the old hardcoded 200K (which showed ">100%").
@@ -1104,7 +1104,7 @@ def _try_local_store_overview():
 def api_overview():
     import dashboard as _d
 
-    # Epic #964: opt-in local-store fast path. When CLAWMETRY_LOCAL_STORE_READ=1
+    # Epic #964: opt-in local-store fast path. When CLAWSCOPE_LOCAL_STORE_READ=1
     # AND the local sessions table has rows, serve directly from DuckDB. Falls
     # through to gateway/JSONL otherwise (zero-change default).
     if is_local_store_read_enabled():
@@ -1266,7 +1266,7 @@ def _ls_call(method_name, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:
@@ -1355,7 +1355,7 @@ def api_timeline():
     """Return available dates with activity counts for time travel."""
     import dashboard as _d
 
-    # Epic #964: opt-in local-store fast path. When CLAWMETRY_LOCAL_STORE_READ=1
+    # Epic #964: opt-in local-store fast path. When CLAWSCOPE_LOCAL_STORE_READ=1
     # AND query_aggregates returns rows, serve from DuckDB. Falls through to the
     # 30-day JSONL scan otherwise (zero-change default).
     if is_local_store_read_enabled():
@@ -1432,7 +1432,7 @@ def _try_local_store_prompt_errors(since_iso):
             pass
         # Single-process fallback.
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             return store.query_events(
                 event_type=event_type,
@@ -1493,7 +1493,7 @@ def api_health_timeline():
     - ``dots_per_runtime``  (default 30, clamped 1-200)
     """
     try:
-        from clawmetry import waste_flags as _wf
+        from clawscope import waste_flags as _wf
         from routes.local_query import local_store_via_daemon
     except Exception as exc:
         return jsonify({"runtimes": [], "error": f"unavailable: {exc}"}), 503

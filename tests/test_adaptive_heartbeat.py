@@ -28,20 +28,20 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def sync_mod(tmp_path, monkeypatch):
-    """Reload `clawmetry.sync` against an isolated DuckDB so module state
+    """Reload `clawscope.sync` against an isolated DuckDB so module state
     (esp. `_LAST_HEARTBEAT_RESPONSE`) is fresh per test."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     yield s

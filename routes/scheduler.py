@@ -4,7 +4,7 @@ OpenClaw 2026.5.x records every background run — sub-agents
 (``runtime='subagent'``), cron jobs (``runtime='cron'``) and inline
 CLI/agent turns (``runtime='cli'``) — in a unified SQLite ledger at
 ``~/.openclaw/tasks/runs.sqlite``. The sync daemon mirrors it into the
-DuckDB ``run_ledger`` table (``clawmetry/sync.py:sync_run_ledger``).
+DuckDB ``run_ledger`` table (``clawscope/sync.py:sync_run_ledger``).
 
 This module exposes that ledger so three observability surfaces share
 one source of truth:
@@ -35,7 +35,7 @@ def _ls_call(method_name: str, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:

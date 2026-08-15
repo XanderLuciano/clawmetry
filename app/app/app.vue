@@ -11,7 +11,7 @@ useHead({
   }
 })
 
-const title = 'clawmetry'
+const title = 'ClawScope'
 const description = 'Local-only OpenClaw diagnostics and analytics.'
 
 useSeoMeta({
@@ -30,7 +30,7 @@ useSeoMeta({
           <NuxtLink to="/" class="flex items-center gap-2 px-1">
             <ClawMark :size="26" />
             <span class="font-display text-xl leading-none tracking-tight bg-gradient-to-r from-primary-500 to-primary-400 bg-clip-text text-transparent">
-              clawmetry
+              clawscope
             </span>
           </NuxtLink>
         </template>
@@ -44,7 +44,7 @@ useSeoMeta({
 
       <UDashboardPanel>
         <template #header>
-          <UDashboardNavbar title="clawmetry" />
+          <UDashboardNavbar title="ClawScope" />
         </template>
 
         <template #body>

@@ -1,7 +1,7 @@
 """Tests for the Tier-1 DuckDB fast paths added to four route modules.
 
 Covers the routes the migration touched under
-``CLAWMETRY_LOCAL_STORE_READ=1``:
+``CLAWSCOPE_LOCAL_STORE_READ=1``:
 
   * routes/components.py — /api/component/tool/<name>, /api/component/brain
     (other component routes intentionally NOT migrated — see PR body)
@@ -45,14 +45,14 @@ def _wait_flush(store, t=2.0):
 
 
 def _reload_local_store(monkeypatch, tmp_path, *, fast_path: bool):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     if fast_path:
-        monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     else:
-        monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
-    import clawmetry.local_store as ls
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
+    import clawscope.local_store as ls
     importlib.reload(ls)
     return ls
 
@@ -156,7 +156,7 @@ def test_component_brain_fast_path_returns_local_rows(components_app):
 
 
 def test_components_fast_path_disabled_without_flag(tmp_path, monkeypatch):
-    """No CLAWMETRY_LOCAL_STORE_READ → fast path never runs even with
+    """No CLAWSCOPE_LOCAL_STORE_READ → fast path never runs even with
     a populated events store."""
     ls = _reload_local_store(monkeypatch, tmp_path, fast_path=False)
     import routes.components as comp_mod

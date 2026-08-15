@@ -6,7 +6,7 @@ compactions + overflow sessions by each compaction's session_id prefix so the
 cloud interceptor can serve the selected runtime's view (empty for a runtime
 that never compacted).
 """
-import clawmetry.sync as sync
+import clawscope.sync as sync
 
 
 def _comp(sid, trigger="proactive", reclaimed=100):

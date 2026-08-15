@@ -4,7 +4,7 @@ import json
 import os
 import importlib
 
-import clawmetry.ccr as ccr
+import clawscope.ccr as ccr
 
 
 def test_roundtrip_lossless():
@@ -40,17 +40,17 @@ def test_compress_is_idempotent_and_never_grows():
 
 
 def test_enabled_reads_env(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_CCR", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_CCR", raising=False)
     assert ccr.enabled() is False
-    monkeypatch.setenv("CLAWMETRY_CCR", "1")
+    monkeypatch.setenv("CLAWSCOPE_CCR", "1")
     assert ccr.enabled() is True
 
 
 def test_event_row_seam_roundtrip_byte_identical(monkeypatch):
     """The real write->read seam: with CCR ON a large event compresses on write
     (_event_to_row) and inflates byte-identical on read (_row_to_event)."""
-    monkeypatch.setenv("CLAWMETRY_CCR", "1")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_CCR", "1")
+    import clawscope.local_store as ls
     big = {"tool": "Grep", "results": [{"path": "/p/%d" % i, "line": "x" * 40} for i in range(300)]}
     ev = {"id": "ev1", "agent_type": "openclaw", "node_id": "n", "agent_id": "main",
           "session_id": "s1", "event_type": "tool_result", "ts": "2026-06-08T00:00:00Z",
@@ -64,8 +64,8 @@ def test_event_row_seam_roundtrip_byte_identical(monkeypatch):
 
 
 def test_event_row_seam_default_off_is_unchanged(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_CCR", raising=False)
-    import clawmetry.local_store as ls
+    monkeypatch.delenv("CLAWSCOPE_CCR", raising=False)
+    import clawscope.local_store as ls
     big = {"results": [{"k": "v" * 50} for i in range(300)]}
     row = ls._event_to_row({"id": "e", "agent_type": "openclaw", "node_id": "n",
                             "agent_id": "main", "session_id": "s", "event_type": "t",

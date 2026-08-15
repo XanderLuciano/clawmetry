@@ -8,7 +8,7 @@ plus the two bonus finds called out in #1582.
 The shape of the bug
 ====================
 
-OpenClaw v3's daemon (``clawmetry/sync.py::_parse_v3_event``) normalises
+OpenClaw v3's daemon (``clawscope/sync.py::_parse_v3_event``) normalises
 events into a v3 namespace before writing to DuckDB::
 
     pre-v3 shape          v3 daemon shape

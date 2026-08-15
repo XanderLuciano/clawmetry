@@ -17,7 +17,7 @@ default SIGTERM handler bypasses atexit; only a live process + real
 signal exercises that path.
 
 Driver shape:
-  * tmp DuckDB via ``CLAWMETRY_LOCAL_STORE_PATH``
+  * tmp DuckDB via ``CLAWSCOPE_LOCAL_STORE_PATH``
   * subprocess runs a payload script that installs the handlers, ingests
     N events, prints PID, idles
   * parent reads PID, sends signal, waits for clean exit
@@ -44,14 +44,14 @@ if _REPO_ROOT not in sys.path:
 
 # Common preamble: import sync (so handlers can be installed) + ingest N
 # events synchronously into the ring. We deliberately set
-# CLAWMETRY_LOCAL_FLUSH_SECS to a value LARGER than the test's shutdown
+# CLAWSCOPE_LOCAL_FLUSH_SECS to a value LARGER than the test's shutdown
 # window so the background flusher CANNOT have drained the ring on its
 # own — any rows we observe in DuckDB came from the shutdown handler.
 _PAYLOAD_INGEST_THEN_WAIT = """
 import os, sys, time
 sys.path.insert(0, {repo_root!r})
-from clawmetry import sync as _sync
-from clawmetry import local_store as _ls
+from clawscope import sync as _sync
+from clawscope import local_store as _ls
 
 _sync._install_shutdown_handlers()
 store = _ls.get_store(read_only=False)
@@ -76,8 +76,8 @@ while True:
 _PAYLOAD_INGEST_THEN_SYS_EXIT = """
 import os, sys, time
 sys.path.insert(0, {repo_root!r})
-from clawmetry import sync as _sync
-from clawmetry import local_store as _ls
+from clawscope import sync as _sync
+from clawscope import local_store as _ls
 
 _sync._install_shutdown_handlers()
 store = _ls.get_store(read_only=False)
@@ -100,8 +100,8 @@ sys.exit(0)
 _PAYLOAD_HUNG_FLUSH = """
 import os, sys, time
 sys.path.insert(0, {repo_root!r})
-from clawmetry import sync as _sync
-from clawmetry import local_store as _ls
+from clawscope import sync as _sync
+from clawscope import local_store as _ls
 
 # Shrink the timeout so we don't wait the full 5s default for the
 # "abandon" branch. 1.5s gives the test budget margin while still
@@ -133,14 +133,14 @@ def _spawn(tmp_path: Path, payload_template: str, log_file: Path) -> subprocess.
     """
     payload = payload_template.format(repo_root=_REPO_ROOT)
     env = os.environ.copy()
-    env["CLAWMETRY_LOCAL_STORE_PATH"] = str(tmp_path / "shutdown.duckdb")
+    env["CLAWSCOPE_LOCAL_STORE_PATH"] = str(tmp_path / "shutdown.duckdb")
     # Flush interval LARGER than the test's shutdown window — proves the
     # rows landed via the shutdown handler, not the background flusher.
-    env["CLAWMETRY_LOCAL_FLUSH_SECS"] = "60"
+    env["CLAWSCOPE_LOCAL_FLUSH_SECS"] = "60"
     # Batch threshold higher than the 50 events we ingest — proves the
     # ingest-side inline flush (when ring crosses FLUSH_BATCH) didn't
     # drain it either.
-    env["CLAWMETRY_LOCAL_FLUSH_BATCH"] = "10000"
+    env["CLAWSCOPE_LOCAL_FLUSH_BATCH"] = "10000"
     log_fp = open(log_file, "w")
     return subprocess.Popen(
         [sys.executable, "-c", payload],
@@ -310,8 +310,8 @@ def test_shutdown_handler_is_reentrant_safe():
     """
     # Reload so each test gets a fresh `_shutdown_flushed` flag.
     import importlib
-    sys.modules.pop("clawmetry.sync", None)
-    from clawmetry import sync as _sync
+    sys.modules.pop("clawscope.sync", None)
+    from clawscope import sync as _sync
     importlib.reload(_sync)
 
     calls = {"n": 0}

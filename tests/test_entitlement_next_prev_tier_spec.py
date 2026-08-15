@@ -84,9 +84,9 @@ _SCALAR_ENVELOPE_KEYS = {
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -269,7 +269,7 @@ def test_grace_and_enforce_yield_same_spec(ent, monkeypatch):
     # not gated -- so flipping enforce on must not change the body.
     e = ent._build(ent.TIER_CLOUD_STARTER, "cloud")
     grace_body = e.next_tier_spec()
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     importlib.reload(ent)
     ent.invalidate()
     e2 = ent._build(ent.TIER_CLOUD_STARTER, "cloud")
@@ -374,7 +374,7 @@ def test_next_tier_spec_at_independent_of_resolver(ent, monkeypatch):
 
 def test_next_tier_spec_at_grace_vs_enforce(ent, monkeypatch):
     grace = ent.next_tier_spec_at(ent.TIER_CLOUD_STARTER)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     importlib.reload(ent)
     ent.invalidate()
     enforce = ent.next_tier_spec_at(ent.TIER_CLOUD_STARTER)
@@ -431,7 +431,7 @@ def test_previous_tier_spec_at_unknown_inputs(ent):
 
 def test_previous_tier_spec_at_grace_vs_enforce(ent, monkeypatch):
     grace = ent.previous_tier_spec_at(ent.TIER_CLOUD_PRO)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     importlib.reload(ent)
     ent.invalidate()
     enforce = ent.previous_tier_spec_at(ent.TIER_CLOUD_PRO)

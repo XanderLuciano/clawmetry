@@ -23,9 +23,9 @@ from flask import Flask
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     # Isolate sessions dir so the unregistered-JSONL merge doesn't drag in
     # rows from the dev's local ~/.openclaw workspace.
     empty_sessions = tmp_path / "sessions_empty"
@@ -34,7 +34,7 @@ def app(tmp_path, monkeypatch):
     import dashboard as _d
     monkeypatch.setattr(_d, "SESSIONS_DIR", str(empty_sessions), raising=False)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.sessions as sessions_mod
     importlib.reload(sessions_mod)

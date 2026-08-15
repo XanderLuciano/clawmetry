@@ -63,11 +63,11 @@ def _wait_flush(store, t: float = 2.0) -> None:
 
 @pytest.fixture
 def app_and_store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     ls.mark_writer_owner()
     import routes.local_query as lq
@@ -130,7 +130,7 @@ def test_runtime_of_session_classifies_every_known_runtime():
     # Unknowns and bare UUIDs default to openclaw.
     assert runtime_of("openclaw:abc") == "openclaw"
     assert runtime_of("625c0ad9-71af-4a56-9a3b") == "openclaw"
-    assert runtime_of("clawmetry-selfevolve") == "openclaw"
+    assert runtime_of("clawscope-selfevolve") == "openclaw"
     assert runtime_of("unknown_future_runtime:xyz") == "openclaw"
     assert runtime_of("") == "openclaw"
     assert runtime_of(None) == "openclaw"
@@ -280,7 +280,7 @@ def test_usage_api_per_runtime_no_leak(app_and_store):
 def test_otlp_app_rollup_excludes_native_runtimes(app_and_store):
     """``query_otlp_app_rollup`` returns ONLY foreign apps, never a native
     session-prefix runtime (the pre-#2822 mis-bucket bug, inverted)."""
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     a, ls = app_and_store
     store = ls.get_store()
     now = time.time()
@@ -320,7 +320,7 @@ def test_otlp_app_rollup_excludes_native_runtimes(app_and_store):
 def test_runtime_summary_folds_otlp_app_without_leak(app_and_store):
     """``_build_runtime_summary`` surfaces a foreign OTLP app as its own entry
     (otlp=True + display_name) and its cost/tokens never bleed into openclaw."""
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     a, ls = app_and_store
     store = ls.get_store()
     now = time.time()
@@ -351,7 +351,7 @@ def test_runtime_summary_folds_otlp_app_without_leak(app_and_store):
 def test_agent_inventory_by_runtime_otlp_no_leak(app_and_store):
     """``agentInventoryByRuntime['my_app']`` contains ONLY the my_app row, and
     selecting 'openclaw' returns ZERO my_app rows (no leak either direction)."""
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     a, ls = app_and_store
     store = ls.get_store()
     now = time.time()
@@ -394,7 +394,7 @@ def test_agent_inventory_by_runtime_otlp_no_leak(app_and_store):
 def test_otlp_custom_fallback_is_honest_single_bucket(app_and_store):
     """#2822 sets agent_type='custom' when service.name was absent; those group
     under ONE 'custom' entry labeled 'Custom (OTel)', never the openclaw bucket."""
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     a, ls = app_and_store
     store = ls.get_store()
     now = time.time()
@@ -418,7 +418,7 @@ def test_otlp_app_cap_is_logged_not_silent(app_and_store, caplog):
     """More OTLP apps than the cap truncates to top-N AND logs a warning (no
     silent cap — FLYWHEEL)."""
     import logging
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     a, ls = app_and_store
     store = ls.get_store()
     now = time.time()
@@ -429,13 +429,13 @@ def test_otlp_app_cap_is_logged_not_silent(app_and_store, caplog):
                    span_id=f"otlp-cap-{i}", ts=now - (n - i), model="gpt-4o",
                    tokens=1)
     _wait_flush(store)
-    # The "clawmetry-sync" logger may not propagate to caplog's root handler;
+    # The "clawscope-sync" logger may not propagate to caplog's root handler;
     # attach caplog's handler to it directly so the warning is captured.
-    _slog = logging.getLogger("clawmetry-sync")
+    _slog = logging.getLogger("clawscope-sync")
     _prev_prop = _slog.propagate
     _slog.propagate = True
     try:
-        with caplog.at_level(logging.WARNING, logger="clawmetry-sync"):
+        with caplog.at_level(logging.WARNING, logger="clawscope-sync"):
             summary = sync._build_runtime_summary()
     finally:
         _slog.propagate = _prev_prop

@@ -18,8 +18,8 @@ GAPS this harness surfaces by design (asserted, not hidden):
     forget. Harness verifies via a local capture listener.
 
 Usage:
-    CLAWMETRY_HARNESS_HOOKS=1 python3 scripts/accuracy_harness/alerts.py
-    CLAWMETRY_HARNESS_HOOKS=1 python3 scripts/accuracy_harness/alerts.py --file-issues
+    CLAWSCOPE_HARNESS_HOOKS=1 python3 scripts/accuracy_harness/alerts.py
+    CLAWSCOPE_HARNESS_HOOKS=1 python3 scripts/accuracy_harness/alerts.py --file-issues
 
 Exit: 0 = pass, 1 = drift, 2 = harness setup failure.
 """
@@ -148,7 +148,7 @@ def _estimate_cost_from_usage(usage: dict) -> float:
     """Estimate USD for the openclaw turn using the same pricing table the
     dashboard uses — keeps the assertion in sync with the dashboard."""
     try:
-        from clawmetry.providers_pricing import estimate_cost_usd
+        from clawscope.providers_pricing import estimate_cost_usd
     except ImportError:
         return 0.0
     return estimate_cost_usd(provider="anthropic",
@@ -395,7 +395,7 @@ def _format_alerts_issue_body(endpoint, cs, ground, dashboard_url) -> str:
         f"* `/api/alerts/history` `triggered_value_within_5pct` drift ⇒ `dashboard.py:_budget_monitor_loop` (~L8752) message formatter pulls from `status['daily_spent']`.\n"
         f"* `webhook_capture` `received` drift ⇒ `_dispatch_alert` filters via `_severity_passes_filter` / `_should_send_webhook_for_type` (~L8112/8127).\n\n"
         f"### To reproduce\n```bash\n"
-        f"CLAWMETRY_URL={dashboard_url} CLAWMETRY_HARNESS_HOOKS=1 \\\n"
+        f"CLAWSCOPE_URL={dashboard_url} CLAWSCOPE_HARNESS_HOOKS=1 \\\n"
         f"  python3 scripts/accuracy_harness/alerts.py\n```\n"
     )
 
@@ -519,7 +519,7 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dashboard-url", type=str, default=None,
-                   help="override dashboard URL (default: auto-detect, $CLAWMETRY_URL)")
+                   help="override dashboard URL (default: auto-detect, $CLAWSCOPE_URL)")
     p.add_argument("--file-issues", action="store_true",
                    help="file GitHub issues for any drift (requires `gh` on PATH)")
     return p.parse_args()

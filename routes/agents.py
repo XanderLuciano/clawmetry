@@ -1,6 +1,6 @@
 """routes/agents.py — Multi-agent adapter endpoints.
 
-Exposes the registered adapter layer (``clawmetry.adapters.registry``)
+Exposes the registered adapter layer (``clawscope.adapters.registry``)
 over HTTP. The dashboard UI calls these on page load to render the
 multi-agent chip bar and gate tabs by capability.
 
@@ -9,7 +9,7 @@ multi-agent chip bar and gate tabs by capability.
   GET  /api/agents/<name>/sessions    — per-agent session list (unified shape)
 
 Zero coupling to ``dashboard.py``: this module only imports from
-``clawmetry.adapters``. The adapters themselves reach into dashboard
+``clawscope.adapters``. The adapters themselves reach into dashboard
 globals where needed (OpenClawAdapter) — that indirection stays
 contained inside the adapter.
 """
@@ -18,9 +18,9 @@ from __future__ import annotations
 import os
 
 from flask import Blueprint, jsonify, request
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 
-from clawmetry.adapters import registry
+from clawscope.adapters import registry
 
 bp_agents = Blueprint("agents", __name__)
 
@@ -35,7 +35,7 @@ def _ls_call(method_name, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:

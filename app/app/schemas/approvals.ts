@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /**
  * Local human-in-the-loop (HITL) pause/approve surface (routes/hitl.py).
- * Pause state lives in `~/.clawmetry/hitl/pause_<session_id>` flag files; the
+ * Pause state lives in `~/.clawscope/hitl/pause_<session_id>` flag files; the
  * proxy reads them on every LLM call. Decisions mirror into the approvals
  * DuckDB table. All mutations return either an `{ok/decided/flagged}` success
  * payload or `{error}` (400/404) — both are covered by the response schemas.

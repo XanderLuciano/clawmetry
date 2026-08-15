@@ -1,5 +1,5 @@
 """
-Unit tests for the three new enforcement features in clawmetry/proxy.py:
+Unit tests for the three new enforcement features in clawscope/proxy.py:
 
   #2816  Auto smart model routing (heuristic cheap-task downgrade)
   #2817  Rapid-fire request-rate breaker (content-agnostic)
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from clawmetry.proxy import (
+from clawscope.proxy import (
     ProxyConfig,
     ProxyDB,
     RateBreakerConfig,
@@ -29,7 +29,7 @@ from clawmetry.proxy import (
     _is_session_hitl_paused,
     _BACKOFF_LADDER_MINUTES,
 )
-from clawmetry.providers_pricing import (
+from clawscope.providers_pricing import (
     default_auto_downgrade_map,
     downgrade_model_name,
 )
@@ -46,7 +46,7 @@ def db(tmp_path):
 @pytest.fixture
 def hitl_dir(tmp_path, monkeypatch):
     """Point _HITL_DIR at a temp dir so pause files don't touch real state."""
-    import clawmetry.proxy as proxymod
+    import clawscope.proxy as proxymod
 
     d = tmp_path / "hitl"
     d.mkdir(parents=True, exist_ok=True)
@@ -58,7 +58,7 @@ def hitl_dir(tmp_path, monkeypatch):
 
 
 def test_config_round_trip(tmp_path, monkeypatch):
-    import clawmetry.proxy as proxymod
+    import clawscope.proxy as proxymod
 
     cfg_file = tmp_path / "proxy.json"
     monkeypatch.setattr(proxymod, "PROXY_CONFIG_FILE", cfg_file)
@@ -95,10 +95,10 @@ def test_features_default_off():
 
 
 def test_auto_route_env_toggle_seeds_default_map(tmp_path, monkeypatch):
-    import clawmetry.proxy as proxymod
+    import clawscope.proxy as proxymod
 
     monkeypatch.setattr(proxymod, "PROXY_CONFIG_FILE", tmp_path / "nope.json")
-    monkeypatch.setenv("CLAWMETRY_PROXY_AUTO_ROUTE", "1")
+    monkeypatch.setenv("CLAWSCOPE_PROXY_AUTO_ROUTE", "1")
     loaded = ProxyConfig.load()
     assert loaded.auto_routing.enabled is True
     # No explicit map -> seeded from pricing defaults.
@@ -403,7 +403,7 @@ def test_downgrade_bare_family_splice_rejected():
 def test_backoff_escalation_decays_after_quiet(hitl_dir):
     """MAJOR fix: after a long quiet gap the escalation level resets to the
     bottom rung instead of jumping to the cap on an isolated later breach."""
-    import clawmetry.proxy as proxymod
+    import clawscope.proxy as proxymod
     sid = "decay-sess"
     # Simulate a prior pause at level 3 whose cool-off lapsed long ago.
     old = proxymod.time.time() - (proxymod._BACKOFF_RESET_SECS + 600)
@@ -417,7 +417,7 @@ def test_backoff_escalation_decays_after_quiet(hitl_dir):
 
 def test_prune_backoff_pauses(hitl_dir):
     """MAJOR fix: long-expired pause files are pruned so they can't accumulate."""
-    import clawmetry.proxy as proxymod
+    import clawscope.proxy as proxymod
     now = proxymod.time.time()
     # Long-expired -> pruned.
     (hitl_dir / "pause_old.json").write_text(

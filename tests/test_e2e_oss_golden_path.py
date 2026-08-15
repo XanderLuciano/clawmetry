@@ -13,18 +13,18 @@ Verifies four tiers of correctness after a full wheel-install + OpenClaw boot:
      proves the full render pipeline from JSONL seed to DOM is intact.
 
 C1 definition (tracking issue #1646):
-  "install ClawMetry from a wheel + spin up real OpenClaw + send a message +
+  "install ClawScope from a wheel + spin up real OpenClaw + send a message +
   verify dashboard renders all tabs (Sessions, Brain, Tokens, Crons, Channels,
   Flow, Memory, Security, Health) WITHOUT auth errors. Runs on every PR in
   <5 min."
 
 Run against the golden-path workflow server:
-    CLAWMETRY_URL=http://localhost:8920 CLAWMETRY_TOKEN=ci-golden-token \\
+    CLAWSCOPE_URL=http://localhost:8920 CLAWSCOPE_TOKEN=ci-golden-token \\
     pytest tests/test_e2e_oss_golden_path.py -v
 
 Or against a local dev server (after seeding session data):
     OPENCLAW_GATEWAY_TOKEN=ci-test-token python dashboard.py --port 8920 &
-    CLAWMETRY_URL=http://localhost:8920 CLAWMETRY_TOKEN=ci-test-token \\
+    CLAWSCOPE_URL=http://localhost:8920 CLAWSCOPE_TOKEN=ci-test-token \\
     pytest tests/test_e2e_oss_golden_path.py -v
 """
 from __future__ import annotations
@@ -41,8 +41,8 @@ try:
 except ImportError:
     _PLAYWRIGHT_AVAILABLE = False
 
-BASE_URL = os.environ.get("CLAWMETRY_URL", "http://localhost:8900")
-TOKEN = os.environ.get("CLAWMETRY_TOKEN", "ci-test-token")
+BASE_URL = os.environ.get("CLAWSCOPE_URL", "http://localhost:8900")
+TOKEN = os.environ.get("CLAWSCOPE_TOKEN", "ci-test-token")
 
 # C1 canonical tabs. Maps the spec names to the JS switchTab() identifiers:
 #   Sessions  -> transcripts
@@ -141,8 +141,8 @@ class TestOSSGoldenPath:
         ctx = _shared_chromium.new_context(viewport={"width": 1280, "height": 720})
         ctx.add_init_script(
             "try { "
-            f"localStorage.setItem('clawmetry-token', {json.dumps(TOKEN)}); "
-            f"localStorage.setItem('clawmetry-gw-token', {json.dumps(TOKEN)}); "
+            f"localStorage.setItem('clawscope-token', {json.dumps(TOKEN)}); "
+            f"localStorage.setItem('clawscope-gw-token', {json.dumps(TOKEN)}); "
             "} catch(e) {}"
         )
         page = ctx.new_page()
@@ -239,5 +239,5 @@ class TestOSSGoldenPath:
         assert not blocking, (
             f"Tab '{tab}': auth overlay still visible after token injection: "
             + ", ".join(blocking)
-            + f". Ensure OPENCLAW_GATEWAY_TOKEN={TOKEN!r} matches CLAWMETRY_TOKEN."
+            + f". Ensure OPENCLAW_GATEWAY_TOKEN={TOKEN!r} matches CLAWSCOPE_TOKEN."
         )

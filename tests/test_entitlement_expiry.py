@@ -27,12 +27,12 @@ import pytest
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir so no
-    real ~/.clawmetry/license.key or cloud_plan.json leaks in. Enforcement off
+    real ~/.clawscope/license.key or cloud_plan.json leaks in. Enforcement off
     by default -- these helpers are read-only and grace-mode-agnostic, but the
     fixture mirrors the existing tests/test_entitlements.py pattern."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -50,7 +50,7 @@ def test_perpetual_entitlement_returns_none(ent):
 
 
 def test_expired_entitlement_collapses_to_zero(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps({"plan": "cloud_pro", "node_limit": 1, "expiry": time.time() - 3600})
@@ -61,7 +61,7 @@ def test_expired_entitlement_collapses_to_zero(ent, tmp_path):
 
 
 def test_five_days_in_future_returns_five(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps(
@@ -73,7 +73,7 @@ def test_five_days_in_future_returns_five(ent, tmp_path):
 
 
 def test_sub_day_expiry_floors_to_zero(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps({"plan": "cloud_pro", "node_limit": 1, "expiry": time.time() + (12 * 3600)})
@@ -84,7 +84,7 @@ def test_sub_day_expiry_floors_to_zero(ent, tmp_path):
 
 
 def test_exactly_one_day_left(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps(
@@ -113,7 +113,7 @@ def test_expires_within_perpetual_is_false(ent):
 
 
 def test_expires_within_already_expired_is_true(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps({"plan": "cloud_pro", "node_limit": 1, "expiry": time.time() - 60})
@@ -124,7 +124,7 @@ def test_expires_within_already_expired_is_true(ent, tmp_path):
 
 
 def test_expires_within_threshold_inclusive(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps(
@@ -139,7 +139,7 @@ def test_expires_within_threshold_inclusive(ent, tmp_path):
 
 
 def test_expires_within_negative_threshold_clamped(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps(
@@ -166,7 +166,7 @@ def test_to_dict_perpetual_carries_null(ent):
 
 
 def test_to_dict_finite_carries_int(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps(
@@ -179,7 +179,7 @@ def test_to_dict_finite_carries_int(ent, tmp_path):
 
 
 def test_to_dict_expired_carries_zero(ent, tmp_path):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps({"plan": "cloud_pro", "node_limit": 1, "expiry": time.time() - 1})
@@ -196,8 +196,8 @@ def test_helpers_do_not_affect_gate_decisions(ent, monkeypatch, tmp_path):
     """The new helpers are display-only; ``allows_runtime`` / ``allows_feature``
     still resolve identically. Pins the "no current behaviour change"
     contract that the rollout phase requires."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps(

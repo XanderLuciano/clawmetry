@@ -20,9 +20,9 @@ from flask import Flask
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -84,7 +84,7 @@ def test_helper_none_axis_means_unsupplied_not_unlimited(ent):
 
 
 def test_helper_enforce_oss_locks_paid_features(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     out = ent.lock_reasons_batch(features=["fleet", "otel_export", "sso"])
     rows = {r["key"]: r for r in out["features"]}
@@ -97,7 +97,7 @@ def test_helper_enforce_oss_locks_paid_features(ent, monkeypatch):
 
 
 def test_helper_enforce_oss_free_features_never_locked(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     out = ent.lock_reasons_batch(
         features=["sessions", "transcripts", "nemo_governance"],
@@ -108,7 +108,7 @@ def test_helper_enforce_oss_free_features_never_locked(ent, monkeypatch):
 
 
 def test_helper_enforce_oss_locks_paid_runtimes(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     out = ent.lock_reasons_batch(runtimes=["claude_code", "openclaw"])
     rows = {r["key"]: r for r in out["runtimes"]}
@@ -120,7 +120,7 @@ def test_helper_enforce_oss_locks_paid_runtimes(ent, monkeypatch):
 
 
 def test_helper_enforce_oss_locks_capacity(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     out = ent.lock_reasons_batch(channels=5, retention_days=30, nodes=3)
     assert out["channels"]["locked"] is True
@@ -141,7 +141,7 @@ def test_helper_enforce_oss_locks_capacity(ent, monkeypatch):
 def test_helper_unknown_ids_get_grace_shape(ent, monkeypatch):
     """A typo must not 500 and must not invent a tier -- the row reports
     reason=None / required_tier=None."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     out = ent.lock_reasons_batch(
         features=["not_a_real_feature"],
@@ -227,7 +227,7 @@ def test_endpoint_runtimes_only(client):
 def test_endpoint_all_five_axes_one_call(client, ent, monkeypatch):
     """The whole point: one round-trip yields per-item rows for every axis
     a paywall matrix needs to render."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     d = client.get(
         "/api/entitlement/lock-reason-batch"
@@ -262,7 +262,7 @@ def test_endpoint_non_int_capacity_silently_skipped(client):
 def test_endpoint_unknown_ids_dont_500(client, ent, monkeypatch):
     """A typo in features must not error and must report a grace-shape row
     rather than mis-routing to a tier."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     rv = client.get(
         "/api/entitlement/lock-reason-batch"
@@ -291,7 +291,7 @@ def test_endpoint_capacity_alone_is_enough_input(client):
 
 def test_endpoint_resolver_failure_returns_grace_shape(client, monkeypatch):
     """A resolver crash must fall back to the grace shape -- never a 500."""
-    import clawmetry.entitlements as _ent
+    import clawscope.entitlements as _ent
 
     def boom(*_, **__):
         raise RuntimeError("synthetic")

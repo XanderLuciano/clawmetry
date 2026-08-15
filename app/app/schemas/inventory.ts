@@ -4,7 +4,7 @@ import { looseRecordSchema } from './common'
 /**
  * Agents — GET /api/inventory (node-wide roster) and POST
  * /api/inventory/<agent_key>/owner (owner/notes label, local-only). Shape
- * sourced from `clawmetry/sync.py:_build_agent_inventory` (the refactored
+ * sourced from `clawscope/sync.py:_build_agent_inventory` (the refactored
  * backend serves the same roster); the cold-fallthrough zero shape
  * `{agents:[], total:0}` is also accepted so a store-less node renders an
  * honest empty state.

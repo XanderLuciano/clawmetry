@@ -2,7 +2,7 @@
 
 Before: ``routes/components.py:_try_local_store_component_tool`` queried
 ``event_type='tool_call'`` rows that the daemon never writes —
-``clawmetry/sync.py:1375`` writes ``event_type=obj.get('type')`` which is
+``clawscope/sync.py:1375`` writes ``event_type=obj.get('type')`` which is
 the raw OpenClaw type (``message`` / ``assistant`` / ``user`` / …). The
 fast path returned ``None`` for every tool, all 10 component-tool
 endpoints fell through to legacy JSONL parsing, and the audit's
@@ -28,12 +28,12 @@ from flask import Flask
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     """Reload local_store + components blueprint against a per-test DuckDB."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.components as comp
     importlib.reload(comp)

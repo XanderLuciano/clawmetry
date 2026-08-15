@@ -1,7 +1,7 @@
 """Tests for the events.duckdb → clawmetry.duckdb rename + auto-migration.
 
 These run against the real default path mechanism (no
-CLAWMETRY_LOCAL_STORE_PATH env var) by monkeypatching the module-level
+CLAWSCOPE_LOCAL_STORE_PATH env var) by monkeypatching the module-level
 constants — the migration intentionally bails out when the env var is
 set, so we can't isolate via tmp_path the way other tests do.
 """
@@ -17,16 +17,16 @@ import pytest
 
 def _reload_local_store(monkeypatch, tmp_path, env_override=False):
     """Reload local_store with DB_PATH and LEGACY_DB_PATH pointed at tmp.
-    By default removes CLAWMETRY_LOCAL_STORE_PATH so the migration runs."""
+    By default removes CLAWSCOPE_LOCAL_STORE_PATH so the migration runs."""
     if env_override:
-        monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH",
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH",
                            str(tmp_path / "custom.duckdb"))
     else:
-        monkeypatch.delenv("CLAWMETRY_LOCAL_STORE_PATH", raising=False)
-    import clawmetry.local_store as ls
+        monkeypatch.delenv("CLAWSCOPE_LOCAL_STORE_PATH", raising=False)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Override the module-level paths to live in tmp_path so we don't
-    # touch the user's real ~/.clawmetry/.
+    # touch the user's real ~/.clawscope/.
     monkeypatch.setattr(ls, "DB_PATH", tmp_path / "clawmetry.duckdb")
     monkeypatch.setattr(ls, "LEGACY_DB_PATH", tmp_path / "events.duckdb")
     return ls
@@ -61,7 +61,7 @@ def test_migration_renames_legacy_file_when_new_absent(tmp_path, monkeypatch):
 
 
 def test_migration_skips_when_env_overrides_path(tmp_path, monkeypatch):
-    """If CLAWMETRY_LOCAL_STORE_PATH is set, the user has chosen a custom
+    """If CLAWSCOPE_LOCAL_STORE_PATH is set, the user has chosen a custom
     path (e.g. test fixture). Don't surprise them by renaming files at
     the default location."""
     legacy = tmp_path / "events.duckdb"
@@ -123,11 +123,11 @@ def test_migration_moves_wal_alongside_db(tmp_path, monkeypatch):
     assert (tmp_path / "clawmetry.duckdb.wal").read_bytes() == b"fake wal content"
 
 
-def test_default_db_path_is_clawmetry_duckdb(monkeypatch):
-    """Smoke: with no env override, DB_PATH defaults to ~/.clawmetry/clawmetry.duckdb,
+def test_default_db_path_is_clawscope_duckdb(monkeypatch):
+    """Smoke: with no env override, DB_PATH defaults to ~/.clawscope/clawmetry.duckdb,
     not events.duckdb. Locks the rename in."""
-    monkeypatch.delenv("CLAWMETRY_LOCAL_STORE_PATH", raising=False)
-    import clawmetry.local_store as ls
+    monkeypatch.delenv("CLAWSCOPE_LOCAL_STORE_PATH", raising=False)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     assert ls.DB_PATH.name == "clawmetry.duckdb"
     assert ls.LEGACY_DB_PATH.name == "events.duckdb"

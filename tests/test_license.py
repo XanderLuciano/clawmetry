@@ -1,10 +1,10 @@
-"""Tests for clawmetry/license.py — Ed25519 self-hosted license client.
+"""Tests for clawscope/license.py — Ed25519 self-hosted license client.
 
 Hermetic: each test mints tokens with its own ephemeral keypair and
 monkeypatches the module's embedded public key, so nothing depends on the real
 production signing key. Covers signature verification (valid/forged/tampered),
 expiry, entitlement mapping, file load, the activate flow, and the integration
-back into clawmetry.entitlements.
+back into clawscope.entitlements.
 """
 from __future__ import annotations
 
@@ -40,18 +40,18 @@ def _payload(tier="pro", nodes=10, exp_delta=365 * 86400):
 
 @pytest.fixture
 def lic(monkeypatch, tmp_path):
-    import clawmetry.license as L
+    import clawscope.license as L
 
     priv, pub_pem = _keypair()
     monkeypatch.setattr(L, "_PUBLIC_KEY_PEM", pub_pem)
     monkeypatch.setattr(L, "LICENSE_PATH", str(tmp_path / "license.key"))
     monkeypatch.setattr(L, "_CONFIG_PATH", str(tmp_path / "config.json"))
-    monkeypatch.delenv("CLAWMETRY_LICENSE_SERVER", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_LICENSE_SERVER", raising=False)
     # Clear the cloud server override too so `activate` stays fully offline (no
     # network) in unit tests — the self-hosted install path only phones home
     # when a server is explicitly configured.
-    monkeypatch.delenv("CLAWMETRY_INGEST_URL", raising=False)
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_INGEST_URL", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     return SimpleNamespace(L=L, priv=priv, pub_pem=pub_pem)
 
 
@@ -89,7 +89,7 @@ def test_malformed_tokens_rejected(lic, bad):
 
 
 def test_parse_license_pro(lic):
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     tok = lic.L._encode_token(_payload("pro", nodes=42), lic.priv)
     en = lic.L.parse_license(tok)
@@ -101,7 +101,7 @@ def test_parse_license_pro(lic):
 
 
 def test_parse_license_enterprise(lic):
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     tok = lic.L._encode_token(_payload("enterprise", nodes=5), lic.priv)
     en = lic.L.parse_license(tok)
@@ -205,7 +205,7 @@ def test_inspect_key_never_touches_disk_or_cache(lic, monkeypatch):
     entitlement cache (activate does that; verify must not)."""
     import os
 
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     monkeypatch.setattr(e, "_LICENSE_PATH", lic.L.LICENSE_PATH)
     called = {"invalidate": 0}
@@ -233,10 +233,10 @@ def test_current_license_info(lic):
 
 
 def test_activate_then_entitlement_resolves_pro(lic, monkeypatch):
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     monkeypatch.setattr(e, "_LICENSE_PATH", lic.L.LICENSE_PATH)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")  # enforce so grace can't mask it
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")  # enforce so grace can't mask it
     e.invalidate()
 
     tok = lic.L._encode_token(_payload("pro", nodes=42), lic.priv)
@@ -258,7 +258,7 @@ def prov(lic, monkeypatch, tmp_path):
     """license module with the pro marker redirected to a temp file + the cloud
     base pointed at a fake server, and no real pro package present."""
     monkeypatch.setattr(lic.L, "_PRO_MARKER_PATH", str(tmp_path / "pro.json"))
-    monkeypatch.setenv("CLAWMETRY_INGEST_URL", "https://fake.clawmetry.test")
+    monkeypatch.setenv("CLAWSCOPE_INGEST_URL", "https://fake.clawscope.test")
     monkeypatch.setattr(lic.L, "_pro_installed_version", lambda: None)
     return lic
 
@@ -368,7 +368,7 @@ def test_download_wheel_refuses_non_https(prov):
     assert prov.L._download_wheel("http://evil.example.com/x.whl") is None
 
 
-# ── pip-less venv install (the ~/.clawmetry/bin/python3 "No module named pip"
+# ── pip-less venv install (the ~/.clawscope/bin/python3 "No module named pip"
 # bug: the daemon venv has no pip, so `python -m pip install` fails forever and
 # the paid runtimes never provision). The installer must fall back to unzipping
 # the (pure-Python, --no-deps) wheel straight into site-packages. ──────────────

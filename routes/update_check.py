@@ -35,13 +35,13 @@ _update_check_stop_event = threading.Event()
 # the user EXPLICITLY opted in via the settings toggle.
 _process_role = "dashboard"
 
-CHANGELOG_URL = "https://github.com/vivekchand/clawmetry/blob/main/CHANGELOG.md"
+CHANGELOG_URL = "https://github.com/vivekchand/clawscope/blob/main/CHANGELOG.md"
 
 
 def _env_auto_update_disabled():
-    """Kill switch: ``CLAWMETRY_AUTO_UPDATE=0`` disables unattended upgrades
+    """Kill switch: ``CLAWSCOPE_AUTO_UPDATE=0`` disables unattended upgrades
     regardless of the stored config (fleet operators / CI / debugging)."""
-    val = os.environ.get("CLAWMETRY_AUTO_UPDATE", "").strip().lower()
+    val = os.environ.get("CLAWSCOPE_AUTO_UPDATE", "").strip().lower()
     return val in ("0", "false", "no", "off")
 
 
@@ -70,10 +70,10 @@ def _daemon_supervised():
         from pathlib import Path
         if sys.platform == "darwin":
             return (Path.home() / "Library" / "LaunchAgents"
-                    / "com.clawmetry.sync.plist").exists()
+                    / "com.clawscope.sync.plist").exists()
         if sys.platform.startswith("linux"):
             unit = (Path.home() / ".config" / "systemd" / "user"
-                    / "clawmetry-sync.service")
+                    / "clawscope-sync.service")
             return unit.exists() or bool(os.environ.get("INVOCATION_ID"))
     except Exception:
         pass
@@ -147,9 +147,9 @@ def _get_update_check_config():
         # Default ON (since 0.12.494): a detected newer release is installed
         # automatically by the background worker. Rails: only the supervised
         # sync-daemon process acts on the default (see _maybe_auto_update),
-        # releases must age CLAWMETRY_AUTOUPDATE_MIN_AGE_HOURS (48h) on PyPI
-        # first, CLAWMETRY_AUTO_UPDATE=0 is a hard kill switch, and the boot
-        # guard (clawmetry/update_guard.py) rolls back a crash-looping wheel.
+        # releases must age CLAWSCOPE_AUTOUPDATE_MIN_AGE_HOURS (48h) on PyPI
+        # first, CLAWSCOPE_AUTO_UPDATE=0 is a hard kill switch, and the boot
+        # guard (clawscope/update_guard.py) rolls back a crash-looping wheel.
         # WHY default-on: 92% of active nodes were found running months-stale
         # daemons (2026-06-09 fleet audit) — every shipped fix reached almost
         # nobody, and the hosted dashboard rendered blank cards against old
@@ -259,9 +259,9 @@ def _should_show_update_banner(config, latest_check):
 def _autoupdate_min_age_hours() -> float:
     """Stability window (hours) a release must survive on PyPI before the
     daemon will silently install it. Env override:
-    ``CLAWMETRY_AUTOUPDATE_MIN_AGE_HOURS`` (default 48)."""
+    ``CLAWSCOPE_AUTOUPDATE_MIN_AGE_HOURS`` (default 48)."""
     try:
-        return float(os.environ.get("CLAWMETRY_AUTOUPDATE_MIN_AGE_HOURS", "48") or 48)
+        return float(os.environ.get("CLAWSCOPE_AUTOUPDATE_MIN_AGE_HOURS", "48") or 48)
     except Exception:
         return 48.0
 
@@ -317,8 +317,8 @@ def _check_for_update():
 
     try:
         req = _ur.Request(
-            "https://pypi.org/pypi/clawmetry/json",
-            headers={"User-Agent": f"clawmetry/{current}"},
+            "https://pypi.org/pypi/clawscope/json",
+            headers={"User-Agent": f"clawscope/{current}"},
         )
         with _ur.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode())
@@ -377,7 +377,7 @@ def _maybe_auto_update(current, target, latest=None):
     if _auto_update_in_progress:
         return
     if _env_auto_update_disabled():
-        log.info("auto-update: disabled via CLAWMETRY_AUTO_UPDATE env")
+        log.info("auto-update: disabled via CLAWSCOPE_AUTO_UPDATE env")
         return
     cfg = _get_update_check_config()
     if not cfg.get("auto_update"):
@@ -390,14 +390,14 @@ def _maybe_auto_update(current, target, latest=None):
     if not target or not _version_gt(target, current):
         return
     # An UNSUPERVISED daemon (no launchd plist / systemd unit — e.g. a manual
-    # `python -m clawmetry.sync` or Windows) still installs the new wheel but
+    # `python -m clawscope.sync` or Windows) still installs the new wheel but
     # keeps running: exiting would stop ingest with nothing to respawn it.
     # The new version applies on its next start.
     restart = True
     if _process_role == "daemon" and not _daemon_supervised():
         restart = False
     _auto_update_in_progress = True
-    log.info("auto-update: upgrading clawmetry v%s -> v%s (latest available v%s, "
+    log.info("auto-update: upgrading clawscope v%s -> v%s (latest available v%s, "
              "restart=%s)", current, target, latest or target, restart)
     try:
         from routes.meta import perform_self_update

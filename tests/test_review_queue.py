@@ -33,14 +33,14 @@ if _REPO_ROOT not in sys.path:
 
 def _fresh_store(tmp_path, monkeypatch):
     """Reload local_store against an isolated DuckDB file. Also redirects
-    ~/.clawmetry to ``tmp_path`` so the daemon-discovery file from a real
+    ~/.clawscope to ``tmp_path`` so the daemon-discovery file from a real
     live install can't hijack ``_store_call`` (would otherwise route our
     test fixture's queries to the user's real DuckDB)."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Force the daemon-proxy discovery to re-read against the new HOME.
     import routes.local_query as lq

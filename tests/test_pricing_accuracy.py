@@ -8,7 +8,7 @@
 """
 import importlib
 
-pp = importlib.import_module("clawmetry.providers_pricing")
+pp = importlib.import_module("clawscope.providers_pricing")
 
 
 def _rates(prov, model):

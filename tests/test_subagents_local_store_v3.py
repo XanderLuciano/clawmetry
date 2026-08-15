@@ -2,7 +2,7 @@
 
 ``routes/sessions.py:_try_local_store_subagents`` reads the
 pre-aggregated ``subagents`` table that the sync daemon snapshots on
-every pass (``clawmetry/sync.py`` -> ``ingest_subagent``). Before the
+every pass (``clawscope/sync.py`` -> ``ingest_subagent``). Before the
 fast path, the route always walked up to 120 session JSONLs to pair
 ``subagents action=spawn`` toolCall/toolResult rows. With the fast
 path, a healthy daemon serves the Subagent Tracker tab from one
@@ -32,11 +32,11 @@ from flask import Flask
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -44,8 +44,8 @@ def app(tmp_path, monkeypatch):
     importlib.reload(sessions_mod)
 
     # Issue #1538 pattern: isolate the fixture from a contributor's locally
-    # running clawmetry daemon. Without this, ``_ls_call`` proxies through
-    # ``~/.clawmetry/local_query.json`` and the daemon queries its OWN
+    # running clawscope daemon. Without this, ``_ls_call`` proxies through
+    # ``~/.clawscope/local_query.json`` and the daemon queries its OWN
     # production DuckDB instead of our tmp_path fixture.
     monkeypatch.setattr(lq, "_read_discovery", lambda: None)
 

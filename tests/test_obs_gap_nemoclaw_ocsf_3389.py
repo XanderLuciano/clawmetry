@@ -28,7 +28,7 @@ class TestOpenshellSandboxLogsTail(unittest.TestCase):
 
         with patch("shutil.which", return_value="/usr/bin/openshell"):
             with patch("subprocess.Popen", side_effect=fake_popen):
-                from clawmetry.adapters.openclaw import _openshell_sandbox_logs_tail
+                from clawscope.adapters.openclaw import _openshell_sandbox_logs_tail
                 result = _openshell_sandbox_logs_tail("test-sandbox")
 
         self.assertIsNotNone(result)
@@ -39,7 +39,7 @@ class TestOpenshellSandboxLogsTail(unittest.TestCase):
     def test_returns_none_when_openshell_absent(self):
         """Returns None (no exception) when openshell binary is missing."""
         with patch("shutil.which", return_value=None):
-            from clawmetry.adapters.openclaw import _openshell_sandbox_logs_tail
+            from clawscope.adapters.openclaw import _openshell_sandbox_logs_tail
             result = _openshell_sandbox_logs_tail("test-sandbox")
         self.assertIsNone(result)
 
@@ -47,7 +47,7 @@ class TestOpenshellSandboxLogsTail(unittest.TestCase):
         """Returns None (no exception) when Popen raises."""
         with patch("shutil.which", return_value="/usr/bin/openshell"):
             with patch("subprocess.Popen", side_effect=OSError("spawn failed")):
-                from clawmetry.adapters.openclaw import _openshell_sandbox_logs_tail
+                from clawscope.adapters.openclaw import _openshell_sandbox_logs_tail
                 result = _openshell_sandbox_logs_tail("test-sandbox")
         self.assertIsNone(result)
 
@@ -55,7 +55,7 @@ class TestOpenshellSandboxLogsTail(unittest.TestCase):
 class TestOcsfTailShutdown(unittest.TestCase):
     def test_shutdown_terminates_all_held_processes(self):
         """_ocsf_tail_shutdown() calls terminate() + wait() on every held proc."""
-        import clawmetry.sync as _sync
+        import clawscope.sync as _sync
 
         proc1 = MagicMock()
         proc2 = MagicMock()
@@ -73,7 +73,7 @@ class TestOcsfTailShutdown(unittest.TestCase):
 
     def test_shutdown_is_safe_when_empty(self):
         """_ocsf_tail_shutdown() is a no-op when no processes are held."""
-        import clawmetry.sync as _sync
+        import clawscope.sync as _sync
         _sync._ocsf_tail_procs.clear()
         _sync._ocsf_tail_shutdown()  # must not raise
         self.assertEqual(_sync._ocsf_tail_procs, {})

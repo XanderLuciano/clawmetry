@@ -1,4 +1,4 @@
-"""Tests for clawmetry.outcome_classifier — Issue #1614.
+"""Tests for clawscope.outcome_classifier — Issue #1614.
 
 Coverage:
   1. Pure-classifier scenarios: success / failed / escalated / ongoing
@@ -34,7 +34,7 @@ if _REPO_ROOT not in sys.path:
 
 def test_classify_success_terminal_session_ended():
     """A session with a session.ended event + no errors → success."""
-    from clawmetry.outcome_classifier import classify_session, OUTCOME_SUCCESS
+    from clawscope.outcome_classifier import classify_session, OUTCOME_SUCCESS
 
     events = [
         {"event_type": "session.started", "ts": "2026-05-17T10:00:00Z"},
@@ -53,7 +53,7 @@ def test_classify_success_terminal_session_ended():
 
 def test_classify_failed_tool_error_at_tail():
     """tool.result with error=True at the tail → failed (high confidence)."""
-    from clawmetry.outcome_classifier import classify_session, OUTCOME_FAILED
+    from clawscope.outcome_classifier import classify_session, OUTCOME_FAILED
 
     events = [
         {"event_type": "session.started", "ts": "2026-05-17T10:00:00Z"},
@@ -71,7 +71,7 @@ def test_classify_failed_tool_error_at_tail():
 
 def test_classify_failed_assistant_text_pattern():
     """Last assistant text contains a configured failure pattern → failed."""
-    from clawmetry.outcome_classifier import classify_session, OUTCOME_FAILED
+    from clawscope.outcome_classifier import classify_session, OUTCOME_FAILED
 
     events = [
         {"event_type": "session.started", "ts": "2026-05-17T10:00:00Z"},
@@ -88,7 +88,7 @@ def test_classify_failed_assistant_text_pattern():
 def test_classify_escalated_when_approval_row_exists():
     """An approval row scoped to this session → escalated, regardless of
     whether the tool itself succeeded or failed."""
-    from clawmetry.outcome_classifier import classify_session, OUTCOME_ESCALATED
+    from clawscope.outcome_classifier import classify_session, OUTCOME_ESCALATED
 
     events = [
         {"event_type": "session.started", "ts": "2026-05-17T10:00:00Z"},
@@ -104,7 +104,7 @@ def test_classify_escalated_when_approval_row_exists():
 
 def test_classify_ongoing_when_recent_no_terminal():
     """No session.ended AND last event <5 min ago → ongoing."""
-    from clawmetry.outcome_classifier import classify_session, OUTCOME_ONGOING
+    from clawscope.outcome_classifier import classify_session, OUTCOME_ONGOING
 
     now = time.time()
     from datetime import datetime, timezone
@@ -123,7 +123,7 @@ def test_classify_stale_no_terminal_defaults_to_success():
     """No terminal event + old activity → falls through to conservative
     success (default). We err this direction per the issue spec — false
     failures are worse than missed failures."""
-    from clawmetry.outcome_classifier import classify_session, OUTCOME_SUCCESS
+    from clawscope.outcome_classifier import classify_session, OUTCOME_SUCCESS
 
     events = [
         {"event_type": "model.completed", "ts": "2026-05-17T10:00:05Z",
@@ -136,7 +136,7 @@ def test_classify_stale_no_terminal_defaults_to_success():
 
 def test_classify_explicit_failed_status_on_session_row():
     """sessions.status='errored' → failed with confidence 1.0."""
-    from clawmetry.outcome_classifier import classify_session, OUTCOME_FAILED
+    from clawscope.outcome_classifier import classify_session, OUTCOME_FAILED
 
     outcome, conf = classify_session([], {"status": "errored"})
     assert outcome == OUTCOME_FAILED
@@ -149,7 +149,7 @@ def test_classify_explicit_failed_status_on_session_row():
 def test_aggregate_success_rate_excludes_ongoing_and_escalated():
     """success_rate is success / (success + failed), NOT success / total.
     Ongoing + escalated have their own buckets."""
-    from clawmetry.outcome_classifier import aggregate_outcomes
+    from clawscope.outcome_classifier import aggregate_outcomes
 
     rows = (
         [{"outcome": "success"}] * 80
@@ -171,7 +171,7 @@ def test_aggregate_success_rate_excludes_ongoing_and_escalated():
 
 def test_aggregate_empty_input():
     """No sessions → zeros everywhere, no div-by-zero."""
-    from clawmetry.outcome_classifier import aggregate_outcomes
+    from clawscope.outcome_classifier import aggregate_outcomes
 
     agg = aggregate_outcomes([])
     assert agg["total"] == 0
@@ -185,7 +185,7 @@ def test_aggregate_empty_input():
 def test_v3_message_envelope_assistant_role():
     """Legacy ``message`` event with role=assistant carrying failure text
     must be recognised — not just the v3 ``model.completed`` shape."""
-    from clawmetry.outcome_classifier import classify_session, OUTCOME_FAILED
+    from clawscope.outcome_classifier import classify_session, OUTCOME_FAILED
 
     events = [
         {"event_type": "message", "ts": "2026-05-17T10:00:05Z",
@@ -201,7 +201,7 @@ def test_v3_anthropic_block_list_content():
     """Anthropic content-block list shape: data.message.content is a list
     of {type, text} blocks. The text extractor must join them, not drop
     everything."""
-    from clawmetry.outcome_classifier import classify_session, OUTCOME_FAILED
+    from clawscope.outcome_classifier import classify_session, OUTCOME_FAILED
 
     events = [
         {"event_type": "message", "ts": "2026-05-17T10:00:05Z",
@@ -221,11 +221,11 @@ def test_v3_anthropic_block_list_content():
 @pytest.fixture
 def isolated_store(tmp_path, monkeypatch):
     """Spin up a fresh DuckDB store backed by tmp_path."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     store = ls.get_store()
     yield ls, store
@@ -376,7 +376,7 @@ def _assistant_msg(ts_iso, text, *, session_id="loop-sess", tool_uses=()):
 
 def test_classify_cognitive_loop_when_assistant_repeats_self():
     """5 near-identical 'validate the results' messages 60s apart -> loop."""
-    from clawmetry.outcome_classifier import (
+    from clawscope.outcome_classifier import (
         classify_session,
         OUTCOME_COGNITIVE_LOOP,
     )
@@ -396,7 +396,7 @@ def test_classify_cognitive_loop_when_assistant_repeats_self():
 
 def test_classify_distinct_messages_is_ongoing_not_loop():
     """5 different assistant messages in window -> ongoing, not a loop."""
-    from clawmetry.outcome_classifier import classify_session, OUTCOME_ONGOING
+    from clawscope.outcome_classifier import classify_session, OUTCOME_ONGOING
     from datetime import datetime, timezone
 
     now = time.time()
@@ -421,7 +421,7 @@ def test_classify_repeated_text_with_new_tools_each_time_is_ongoing():
     Forward progress (new tool name OR new file path) shields the session
     from the cognitive-loop label even if the prose is verbatim repeated.
     """
-    from clawmetry.outcome_classifier import classify_session, OUTCOME_ONGOING
+    from clawscope.outcome_classifier import classify_session, OUTCOME_ONGOING
     from datetime import datetime, timezone
 
     now = time.time()
@@ -449,7 +449,7 @@ def test_classifier_does_not_filter_on_legacy_event_shape_only():
 
     Both shapes MUST classify identically when they carry the same
     semantic content."""
-    from clawmetry.outcome_classifier import classify_session
+    from clawscope.outcome_classifier import classify_session
 
     legacy = [
         {"event_type": "message", "ts": "2026-05-17T10:00:05Z",
@@ -478,7 +478,7 @@ def _iso(epoch: float) -> str:
 def test_find_stuck_tool_calls_unanswered_invocation():
     """Top-level toolCall event with no matching tool.result older than the
     threshold → returned by find_stuck_tool_calls."""
-    from clawmetry.outcome_classifier import find_stuck_tool_calls
+    from clawscope.outcome_classifier import find_stuck_tool_calls
 
     now = time.time()
     events = [
@@ -494,7 +494,7 @@ def test_find_stuck_tool_calls_unanswered_invocation():
 def test_find_stuck_tool_calls_skips_when_result_present():
     """An invocation that DOES have a matching tool.result is not stuck —
     irrespective of how long ago the invocation fired."""
-    from clawmetry.outcome_classifier import find_stuck_tool_calls
+    from clawscope.outcome_classifier import find_stuck_tool_calls
 
     now = time.time()
     events = [
@@ -508,7 +508,7 @@ def test_find_stuck_tool_calls_skips_when_result_present():
 
 def test_find_stuck_tool_calls_skips_recent_invocation():
     """Below-threshold age → not stuck yet."""
-    from clawmetry.outcome_classifier import find_stuck_tool_calls
+    from clawscope.outcome_classifier import find_stuck_tool_calls
 
     now = time.time()
     events = [
@@ -521,7 +521,7 @@ def test_find_stuck_tool_calls_skips_recent_invocation():
 def test_find_stuck_tool_calls_message_envelope_shape():
     """Anthropic-shape tool_use block inside an assistant message event
     with a later tool_result block carrying tool_use_id — matched."""
-    from clawmetry.outcome_classifier import find_stuck_tool_calls
+    from clawscope.outcome_classifier import find_stuck_tool_calls
 
     now = time.time()
     events = [
@@ -541,7 +541,7 @@ def test_find_stuck_tool_calls_message_envelope_shape():
 def test_find_stuck_tool_calls_multiple_calls_only_unanswered():
     """Two invocations, one answered + one not — only the unanswered one
     is returned, with age measured from the earlier of duplicate emits."""
-    from clawmetry.outcome_classifier import find_stuck_tool_calls
+    from clawscope.outcome_classifier import find_stuck_tool_calls
 
     now = time.time()
     events = [
@@ -561,7 +561,7 @@ def test_find_stuck_tool_calls_skips_calls_without_id():
     """An invocation without a parseable id cannot be matched to a result;
     we can't tell whether it ever completed, so we don't flag it as stuck.
     Conservative on purpose."""
-    from clawmetry.outcome_classifier import find_stuck_tool_calls
+    from clawscope.outcome_classifier import find_stuck_tool_calls
 
     now = time.time()
     events = [
@@ -574,7 +574,7 @@ def test_find_stuck_tool_calls_skips_calls_without_id():
 def test_classify_session_returns_tool_call_stuck():
     """An ongoing-looking session with an unmatched tool invocation older
     than the threshold → tool_call_stuck (not ``ongoing``)."""
-    from clawmetry.outcome_classifier import (
+    from clawscope.outcome_classifier import (
         classify_session, OUTCOME_TOOL_CALL_STUCK,
     )
 
@@ -596,7 +596,7 @@ def test_classify_session_returns_tool_call_stuck():
 def test_classify_session_completed_tool_is_not_stuck():
     """Same shape as the stuck-tool test, but with a result event — the
     session should NOT be flagged as tool_call_stuck."""
-    from clawmetry.outcome_classifier import (
+    from clawscope.outcome_classifier import (
         classify_session, OUTCOME_TOOL_CALL_STUCK,
     )
 
@@ -618,7 +618,7 @@ def test_classify_session_terminal_session_ended_wins_over_stuck():
     """Once the session emits ``session.ended``, the run is no longer
     in-flight; a tail tool_result-shaped failure should classify cleanly
     as success/failed via the existing rules, not as tool_call_stuck."""
-    from clawmetry.outcome_classifier import (
+    from clawscope.outcome_classifier import (
         classify_session, OUTCOME_TOOL_CALL_STUCK,
     )
 
@@ -638,7 +638,7 @@ def test_aggregate_outcomes_counts_tool_call_stuck_against_success_rate():
     """tool_call_stuck IS counted in the success-rate denominator — a tool
     that never returned is a failure mode the user cares about (matches
     OpenClaw's ``blocked_tool_call`` triage class)."""
-    from clawmetry.outcome_classifier import aggregate_outcomes
+    from clawscope.outcome_classifier import aggregate_outcomes
 
     rows = (
         [{"outcome": "success"}] * 80

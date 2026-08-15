@@ -1,7 +1,7 @@
 """Tests for the license.activate / license.deactivate audit producers.
 
 Pins the contract that every license state change records an entry in
-``clawmetry.audit``:
+``clawscope.audit``:
 
 * a successful activation records ``license.activate`` with ``result=activated``
 * an invalid / expired / write-failed activation records the failure
@@ -10,7 +10,7 @@ Pins the contract that every license state change records an entry in
 * an audit-write failure NEVER breaks the activate / deactivate path
 
 Hermetic: each test uses an ephemeral Ed25519 keypair (so the embedded
-production public key is never trusted) and points ``CLAWMETRY_AUDIT_DB``
+production public key is never trusted) and points ``CLAWSCOPE_AUDIT_DB``
 at a tmp_path file, so no real filesystem state is touched.
 """
 from __future__ import annotations
@@ -52,7 +52,7 @@ def lic(monkeypatch, tmp_path):
     so behavioural pins stay symmetric.
 
     Also isolates the entitlements module's resolver state -- some other
-    tests in the suite ``importlib.reload(clawmetry.entitlements)`` after
+    tests in the suite ``importlib.reload(clawscope.entitlements)`` after
     pointing ``HOME`` at a tmp_path and write a ``cloud_plan.json`` into
     it. pytest keeps the last few tmp_path roots, so the module-level
     ``_CLOUD_PLAN_CACHE`` constant can still resolve to a real file with
@@ -61,17 +61,17 @@ def lic(monkeypatch, tmp_path):
     deactivate-then-resolve correctly fall back to OSS regardless of
     cross-test leakage, and the in-process resolver cache is busted both
     on entry and exit."""
-    import clawmetry.license as L
-    import clawmetry.audit as A
-    import clawmetry.entitlements as e
+    import clawscope.license as L
+    import clawscope.audit as A
+    import clawscope.entitlements as e
 
     priv, pub_pem = _keypair()
     monkeypatch.setattr(L, "_PUBLIC_KEY_PEM", pub_pem)
     monkeypatch.setattr(L, "LICENSE_PATH", str(tmp_path / "license.key"))
     monkeypatch.setattr(L, "_CONFIG_PATH", str(tmp_path / "config.json"))
-    monkeypatch.delenv("CLAWMETRY_LICENSE_SERVER", raising=False)
-    monkeypatch.delenv("CLAWMETRY_INGEST_URL", raising=False)
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_LICENSE_SERVER", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_INGEST_URL", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     # Point the entitlements resolver at the same tmp paths so a leaked
     # cloud_plan.json from another test can't override the deactivate path.
     monkeypatch.setattr(e, "_LICENSE_PATH", str(tmp_path / "license.key"))
@@ -79,7 +79,7 @@ def lic(monkeypatch, tmp_path):
     e.invalidate()
     # Point the audit DB at a per-test file and reset the "initialised" guard
     # so the schema is rebuilt against the fresh DB.
-    monkeypatch.setenv("CLAWMETRY_AUDIT_DB", str(tmp_path / "audit.db"))
+    monkeypatch.setenv("CLAWSCOPE_AUDIT_DB", str(tmp_path / "audit.db"))
     A._initialised.clear()
     yield SimpleNamespace(L=L, A=A, priv=priv)
     e.invalidate()
@@ -166,7 +166,7 @@ def test_activate_records_actor_when_provided(lic):
 def test_activate_audit_failure_does_not_break_activation(lic, monkeypatch):
     """If audit_event throws, activate() MUST still succeed — the audit
     write is best-effort and never load-bearing for the entitlement flow."""
-    import clawmetry.audit as A
+    import clawscope.audit as A
 
     def _explode(*_a, **_kw):
         raise RuntimeError("audit DB unreachable")
@@ -189,8 +189,8 @@ def test_deactivate_removes_and_records_audit(lic):
     # Reset the audit DB read so the deactivate event is the only row.
     lic.A._initialised.clear()
     import os
-    if os.path.isfile(os.environ["CLAWMETRY_AUDIT_DB"]):
-        os.remove(os.environ["CLAWMETRY_AUDIT_DB"])
+    if os.path.isfile(os.environ["CLAWSCOPE_AUDIT_DB"]):
+        os.remove(os.environ["CLAWSCOPE_AUDIT_DB"])
     lic.A._initialised.clear()
 
     ok, removed = lic.L.deactivate()
@@ -236,7 +236,7 @@ def test_deactivate_records_actor(lic):
 
 
 def test_deactivate_audit_failure_does_not_break_removal(lic, monkeypatch):
-    import clawmetry.audit as A
+    import clawscope.audit as A
     import os
 
     tok = lic.L._encode_token(_payload(), lic.priv)
@@ -257,12 +257,12 @@ def test_deactivate_clears_entitlement_cache(lic, monkeypatch):
     """The deactivate path MUST invalidate() the entitlement cache so the
     Free fallback takes effect on the next request — equivalent to the
     behaviour the pre-refactor route had inline."""
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     monkeypatch.setattr(e, "_LICENSE_PATH", lic.L.LICENSE_PATH)
     tok = lic.L._encode_token(_payload("pro"), lic.priv)
     lic.L.activate(tok)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     e.invalidate()
     assert e.get_entitlement(force=True).is_paid is True
 

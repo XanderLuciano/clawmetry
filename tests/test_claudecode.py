@@ -1,5 +1,5 @@
 """
-ClawMetry Claude Code Dashboard — API endpoint tests.
+ClawScope Claude Code Dashboard — API endpoint tests.
 
 Tests every API endpoint for:
 - Correct HTTP status (200 / 404)
@@ -10,7 +10,7 @@ Tests are resilient: empty data is fine — we just check structure.
 
 Run with:
     python dashboard_claudecode.py --port 8901 &
-    CLAWMETRY_CC_URL=http://localhost:8901 pytest tests/test_claudecode.py -v
+    CLAWSCOPE_CC_URL=http://localhost:8901 pytest tests/test_claudecode.py -v
 """
 
 import os
@@ -26,7 +26,7 @@ import requests
 # Fixtures
 # ---------------------------------------------------------------------------
 
-CC_BASE_URL = os.environ.get("CLAWMETRY_CC_URL", "http://localhost:8901")
+CC_BASE_URL = os.environ.get("CLAWSCOPE_CC_URL", "http://localhost:8901")
 
 
 def _is_server_running(base_url):
@@ -132,7 +132,7 @@ def server(base_url, mock_claude_home):
     except Exception:
         port = "8901"
     env = os.environ.copy()
-    env["CLAWMETRY_CLAUDE_HOME"] = mock_claude_home
+    env["CLAWSCOPE_CLAUDE_HOME"] = mock_claude_home
     proc = subprocess.Popen(
         [sys.executable, dashboard, "--port", port],
         stdout=subprocess.DEVNULL,

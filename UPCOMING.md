@@ -1,4 +1,4 @@
-# ClawMetry Upcoming Features
+# ClawScope Upcoming Features
 
 *Features we're building next. Star the [repo](https://github.com/vivekchand/clawmetry) to stay updated.*
 

@@ -1,6 +1,6 @@
 """routes/bootstrap.py — "First Contact" bootstrap artifact endpoints.
 
-Exposes the BOOTSTRAP.md snapshots captured by ``clawmetry/sync.py``
+Exposes the BOOTSTRAP.md snapshots captured by ``clawscope/sync.py``
 (:func:`capture_bootstrap_if_present`) over HTTP. OpenClaw's BOOTSTRAP.md
 runs once at first startup to negotiate agent identity, then SELF-DELETES.
 The daemon captures it before it disappears; these routes surface the
@@ -11,8 +11,8 @@ read-only artifact to the dashboard / cloud UI.
 
 Both endpoints return HTTP 404 when no bootstrap has been captured yet
 (fresh install, OpenClaw not running, or workspace already past first-contact
-when ClawMetry was installed). Zero coupling to ``dashboard.py``; talks
-directly to ``clawmetry.local_store``.
+when ClawScope was installed). Zero coupling to ``dashboard.py``; talks
+directly to ``clawscope.local_store``.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def _store():
     ``duckdb`` isn't installed or the store file doesn't exist yet (fresh
     install — no bootstrap to surface anyway)."""
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         return local_store.get_store(read_only=True)
     except Exception:
         return None
@@ -43,7 +43,7 @@ def _node_id_filter() -> str | None:
     query helper treats None as "no scope" so we still return the full table
     in that case (acceptable for OSS single-node installs)."""
     try:
-        from clawmetry import sync
+        from clawscope import sync
         cfg = sync.load_config()
         nid = cfg.get("node_id")
         return str(nid) if nid else None

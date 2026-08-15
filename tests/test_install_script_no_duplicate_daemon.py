@@ -52,15 +52,15 @@ def test_preflight_detects_existing_daemon() -> None:
     and remember the result for the post-install cleanup block."""
     body = _read_install_sh()
     # The detect block sets a flag the post-install block reads.
-    assert "CLAWMETRY_RESTART_AFTER" in body, (
+    assert "CLAWSCOPE_RESTART_AFTER" in body, (
         "install.sh must remember pre-existing daemon detection in a flag "
         "so the post-install block can act on it"
     )
     # We don't pin the EXACT pgrep regex (it can grow as new entry-points
-    # land) but it must (a) use pgrep -f, (b) match clawmetry.sync, and
-    # (c) match the user-launched ``clawmetry`` invocation.
+    # land) but it must (a) use pgrep -f, (b) match clawscope.sync, and
+    # (c) match the user-launched ``clawscope`` invocation.
     assert "pgrep -f" in body, "must use pgrep -f to find Python procs"
-    assert "clawmetry\\.sync" in body or "clawmetry.sync" in body, (
+    assert "clawscope\\.sync" in body or "clawscope.sync" in body, (
         "preflight must match the sync daemon"
     )
 
@@ -73,13 +73,13 @@ def test_postinstall_kills_strays_when_flag_set() -> None:
     # Guarded by the pre-flight flag — we MUST NOT pkill if no daemon was
     # there at install start (could clobber an unrelated process started
     # mid-install by the launchctl/systemd block).
-    assert 'if [ "$CLAWMETRY_RESTART_AFTER" = "1" ]; then' in body, (
+    assert 'if [ "$CLAWSCOPE_RESTART_AFTER" = "1" ]; then' in body, (
         "kill block must be guarded by the pre-flight flag"
     )
     # Must use ``pkill -f`` so the match works against the sync daemon's
-    # full ``python3 -m clawmetry.sync`` cmdline.
-    assert 'pkill -f "clawmetry\\.sync"' in body or \
-           "pkill -f 'clawmetry\\.sync'" in body, (
+    # full ``python3 -m clawscope.sync`` cmdline.
+    assert 'pkill -f "clawscope\\.sync"' in body or \
+           "pkill -f 'clawscope\\.sync'" in body, (
         "post-install block must pkill -f the stray sync daemon"
     )
 
@@ -92,7 +92,7 @@ def test_postinstall_block_runs_after_launchctl_systemd_blocks() -> None:
     # Find ordinal positions of each anchor.
     darwin_anchor = body.find('if [ "$OS" = "Darwin" ]; then')
     linux_anchor = body.find('if [ "$OS" = "Linux" ]; then')
-    kill_anchor = body.find('if [ "$CLAWMETRY_RESTART_AFTER" = "1" ]; then')
+    kill_anchor = body.find('if [ "$CLAWSCOPE_RESTART_AFTER" = "1" ]; then')
     assert darwin_anchor != -1, "Darwin restart block missing"
     assert linux_anchor != -1, "Linux restart block missing"
     assert kill_anchor != -1, "post-install kill block missing"
@@ -110,9 +110,9 @@ def test_no_kill_when_no_daemon_was_running() -> None:
     started. The test asserts the kill is INSIDE the flag-guard, not at
     top level."""
     body = _read_install_sh()
-    # Simple structural check: the pkill -f "clawmetry\.sync" line MUST
+    # Simple structural check: the pkill -f "clawscope\.sync" line MUST
     # follow the flag-guard `if` line and PRECEDE its closing `fi`.
-    guard = 'if [ "$CLAWMETRY_RESTART_AFTER" = "1" ]; then'
+    guard = 'if [ "$CLAWSCOPE_RESTART_AFTER" = "1" ]; then'
     g_idx = body.find(guard)
     assert g_idx != -1
     # Everything between the guard and the next "fi" is the kill block.
@@ -120,5 +120,5 @@ def test_no_kill_when_no_daemon_was_running() -> None:
     assert block_end != -1, "guarded block has no closing fi"
     block = body[g_idx:block_end]
     assert "pkill -f" in block, (
-        "pkill -f must live inside the CLAWMETRY_RESTART_AFTER guard"
+        "pkill -f must live inside the CLAWSCOPE_RESTART_AFTER guard"
     )

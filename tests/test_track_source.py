@@ -1,8 +1,8 @@
 """Out-loop source tagging: a production agent built on any SDK can name itself
-so it becomes a first-class source in ClawMetry (clawmetry.track.set_source).
+so it becomes a first-class source in ClawScope (clawscope.track.set_source).
 
 Covers the full flow the named-source feature ships across 0.12.402-405:
-  1. capture    — set_source()/CLAWMETRY_SOURCE → I._get_source()
+  1. capture    — set_source()/CLAWSCOPE_SOURCE → I._get_source()
   2. event      — _build_external_event carries `source`
   3. store      — external_api_calls.source column round-trips (idempotent
                   migration applies to pre-existing tables)
@@ -14,18 +14,18 @@ import os, sys
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import clawmetry.interceptor as I
-import clawmetry.track as T
+import clawscope.interceptor as I
+import clawscope.track as T
 
 
 @pytest.fixture
 def fresh_store(tmp_path, monkeypatch):
-    """Reload `clawmetry.local_store` against a fresh DuckDB file."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    """Reload `clawscope.local_store` against a fresh DuckDB file."""
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Own the writer so get_store() opens the test DB directly instead of
     # proxying to a daemon that may be running on the dev machine (CI has none).
@@ -40,7 +40,7 @@ def fresh_store(tmp_path, monkeypatch):
 
 def test_default_no_source():
     I.set_source("")
-    os.environ.pop("CLAWMETRY_SOURCE", None)
+    os.environ.pop("CLAWSCOPE_SOURCE", None)
     assert I._get_source() == ""
 
 
@@ -52,11 +52,11 @@ def test_set_source_tags_calls():
 
 def test_env_var_fallback():
     I.set_source("")
-    os.environ["CLAWMETRY_SOURCE"] = "investment-agent"
+    os.environ["CLAWSCOPE_SOURCE"] = "investment-agent"
     try:
         assert I._get_source() == "investment-agent"
     finally:
-        os.environ.pop("CLAWMETRY_SOURCE", None)
+        os.environ.pop("CLAWSCOPE_SOURCE", None)
 
 
 def test_source_is_bounded_and_stripped():
@@ -83,7 +83,7 @@ def test_external_event_carries_source():
 
 def test_external_event_omits_source_when_unset():
     I.set_source("")
-    os.environ.pop("CLAWMETRY_SOURCE", None)
+    os.environ.pop("CLAWSCOPE_SOURCE", None)
     ev = I._build_external_event(
         url="https://api.openai.com/v1/chat", method="get",
         status_code=200, latency_ms=1.0, library="requests",
@@ -181,8 +181,8 @@ def test_snapshot_external_calls_slice_filters_to_tagged(fresh_store, monkeypatc
     _ls, store = fresh_store
     store.ingest_external_call(_ev("2026-06-02T00:00:03Z", "billing-agent"))
     store.ingest_external_call(_ev("2026-06-02T00:00:04Z"))  # untagged → excluded
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as S
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as S
     out = S._build_external_calls()
     assert isinstance(out, list)
     assert all(c.get("source") for c in out), "slice must keep tagged calls only"

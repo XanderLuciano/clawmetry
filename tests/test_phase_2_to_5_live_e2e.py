@@ -1,10 +1,10 @@
-"""Live cross-process E2E verification of epic vivekchand/clawmetry#1032
+"""Live cross-process E2E verification of epic vivekchand/clawscope#1032
 Phases 2-5 (heartbeat-piggyback relay v2).
 
 Strategy
 ========
 The 5 phases of #1032 form a round-trip between the OSS daemon (this repo)
-and the cloud Flask app (sibling repo at ``../clawmetry-cloud``). This test
+and the cloud Flask app (sibling repo at ``../clawscope-cloud``). This test
 exercises BOTH halves in one Python process by:
 
 1. Importing the cloud's ``cloud_cache`` + relay + dashboard modules with the
@@ -43,7 +43,7 @@ Run
 ===
     python3 -m pytest tests/test_phase_2_to_5_live_e2e.py -v
 
-Requires `clawmetry-cloud` repo at `../clawmetry-cloud` relative to this
+Requires `clawscope-cloud` repo at `../clawscope-cloud` relative to this
 repo's root.
 """
 from __future__ import annotations
@@ -63,14 +63,14 @@ import pytest
 # ── Locate sibling cloud repo ───────────────────────────────────────────────
 
 _OSS_ROOT = Path(__file__).resolve().parent.parent
-_CLOUD_ROOT = _OSS_ROOT.parent.parent.parent.parent / "clawmetry-cloud"
+_CLOUD_ROOT = _OSS_ROOT.parent.parent.parent.parent / "clawscope-cloud"
 if not _CLOUD_ROOT.exists():
     # Worktree layout: this file lives at
-    #   /Users/vivek/projects/clawmetry/.claude/worktrees/agent-ad63e5aa/tests/...
-    # The sibling cloud repo is at /Users/vivek/projects/clawmetry-cloud .
+    #   /Users/vivek/projects/clawscope/.claude/worktrees/agent-ad63e5aa/tests/...
+    # The sibling cloud repo is at /Users/vivek/projects/clawscope-cloud .
     # Walk parents until we find one called 'projects', then look for cloud.
     for p in Path(__file__).resolve().parents:
-        candidate = p.parent / "clawmetry-cloud"
+        candidate = p.parent / "clawscope-cloud"
         if candidate.exists() and (candidate / "cloud_cache.py").exists():
             _CLOUD_ROOT = candidate
             break
@@ -78,7 +78,7 @@ if not _CLOUD_ROOT.exists():
 pytestmark = pytest.mark.skipif(
     not (_CLOUD_ROOT.exists() and (_CLOUD_ROOT / "cloud_cache.py").exists()),
     reason=(
-        "clawmetry-cloud sibling repo not found; this test requires both "
+        "clawscope-cloud sibling repo not found; this test requires both "
         "repos checked out side-by-side."
     ),
 )
@@ -146,7 +146,7 @@ def cloud_modules(monkeypatch, tmp_path):
         }
     """
     # Make sure cloud is on sys.path BEFORE OSS so that `import routes` in
-    # cloud-side code resolves to clawmetry-cloud/routes/, not OSS routes/.
+    # cloud-side code resolves to clawscope-cloud/routes/, not OSS routes/.
     cloud_root = str(_CLOUD_ROOT)
     if cloud_root in sys.path:
         sys.path.remove(cloud_root)
@@ -257,15 +257,15 @@ def oss_modules(monkeypatch, tmp_path):
 
     Returns a dict:
         {
-            "sync":   the clawmetry.sync module,
+            "sync":   the clawscope.sync module,
             "store":  the LocalStore instance backing tmp_path,
             "config": the daemon config dict we'll pass to builders,
         }
     """
     # Force a fresh DuckDB file per test.
     db_path = tmp_path / "clawmetry.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    monkeypatch.delenv("CLAWMETRY_LOCAL_DISABLE", raising=False)
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    monkeypatch.delenv("CLAWSCOPE_LOCAL_DISABLE", raising=False)
 
     # Cloud must not be on sys.path during OSS-side calls (OSS has its own
     # routes/ package — collisions break local_query.relay_dispatch import).
@@ -294,13 +294,13 @@ def oss_modules(monkeypatch, tmp_path):
 
     # Now import OSS local_store + sync.
     # Reset local_store singletons so each test gets a fresh DB.
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     ls._store_rw = None
     ls._store_ro = None
     # Re-evaluate DB_PATH after env change.
     importlib.reload(ls)
 
-    import clawmetry.sync as sync_mod
+    import clawscope.sync as sync_mod
     # We don't reload sync (it has side effects); we just call its
     # builder functions directly.
 
@@ -571,7 +571,7 @@ class TestPhase4Approvals:
         # plus the Phase 5-style tests; here we want a tight unit-style
         # check that the cache hit returns _source: "cache" and never
         # touches Postgres.)
-        from clawmetry.sync import encrypt_payload
+        from clawscope.sync import encrypt_payload
         blob = encrypt_payload({
             "approvals": [{"id": "ap-1", "status": "pending", "tool_name": "Bash"}],
             "_shape":    "approvals_queue",

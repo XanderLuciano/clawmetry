@@ -22,9 +22,9 @@ import pytest
 def store(tmp_path, monkeypatch):
     """Fresh per-test DuckDB so ``ingest_channel_message`` PRIMARY-KEY
     semantics are isolated from neighbours."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     s = ls.get_store()
     yield s
@@ -37,10 +37,10 @@ def store(tmp_path, monkeypatch):
 @pytest.fixture
 def parser():
     """Return ``parse_telegram_outbound_line`` from a freshly-imported
-    ``clawmetry.sync``. The lazy regex compile is module-global, so we
+    ``clawscope.sync``. The lazy regex compile is module-global, so we
     don't reload here — every test calls into the same precompiled
     handle, which is exactly the production code path."""
-    from clawmetry import sync
+    from clawscope import sync
     return sync.parse_telegram_outbound_line
 
 
@@ -169,8 +169,8 @@ def test_ingests_outbound_messages_from_log(store, tmp_path, monkeypatch):
     log_path = logs_dir / "gateway.log"
     _write_log(log_path, SAMPLE_LINES)
 
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(tmp_path))
-    from clawmetry import sync
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(tmp_path))
+    from clawscope import sync
     importlib.reload(sync)
 
     state = _make_state()
@@ -200,8 +200,8 @@ def test_tail_and_resume_does_not_reingest(store, tmp_path, monkeypatch):
     log_path = logs_dir / "gateway.log"
     _write_log(log_path, SAMPLE_LINES)
 
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(tmp_path))
-    from clawmetry import sync
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(tmp_path))
+    from clawscope import sync
     importlib.reload(sync)
 
     state = _make_state()
@@ -229,8 +229,8 @@ def test_handles_log_truncation_by_rescanning(store, tmp_path, monkeypatch):
     log_path = logs_dir / "gateway.log"
     _write_log(log_path, SAMPLE_LINES)
 
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(tmp_path))
-    from clawmetry import sync
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(tmp_path))
+    from clawscope import sync
     importlib.reload(sync)
 
     state = _make_state()
@@ -271,8 +271,8 @@ def test_handles_partial_trailing_line(store, tmp_path, monkeypatch):
             "2026-05-13T22:54:21.000+02:00 [telegram] sendMess"
         )
 
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(tmp_path))
-    from clawmetry import sync
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(tmp_path))
+    from clawscope import sync
     importlib.reload(sync)
 
     state = _make_state()
@@ -293,8 +293,8 @@ def test_handles_partial_trailing_line(store, tmp_path, monkeypatch):
 def test_missing_log_file_is_noop(store, tmp_path, monkeypatch):
     """A workspace with no gateway.log (fresh install / OpenClaw not
     started yet) must return 0 silently."""
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(tmp_path))
-    from clawmetry import sync
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(tmp_path))
+    from clawscope import sync
     importlib.reload(sync)
     state = _make_state()
     assert sync.sync_telegram_from_gateway_log(config=None, state=state) == 0
@@ -302,7 +302,7 @@ def test_missing_log_file_is_noop(store, tmp_path, monkeypatch):
 
 def test_ingest_is_idempotent_on_state_loss(store, tmp_path, monkeypatch):
     """Re-ingesting the same log with a fresh state dict (simulating
-    ``~/.clawmetry/sync-state.json`` deletion) does not duplicate
+    ``~/.clawscope/sync-state.json`` deletion) does not duplicate
     rows — the channel_messages PRIMARY KEY is the safety net behind
     the byte-offset bookkeeping."""
     logs_dir = tmp_path / "logs"
@@ -310,8 +310,8 @@ def test_ingest_is_idempotent_on_state_loss(store, tmp_path, monkeypatch):
     log_path = logs_dir / "gateway.log"
     _write_log(log_path, SAMPLE_LINES)
 
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(tmp_path))
-    from clawmetry import sync
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(tmp_path))
+    from clawscope import sync
     importlib.reload(sync)
 
     sync.sync_telegram_from_gateway_log(config=None, state=_make_state())
@@ -344,8 +344,8 @@ def test_outbound_messages_reach_events_table_for_brain_feed(
     log_path = logs_dir / "gateway.log"
     _write_log(log_path, SAMPLE_LINES)
 
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(tmp_path))
-    from clawmetry import sync
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(tmp_path))
+    from clawscope import sync
     importlib.reload(sync)
 
     state = _make_state()
@@ -406,8 +406,8 @@ def test_events_dual_write_is_idempotent_across_state_loss(
     log_path = logs_dir / "gateway.log"
     _write_log(log_path, SAMPLE_LINES)
 
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(tmp_path))
-    from clawmetry import sync
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(tmp_path))
+    from clawscope import sync
     importlib.reload(sync)
 
     sync.sync_telegram_from_gateway_log(

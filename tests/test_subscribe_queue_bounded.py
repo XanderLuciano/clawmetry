@@ -40,7 +40,7 @@ def client(monkeypatch):
     Reload routes.meta after setting the env var so QUEUE_MAX_LEN picks up
     the override (it's a module-level constant baked at import time).
     """
-    monkeypatch.setenv("CLAWMETRY_SUBSCRIBE_QUEUE_MAX", "5")
+    monkeypatch.setenv("CLAWSCOPE_SUBSCRIBE_QUEUE_MAX", "5")
 
     # Force re-evaluation of QUEUE_MAX_LEN from the env var.
     import routes.meta as meta_mod

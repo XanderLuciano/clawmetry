@@ -2,7 +2,7 @@
 (epic #964 — engineer-3 follow-up to test_sessions_local_fastpath.py).
 
 Same opt-in pattern as the /api/sessions fast path:
-- CLAWMETRY_LOCAL_STORE_READ=1 + populated store → returns from DuckDB
+- CLAWSCOPE_LOCAL_STORE_READ=1 + populated store → returns from DuckDB
 - ?type=<filter> narrows the sessions list (counts always cover all rows)
 - Flag unset → falls through to legacy gateway/JSONL path
 - Empty store → falls through (so fresh installs see normal data)
@@ -53,11 +53,11 @@ def _seed_one_of_each(store):
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.sessions as sessions_mod
     importlib.reload(sessions_mod)
@@ -146,13 +146,13 @@ def test_by_type_falls_back_when_store_empty(app):
 
 
 def test_by_type_disabled_without_flag(tmp_path, monkeypatch):
-    """No CLAWMETRY_LOCAL_STORE_READ → fast path never runs even with a
+    """No CLAWSCOPE_LOCAL_STORE_READ → fast path never runs even with a
     populated store. Default = zero behaviour change for existing deploys."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.sessions as sessions_mod
     importlib.reload(sessions_mod)

@@ -9,7 +9,7 @@ translations (keys satisfied, parity tests happy, user sees English).
 
 Three sources, in order of preference:
 
-  1) Local files (default): clawmetry/static/locales/<code>.json
+  1) Local files (default): clawscope/static/locales/<code>.json
   2) Published PyPI wheel:  --pypi [VERSION] (latest if omitted)
   3) Live cloud catalog:    --cloud [BASE_URL] (default app.clawmetry.com)
 
@@ -29,7 +29,7 @@ Examples:
     # custom floor for translation pct (default 80)
     python3 scripts/verify_i18n_coverage.py --min-translated 90
 
-See clawmetry#2259 for the manual checklist this script automates.
+See clawscope#2259 for the manual checklist this script automates.
 """
 from __future__ import annotations
 
@@ -42,9 +42,9 @@ import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_LOCALES_DIR = REPO / "clawmetry" / "static" / "locales"
+DEFAULT_LOCALES_DIR = REPO / "clawscope" / "static" / "locales"
 DEFAULT_CLOUD_BASE = "https://app.clawmetry.com"
-PYPI_INDEX = "https://pypi.org/pypi/clawmetry/json"
+PYPI_INDEX = "https://pypi.org/pypi/clawscope/json"
 
 
 def _fetch(url: str, timeout: int = 20) -> bytes:
@@ -67,7 +67,7 @@ def _load_from_wheel(version: str | None) -> tuple[list[str], dict[str, dict], s
     if version is None:
         info = json.loads(_fetch(PYPI_INDEX))
         version = info["info"]["version"]
-    meta_url = f"https://pypi.org/pypi/clawmetry/{version}/json"
+    meta_url = f"https://pypi.org/pypi/clawscope/{version}/json"
     urls = json.loads(_fetch(meta_url))["urls"]
     wheel_url = next(u["url"] for u in urls if u["filename"].endswith(".whl"))
     wheel_bytes = _fetch(wheel_url)
@@ -128,7 +128,7 @@ def main() -> int:
         "--locales-dir",
         type=Path,
         default=DEFAULT_LOCALES_DIR,
-        help="local locales directory (default: clawmetry/static/locales)",
+        help="local locales directory (default: clawscope/static/locales)",
     )
     src.add_argument(
         "--pypi",

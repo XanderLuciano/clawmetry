@@ -32,11 +32,11 @@ def _wait_flush(store, t=2.0):
 @pytest.fixture
 def autonomy_app(tmp_path, monkeypatch):
     """Flask app + tmp DuckDB with daemon proxy short-circuited."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)

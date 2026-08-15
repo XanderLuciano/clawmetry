@@ -18,9 +18,9 @@ from flask import Flask
 @pytest.fixture
 def client(monkeypatch, tmp_path):
     """Flask test client wired with bp_entitlement and a clean HOME."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -62,13 +62,13 @@ def test_api_entitlement_retention_days_matches_tier(monkeypatch, tmp_path, plan
     table client-side. Enterprise comes back as JSON ``null`` (= unlimited /
     custom). Pinned alongside the in-process ``to_dict`` test so an accidental
     desync between the method, the dict, and the HTTP shape fails loudly."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": plan, "node_limit": 1, "expiry": None}))
 
@@ -91,14 +91,14 @@ def test_api_entitlement_retention_days_oss_default(client):
 
 
 def test_api_entitlement_effective_retention_reflects_env_override(monkeypatch, tmp_path):
-    """``CLAWMETRY_RETENTION_DAYS`` shrinks the *effective* retention surfaced
+    """``CLAWSCOPE_RETENTION_DAYS`` shrinks the *effective* retention surfaced
     on /api/entitlement without touching the tier cap. Pins the HTTP contract
     the dashboard reads when it renders "we are keeping N days" — the prune
     loop reads the same value, so this guards them staying in lockstep."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CLAWMETRY_RETENTION_DAYS", "2")
-    import clawmetry.entitlements as e
+    monkeypatch.setenv("CLAWSCOPE_RETENTION_DAYS", "2")
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -121,7 +121,7 @@ def test_api_entitlement_grace_defaults(client):
     # OSS tier: runtimes lists the entitled set (FREE_RUNTIMES); all_runtimes
     # is the full catalog.  In grace mode every runtime is *allowed* (via
     # allows_runtime), but the runtimes field reflects the tier's grant.
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     assert set(d["runtimes"]) == set(e.FREE_RUNTIMES)
     assert set(d["all_runtimes"]) == set(e.ALL_RUNTIMES)
 
@@ -138,9 +138,9 @@ def test_api_entitlement_grace_enforced_are_inverse(client):
 
 
 def test_api_entitlement_enforced_oss_grace_false(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -164,13 +164,13 @@ def test_api_entitlement_enforced_oss_grace_false(monkeypatch, tmp_path):
 def test_api_entitlement_paid_tier_grants_all_runtimes(monkeypatch, tmp_path, tier):
     """Subscribers on trial / pro / cloud_pro get is_paid=True and all runtimes
     in the runtimes list even with enforcement on."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": tier, "node_limit": 1, "expiry": None}))
 
@@ -222,9 +222,9 @@ def test_api_entitlement_refresh_grace_shape(client):
 def test_api_entitlement_refresh_busts_cache(monkeypatch, tmp_path):
     """Refresh must pick up a cloud_plan.json that was written *after* the
     first GET populated the cache, without waiting for the 60 s TTL."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -237,7 +237,7 @@ def test_api_entitlement_refresh_busts_cache(monkeypatch, tmp_path):
     assert first["tier"] == "oss"
     assert first["source"] == "oss"
 
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro", "node_limit": 5,
                                  "expiry": None}))
@@ -270,7 +270,7 @@ def test_api_upgrade_diff_oss_to_cloud_pro(client):
     assert resp.status_code == 200
     d = resp.get_json()
     assert d["target"] == "cloud_pro"
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     assert set(d["added_features"]) == set(e.PAID_FEATURES)
     assert set(d["added_runtimes"]) == set(e.PAID_RUNTIMES)
     assert d["added_features"] == sorted(d["added_features"])
@@ -313,19 +313,19 @@ def test_api_upgrade_diff_paid_tiers_all_unlock_paid_runtimes(client, tier,
                                                                expected_runtime_diff):
     c, _ = client
     d = c.get(f"/api/entitlement/upgrade-diff?target={tier}").get_json()
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     assert set(d["added_runtimes"]) == set(e.PAID_RUNTIMES)
 
 
 def test_api_upgrade_diff_starter_subscriber_to_pro(monkeypatch, tmp_path):
     """A Starter subscriber asking for Pro should only see PRO_ONLY features."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_starter", "node_limit": 1,
                                  "expiry": None}))
@@ -344,12 +344,12 @@ def test_api_upgrade_diff_starter_subscriber_to_pro(monkeypatch, tmp_path):
 
 def _client_for_plan(monkeypatch, tmp_path, plan):
     """Helper -- build a Flask test client for an install on ``plan``."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": plan, "node_limit": 1, "expiry": None}))
     from routes.entitlement import bp_entitlement
@@ -431,10 +431,10 @@ def test_api_entitlement_enforce_at_keys_unset(client):
 
 
 def test_api_entitlement_enforce_at_surfaced(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE_AT", "2099-01-01T00:00:00Z")
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE_AT", "2099-01-01T00:00:00Z")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 

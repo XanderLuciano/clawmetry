@@ -3,7 +3,7 @@
 
 ## The bug (pre-fix)
 
-``clawmetry/sync.py::_flush_session_batch`` wrapped BOTH ``encrypt_payload``
+``clawscope/sync.py::_flush_session_batch`` wrapped BOTH ``encrypt_payload``
 and ``_post`` in a single ``try/except``. When encryption raised (corrupt
 key, key rotation race, payload contains non-JSON-serialisable bytes), the
 same ``except`` caught it and logged ``cloud /ingest/events POST failed`` —
@@ -48,17 +48,17 @@ def _reload_local_store(tmp_path, monkeypatch):
     so module-level singletons see the new path. Returns the reloaded
     module."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH",
+        "CLAWSCOPE_LOCAL_STORE_PATH",
         str(tmp_path / "clawmetry.duckdb"),
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     return ls
 
 
 def _reload_sync(monkeypatch):
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     importlib.reload(sync)
     return sync
 
@@ -206,12 +206,12 @@ def test_dlq_survives_daemon_restart(tmp_path):
     # Process A: enqueue a DLQ row, then exit.
     write_script = textwrap.dedent(f"""
         import importlib, os, sys
-        os.environ['CLAWMETRY_LOCAL_STORE_PATH'] = {str(db)!r}
-        os.environ['CLAWMETRY_LOCAL_FLUSH_SECS'] = '0.05'
+        os.environ['CLAWSCOPE_LOCAL_STORE_PATH'] = {str(db)!r}
+        os.environ['CLAWSCOPE_LOCAL_FLUSH_SECS'] = '0.05'
         sys.path.insert(0, {os.getcwd()!r})
-        import clawmetry.local_store as ls
+        import clawscope.local_store as ls
         importlib.reload(ls)
-        import clawmetry.sync as sync
+        import clawscope.sync as sync
         importlib.reload(sync)
 
         def _boom(payload, key):
@@ -241,9 +241,9 @@ def test_dlq_survives_daemon_restart(tmp_path):
     # Process B: open the SAME DuckDB file and read the DLQ.
     read_script = textwrap.dedent(f"""
         import importlib, os, sys
-        os.environ['CLAWMETRY_LOCAL_STORE_PATH'] = {str(db)!r}
+        os.environ['CLAWSCOPE_LOCAL_STORE_PATH'] = {str(db)!r}
         sys.path.insert(0, {os.getcwd()!r})
-        import clawmetry.local_store as ls
+        import clawscope.local_store as ls
         importlib.reload(ls)
         store = ls.get_store()
         rows = store.dlq_list()

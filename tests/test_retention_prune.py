@@ -18,11 +18,11 @@ import pytest
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     s = ls.LocalStore()
     s.start()
@@ -154,7 +154,7 @@ def test_read_only_store_refuses(store):
 def test_entitlement_retention_value_drives_prune(store, monkeypatch, tmp_path):
     """Pass Entitlement.event_retention_days() straight in — the prune
     must accept it and behave per the catalogue."""
-    import clawmetry.entitlements as _ent
+    import clawscope.entitlements as _ent
 
     monkeypatch.setenv("HOME", str(tmp_path / "hm"))
     importlib.reload(_ent)

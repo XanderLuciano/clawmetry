@@ -29,12 +29,12 @@ def fresh_store(tmp_path, monkeypatch):
     """Empty DuckDB at a tmp path, with the local_store reloaded so the
     singleton picks up the new path."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "test.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "test.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     store = ls.get_store()
     yield ls, store
@@ -46,10 +46,10 @@ def fresh_store(tmp_path, monkeypatch):
 
 @pytest.fixture
 def fresh_insights(tmp_path, monkeypatch, fresh_store):
-    """Reload clawmetry.insights with the config path pinned to tmp."""
+    """Reload clawscope.insights with the config path pinned to tmp."""
     monkeypatch.setenv("OPENCLAW_HOME", str(tmp_path))
-    sys.modules.pop("clawmetry.insights", None)
-    import clawmetry.insights as ins
+    sys.modules.pop("clawscope.insights", None)
+    import clawscope.insights as ins
     importlib.reload(ins)
     yield ins
 
@@ -61,8 +61,8 @@ def test_all_templates_pass_safety_validator():
     """Every shipped template must pass dives_sql_safety. Module-import
     runs this same check; we re-assert here so a bad template lands as a
     test failure (not a startup crash)."""
-    from clawmetry import insights
-    from clawmetry.dives_sql_safety import validate_sql
+    from clawscope import insights
+    from clawscope.dives_sql_safety import validate_sql
     assert insights._INSIGHT_TEMPLATES, "no templates registered"
     for key, _title, sql, _hint in insights._INSIGHT_TEMPLATES:
         sanitized = (
@@ -93,7 +93,7 @@ def test_generate_on_empty_store_no_api_key(fresh_insights, monkeypatch):
     for ins in out["insights"]:
         assert "title" in ins and "narrative" in ins and "rows" in ins
     text = digest.to_text()
-    assert "ClawMetry Weekly Insights" in text
+    assert "ClawScope Weekly Insights" in text
 
 
 # ── 3. raw_select_safe ─────────────────────────────────────────────────────
@@ -146,9 +146,9 @@ def test_view_endpoints_open_for_free_tier_with_upsell(
     """Tier split (#1420 P0a): view endpoints (preview + /insights HTML)
     are universal — paired Free callers see the dashboard digest plus an
     ``_upgrade_cta`` field pointing them at Cloud-Pro for dispatch. The
-    legacy ``CLAWMETRY_INSIGHTS=1`` env-var stays as an explicit-on
+    legacy ``CLAWSCOPE_INSIGHTS=1`` env-var stays as an explicit-on
     override, but is no longer required to read the digest."""
-    monkeypatch.delenv("CLAWMETRY_INSIGHTS", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_INSIGHTS", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     import dashboard as _d
     monkeypatch.setattr(_d, "_read_cloud_token", lambda: "cm_fakepaired")
@@ -175,7 +175,7 @@ def test_oss_only_tier_gets_pair_cta_not_pro_upsell(fresh_insights, monkeypatch)
     the Slack/dispatch upsell. Closes the first-touch friction wall from
     #1420 P0b: ask the OSS user to pair (free + zero-config AI summaries)
     before pitching paid dispatch."""
-    monkeypatch.delenv("CLAWMETRY_INSIGHTS", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_INSIGHTS", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     import dashboard as _d
     monkeypatch.setattr(_d, "_read_cloud_token", lambda: None)
@@ -199,7 +199,7 @@ def test_send_now_pro_paywall_for_free_tier(fresh_insights, monkeypatch):
     upsell envelope so the UI can route them to billing instead of a
     silent failure (project_free_plan_upsell.md, project_alerts_pro_feature.md).
     """
-    monkeypatch.delenv("CLAWMETRY_INSIGHTS", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_INSIGHTS", raising=False)
     sys.modules.pop("routes.insights", None)
     from flask import Flask
     from routes.insights import bp_insights
@@ -229,7 +229,7 @@ def test_config_get_returns_200_with_upsell_for_free_tier(
     (#1420 P0a) GET is now universal — Free / OSS get the full config
     plus an upsell envelope so the nav tab reveals itself and the page
     can render the conversion CTA. POST stays Pro-gated (402)."""
-    monkeypatch.delenv("CLAWMETRY_INSIGHTS", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_INSIGHTS", raising=False)
     import dashboard as _d
     monkeypatch.setattr(_d, "_read_cloud_token", lambda: "cm_fakepaired")
     sys.modules.pop("routes.insights", None)
@@ -254,7 +254,7 @@ def test_config_get_returns_200_with_upsell_for_free_tier(
 
 
 def test_routes_serve_when_flag_on(fresh_insights, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_INSIGHTS", "1")
+    monkeypatch.setenv("CLAWSCOPE_INSIGHTS", "1")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     # Re-import routes/insights so the gate flag reads fresh.
     sys.modules.pop("routes.insights", None)
@@ -273,7 +273,7 @@ def test_routes_serve_when_flag_on(fresh_insights, monkeypatch):
 
 
 def test_config_endpoint_redacts_api_key(fresh_insights, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_INSIGHTS", "1")
+    monkeypatch.setenv("CLAWSCOPE_INSIGHTS", "1")
     sys.modules.pop("routes.insights", None)
     from flask import Flask
     from routes.insights import bp_insights
@@ -387,7 +387,7 @@ def test_relay_synthesis_failure_falls_back_to_stub(fresh_insights, monkeypatch)
 
 
 def test_seconds_until_next_run_rolls_to_next_week():
-    from clawmetry.insights import _seconds_until_next_run
+    from clawscope.insights import _seconds_until_next_run
     # Sunday 10am → Monday 9am is 23h
     sunday = datetime.datetime(2026, 5, 17, 10, 0, 0)  # Sunday
     secs = _seconds_until_next_run(sunday, weekday=0, hour=9)

@@ -1,4 +1,4 @@
-"""C5 tab-drift guard: every template in clawmetry/templates/tabs/ must be in CANONICAL_TABS.
+"""C5 tab-drift guard: every template in clawscope/templates/tabs/ must be in CANONICAL_TABS.
 
 Pure-Python, no Playwright, no running server. Runs as part of the standard
 pytest suite. When a new tab template is added without updating CANONICAL_TABS,
@@ -13,9 +13,9 @@ Acceptance test:
     # Expected: 1 passed
 
 To verify the guard works:
-    touch clawmetry/templates/tabs/fake.html && pytest tests/test_c5_tab_drift_guard.py -v
+    touch clawscope/templates/tabs/fake.html && pytest tests/test_c5_tab_drift_guard.py -v
     # Expected: FAILED with 'fake' in the error message
-    rm clawmetry/templates/tabs/fake.html
+    rm clawscope/templates/tabs/fake.html
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ import pathlib
 
 
 def test_all_tab_templates_in_canonical_tabs() -> None:
-    """Every .html stem in clawmetry/templates/tabs/ must appear in CANONICAL_TABS."""
+    """Every .html stem in clawscope/templates/tabs/ must appear in CANONICAL_TABS."""
     # Import here to pick up the live file rather than a cached module.
     import importlib.util
     import sys
@@ -45,7 +45,7 @@ def test_all_tab_templates_in_canonical_tabs() -> None:
     canonical: set[str] = set(mod.CANONICAL_TABS)
 
     tabs_dir = (
-        pathlib.Path(__file__).parent.parent / "clawmetry" / "templates" / "tabs"
+        pathlib.Path(__file__).parent.parent / "clawscope" / "templates" / "tabs"
     )
     assert tabs_dir.is_dir(), f"Expected tabs directory at {tabs_dir}"
 

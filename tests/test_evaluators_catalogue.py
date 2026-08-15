@@ -1,7 +1,7 @@
-"""Tests for the named evaluator catalogue (clawmetry/evaluators.py + the
+"""Tests for the named evaluator catalogue (clawscope/evaluators.py + the
 GET /api/evaluators route).
 
-The catalogue is NARRATIVE: it brands ClawMetry's shipped signals as a named
+The catalogue is NARRATIVE: it brands ClawScope's shipped signals as a named
 library. The discipline that keeps it honest is the guard test below — every
 FREE entry's ``source`` MUST point at a real computed column or function, so the
 catalogue can't drift away from the code that actually produces the number
@@ -28,7 +28,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from clawmetry import evaluators  # noqa: E402
+from clawscope import evaluators  # noqa: E402
 
 
 def test_catalogue_shape_and_tiers():
@@ -109,7 +109,7 @@ def test_guard_free_evaluator_sources_resolve():
     must be a real column in the local_store schema; ``dashboard:fn`` must be a
     real dashboard symbol.
     """
-    from clawmetry import local_store
+    from clawscope import local_store
 
     # Build the set of real sessions columns from the schema DDL + migrations.
     schema_text = "".join(
@@ -148,7 +148,7 @@ def test_pro_hook_locks_until_registered():
     assert cat["faithfulness"]["locked"] is True
     assert cat["faithfulness"]["status"] == "pro"
 
-    # Register a hook (what clawmetry-pro does) -> reports live + unlocked.
+    # Register a hook (what clawscope-pro does) -> reports live + unlocked.
     evaluators.register_pro_evaluator("faithfulness", lambda **kw: {"score": 1.0})
     cat2 = {e["slug"]: e for e in evaluators.catalogue()}
     assert cat2["faithfulness"]["locked"] is False

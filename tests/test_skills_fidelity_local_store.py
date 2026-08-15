@@ -37,12 +37,12 @@ def app(tmp_path, monkeypatch):
     one synthetic skill on disk so /api/skills has something to count
     against (the skill discovery itself is a cheap directory listing —
     not what this fast-path migration is about)."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
 
     # Lay down a skill on disk: .openclaw/skills/demo-skill/{SKILL.md,scripts/run.py}
@@ -272,7 +272,7 @@ def test_query_recent_read_tool_calls_v3_assistant_event(app):
     and ``/api/skills`` body_fetch counts went to 0 across the
     fleet. Fixture distilled from a real
     ``data.message.content[*]`` block extracted from
-    ``/Users/vivek/.clawmetry/clawmetry.duckdb`` on 2026-05-15."""
+    ``/Users/vivek/.clawscope/clawmetry.duckdb`` on 2026-05-15."""
     _a, ls, _sd = app
     store = ls.get_store()
     store.ingest({

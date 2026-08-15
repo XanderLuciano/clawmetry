@@ -1,11 +1,11 @@
-"""`clawmetry status` resolves and shows the linked account email.
+"""`clawscope status` resolves and shows the linked account email.
 
 Fastest way to catch the "my node is on the wrong account" trap: see which
 account the node's api_key is linked to. Best-effort + offline-safe.
 """
 import json
 
-import clawmetry.cli as cli
+import clawscope.cli as cli
 
 
 class _Resp:
@@ -55,7 +55,7 @@ def test_respects_app_base_env(monkeypatch):
     def _cap(url, timeout=0):
         seen["url"] = url
         return _Resp(b"{}")
-    monkeypatch.setenv("CLAWMETRY_APP_BASE", "https://staging.example.com")
+    monkeypatch.setenv("CLAWSCOPE_APP_BASE", "https://staging.example.com")
     monkeypatch.setattr(ur, "urlopen", _cap)
     cli._resolve_account_email("cm_abc0123456789")
     assert seen["url"].startswith("https://staging.example.com/api/cloud/account?token=")

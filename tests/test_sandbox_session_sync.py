@@ -5,7 +5,7 @@ No DuckDB or network required — all openshell and flush calls are mocked.
 import json
 from unittest.mock import MagicMock, patch
 
-from clawmetry.sync import sync_sandbox_sessions_openshell
+from clawscope.sync import sync_sandbox_sessions_openshell
 
 
 CONFIG = {"api_key": "ak", "encryption_key": None, "node_id": "n1"}
@@ -19,7 +19,7 @@ def _run(returncode=0, stdout=""):
 
 
 def test_no_openshell_returns_zero():
-    with patch("clawmetry.sync._find_openshell_bin", return_value=None):
+    with patch("clawscope.sync._find_openshell_bin", return_value=None):
         assert sync_sandbox_sessions_openshell(CONFIG, {}) == 0
 
 
@@ -40,9 +40,9 @@ def test_happy_path_flushes_events_and_advances_cursor():
 
     state = {}
     flushed = []
-    with patch("clawmetry.sync._find_openshell_bin", return_value="/usr/bin/openshell"), \
+    with patch("clawscope.sync._find_openshell_bin", return_value="/usr/bin/openshell"), \
          patch("subprocess.run", side_effect=side_effects), \
-         patch("clawmetry.sync._flush_session_batch",
+         patch("clawscope.sync._flush_session_batch",
                side_effect=lambda b, *a, **k: flushed.extend(b)):
         count = sync_sandbox_sessions_openshell(CONFIG, state)
 
@@ -63,9 +63,9 @@ def test_sidecar_files_excluded():
         _run(0, cat_output),
     ]
     flushed = []
-    with patch("clawmetry.sync._find_openshell_bin", return_value="/usr/bin/openshell"), \
+    with patch("clawscope.sync._find_openshell_bin", return_value="/usr/bin/openshell"), \
          patch("subprocess.run", side_effect=side_effects), \
-         patch("clawmetry.sync._flush_session_batch",
+         patch("clawscope.sync._flush_session_batch",
                side_effect=lambda b, *a, **k: flushed.extend(b)):
         sync_sandbox_sessions_openshell(CONFIG, {})
 
@@ -84,9 +84,9 @@ def test_sandbox_sessions_tagged_as_nemoclaw():
     side_effects = [_run(0, sandbox_list), _run(0, ls_output), _run(0, cat_output)]
 
     flush_kwargs = []
-    with patch("clawmetry.sync._find_openshell_bin", return_value="/usr/bin/openshell"), \
+    with patch("clawscope.sync._find_openshell_bin", return_value="/usr/bin/openshell"), \
          patch("subprocess.run", side_effect=side_effects), \
-         patch("clawmetry.sync._flush_session_batch",
+         patch("clawscope.sync._flush_session_batch",
                side_effect=lambda b, *a, **k: flush_kwargs.append(k)):
         sync_sandbox_sessions_openshell(CONFIG, {})
 
@@ -109,9 +109,9 @@ def test_cursor_skips_already_seen_lines_on_second_call():
     def make_effects():
         return [_run(0, sandbox_list), _run(0, ls_output), _run(0, cat_output)]
 
-    with patch("clawmetry.sync._find_openshell_bin", return_value="/usr/bin/openshell"), \
+    with patch("clawscope.sync._find_openshell_bin", return_value="/usr/bin/openshell"), \
          patch("subprocess.run", side_effect=make_effects()), \
-         patch("clawmetry.sync._flush_session_batch",
+         patch("clawscope.sync._flush_session_batch",
                side_effect=lambda b, *a, **k: flushed.extend(b)):
         sync_sandbox_sessions_openshell(CONFIG, state)
 
@@ -119,9 +119,9 @@ def test_cursor_skips_already_seen_lines_on_second_call():
     assert state["sandbox_session_cursors"]["sb/sess.jsonl"] == 1
 
     flushed.clear()
-    with patch("clawmetry.sync._find_openshell_bin", return_value="/usr/bin/openshell"), \
+    with patch("clawscope.sync._find_openshell_bin", return_value="/usr/bin/openshell"), \
          patch("subprocess.run", side_effect=make_effects()), \
-         patch("clawmetry.sync._flush_session_batch",
+         patch("clawscope.sync._flush_session_batch",
                side_effect=lambda b, *a, **k: flushed.extend(b)):
         count = sync_sandbox_sessions_openshell(CONFIG, state)
 

@@ -54,15 +54,15 @@ def _payload(tier="pro", nodes=10, exp_delta=365 * 86400):
 
 @pytest.fixture
 def lic(monkeypatch, tmp_path):
-    import clawmetry.license as L
+    import clawscope.license as L
 
     priv, pub_pem = _keypair()
     monkeypatch.setattr(L, "_PUBLIC_KEY_PEM", pub_pem)
     monkeypatch.setattr(L, "LICENSE_PATH", str(tmp_path / "license.key"))
     monkeypatch.setattr(L, "_CONFIG_PATH", str(tmp_path / "config.json"))
-    monkeypatch.delenv("CLAWMETRY_LICENSE_SERVER", raising=False)
-    monkeypatch.delenv("CLAWMETRY_INGEST_URL", raising=False)
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_LICENSE_SERVER", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_INGEST_URL", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     # Skip the (offline) wheel-install side effect of activate().
     monkeypatch.setattr(L, "_download_and_install_pro", lambda payload: "")
     # Reset the once-per-path warning latch.
@@ -155,7 +155,7 @@ def test_current_license_info_surfaces_permissions_safe(lic):
 
 
 def test_current_license_info_flags_loose_legacy_file(lic):
-    """A pre-existing 0o644 license file (older clawmetry write) shows as
+    """A pre-existing 0o644 license file (older clawscope write) shows as
     unsafe in current_license_info — the UI can render a 'fix me' affordance
     without parsing octal."""
     token = lic.L._encode_token(_payload(), lic.priv)
@@ -182,7 +182,7 @@ def test_load_license_still_reads_loose_file_and_warns(lic, caplog):
         fh.write(token + "\n")
     os.chmod(lic.L.LICENSE_PATH, 0o644)
 
-    with caplog.at_level(logging.WARNING, logger="clawmetry.license"):
+    with caplog.at_level(logging.WARNING, logger="clawscope.license"):
         ent1 = lic.L.load_license(lic.L.LICENSE_PATH)
         ent2 = lic.L.load_license(lic.L.LICENSE_PATH)
     assert ent1 is not None
@@ -193,7 +193,7 @@ def test_load_license_still_reads_loose_file_and_warns(lic, caplog):
 
 
 def test_activate_rewrites_tightens_existing_loose_file(lic):
-    """Re-running ``clawmetry activate`` over a legacy 0o644 file fixes it."""
+    """Re-running ``clawscope activate`` over a legacy 0o644 file fixes it."""
     token = lic.L._encode_token(_payload(), lic.priv)
     os.makedirs(os.path.dirname(lic.L.LICENSE_PATH), exist_ok=True)
     with open(lic.L.LICENSE_PATH, "w", encoding="utf-8") as fh:

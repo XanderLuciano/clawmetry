@@ -1,6 +1,6 @@
 """Drift CI for the q/1 query contract (issue #2987, Query Spine P1).
 
-Fails when clawmetry/query_contract.py, routes/local_query.py
+Fails when clawscope/query_contract.py, routes/local_query.py
 (_SHAPES + _coerce_args), and docs/QUERY_CONTRACT.md disagree:
 
 * every "live" registry entry maps 1:1 onto _SHAPES (both directions),
@@ -23,7 +23,7 @@ import re
 import pytest
 
 import routes.local_query as lq
-from clawmetry import query_contract as qc
+from clawscope import query_contract as qc
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -211,7 +211,7 @@ def test_no_e2e_method_in_plaintext_push_lists():
     e2e = {n for n, s in qc.QUERY_CONTRACT.items() if s["trust"] == qc.TRUST_E2E}
     offenders = []
     py_files = (
-        list((ROOT / "clawmetry").rglob("*.py"))
+        list((ROOT / "clawscope").rglob("*.py"))
         + list((ROOT / "routes").glob("*.py"))
         + [ROOT / "dashboard.py"]
     )

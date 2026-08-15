@@ -5,7 +5,7 @@ Unit + HTTP tests for the preview_path_batch helper and endpoint.
 
 Scope
 -----
-* ``clawmetry.entitlements.preview_path_batch(from_tier, to_tiers)``
+* ``clawscope.entitlements.preview_path_batch(from_tier, to_tiers)``
   - returns a dict with "tiers" list and "unknown" list
   - each "tiers" item has the same shape as ``preview_path(from, to)``
     for the same (from, to) pair
@@ -93,8 +93,8 @@ def _stub_preview_path_batch(from_tier: str, to_tiers):
 
 @pytest.fixture()
 def _patch_entitlements(monkeypatch):
-    """Replace clawmetry.entitlements with a lightweight stub."""
-    stub = types.ModuleType("clawmetry.entitlements")
+    """Replace clawscope.entitlements with a lightweight stub."""
+    stub = types.ModuleType("clawscope.entitlements")
     stub.preview_path = _stub_preview_path
     stub.preview_path_batch = _stub_preview_path_batch
     stub._TIER_ORDER = tuple(TIERS)
@@ -108,9 +108,9 @@ def _patch_entitlements(monkeypatch):
     stub.tier_label = lambda t: t.upper() if t else None
     stub.is_enforced = lambda: False
 
-    pkg = types.ModuleType("clawmetry")
-    monkeypatch.setitem(sys.modules, "clawmetry", pkg)
-    monkeypatch.setitem(sys.modules, "clawmetry.entitlements", stub)
+    pkg = types.ModuleType("clawscope")
+    monkeypatch.setitem(sys.modules, "clawscope", pkg)
+    monkeypatch.setitem(sys.modules, "clawscope.entitlements", stub)
     return stub
 
 

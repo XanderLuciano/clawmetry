@@ -1,7 +1,7 @@
 """Tests for the capacity-axis branches of ``GET /api/entitlement/required-tier``.
 
-The Python helpers :func:`clawmetry.entitlements.min_tier_for_channel_count` and
-:func:`clawmetry.entitlements.min_tier_for_retention_window` already close the
+The Python helpers :func:`clawscope.entitlements.min_tier_for_channel_count` and
+:func:`clawscope.entitlements.min_tier_for_retention_window` already close the
 symmetry with :func:`min_tier_for_feature` / :func:`min_tier_for_runtime`
 (see ``tests/test_entitlements_min_tier_capacity.py``). This file pins the
 HTTP wrapper so the same endpoint answers all four "what tier do I need" axes
@@ -22,9 +22,9 @@ def client(monkeypatch, tmp_path):
     """Flask test client wired with bp_entitlement and a clean HOME so the
     resolver collapses to OSS-free deterministically. Mirrors the fixture in
     ``tests/test_entitlement_api.py``."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -198,8 +198,8 @@ def test_runtime_branch_unchanged(client):
 def test_enforce_channels_over_cap_marks_not_allowed(client, monkeypatch):
     """Under enforce, an OSS install at 5 channels (over the free cap) sees
     ``allowed=False`` -- the gate axis is wired through, just inert in grace."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    import clawmetry.entitlements as e
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    import clawscope.entitlements as e
 
     e.invalidate()
     d = client.get("/api/entitlement/required-tier?channels=5").get_json()
@@ -211,8 +211,8 @@ def test_enforce_channels_over_cap_marks_not_allowed(client, monkeypatch):
 def test_enforce_retention_over_cap_marks_not_allowed(client, monkeypatch):
     """Under enforce, an OSS install asking for 30d retention sees
     ``allowed=False`` -- matches the cap surfaced on /api/entitlement."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    import clawmetry.entitlements as e
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    import clawscope.entitlements as e
 
     e.invalidate()
     d = client.get("/api/entitlement/required-tier?retention_days=30").get_json()

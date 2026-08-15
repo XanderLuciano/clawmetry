@@ -78,7 +78,7 @@ def _gw_ws_connect(url=None, token=None):
         # scopes, so we mimic its identity for our read-only RPCs.
         connect_msg = {
             "type": "req",
-            "id": "clawmetry-connect",
+            "id": "clawscope-connect",
             "method": "connect",
             "params": {
                 "minProtocol": 3,
@@ -88,7 +88,7 @@ def _gw_ws_connect(url=None, token=None):
                     "version": _d.__version__,
                     "platform": _d._CURRENT_PLATFORM,
                     "mode": "webchat",
-                    "instanceId": f"clawmetry-{_d._uuid.uuid4().hex[:8]}",
+                    "instanceId": f"clawscope-{_d._uuid.uuid4().hex[:8]}",
                 },
                 "role": "operator",
                 "scopes": ["operator.admin", "operator.read"],
@@ -99,7 +99,7 @@ def _gw_ws_connect(url=None, token=None):
         # Wait for connect response
         for _ in range(5):
             r = json.loads(ws.recv())
-            if r.get("type") == "res" and r.get("id") == "clawmetry-connect":
+            if r.get("type") == "res" and r.get("id") == "clawscope-connect":
                 if r.get("ok"):
                     _ws_client = ws
                     _ws_connected = True

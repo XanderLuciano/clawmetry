@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.entitlements.capacity_diff_batch`` +
+"""Tests for ``clawscope.entitlements.capacity_diff_batch`` +
 ``GET /api/entitlement/capacity-diff-batch``.
 
 Plural sibling of :func:`capacity_diff`. Where the singular helper
@@ -28,9 +28,9 @@ from flask import Flask
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -40,9 +40,9 @@ def ent(monkeypatch, tmp_path):
 
 @pytest.fixture
 def enforced(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -229,7 +229,7 @@ def test_api_returns_200_envelope_on_resolver_failure(monkeypatch, client):
     # Force the resolver path used by the route to blow up; the route
     # must still return a 200 with the grace-shape envelope so the
     # pricing page keeps rendering instead of erroring out.
-    import clawmetry.entitlements as _ent
+    import clawscope.entitlements as _ent
 
     def boom(*_, **__):
         raise RuntimeError("synthetic")

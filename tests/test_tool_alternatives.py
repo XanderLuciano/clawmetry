@@ -1,4 +1,4 @@
-"""Unit tests for ``clawmetry/token_confidence.py`` alternatives extraction (issue #1616).
+"""Unit tests for ``clawscope/token_confidence.py`` alternatives extraction (issue #1616).
 
 Covers the three data sources called out in the issue:
 
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 
-from clawmetry.token_confidence import (
+from clawscope.token_confidence import (
     annotate_tool_alternatives,
     extract_tool_alternatives,
 )

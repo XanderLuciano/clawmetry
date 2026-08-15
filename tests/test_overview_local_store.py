@@ -5,7 +5,7 @@ Covers three handlers:
   - /api/timeline          (routes/overview.py)
   - /api/heartbeat-status  (routes/health.py)
 
-The fast path is opt-in via CLAWMETRY_LOCAL_STORE_READ=1 so the legacy
+The fast path is opt-in via CLAWSCOPE_LOCAL_STORE_READ=1 so the legacy
 gateway/JSONL paths stay the default until ≥80% adoption (epic's gate).
 For each route we cover:
   1. populated store + flag set    → fast path, response tagged _source=local_store
@@ -31,15 +31,15 @@ from flask import Flask
 @pytest.fixture
 def overview_app(tmp_path, monkeypatch):
     """Flask app + reloaded local_store + reloaded routes.overview blueprint."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Hermetic isolation: on a dev machine the running sync daemon
-    # publishes ~/.clawmetry/local_query.json which trips
+    # publishes ~/.clawscope/local_query.json which trips
     # `_daemon_registered()` and steers `get_store()` to a
     # `_ProxyStore` that forwards into the *real* DuckDB. Force the
     # writer-owner path so the fixture's tmp_path store gets opened
@@ -68,12 +68,12 @@ def overview_app(tmp_path, monkeypatch):
 @pytest.fixture
 def health_app(tmp_path, monkeypatch):
     """Flask app + reloaded local_store + reloaded routes.health blueprint."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.health as hh
     importlib.reload(hh)
@@ -177,21 +177,21 @@ def test_overview_fast_path_falls_back_when_store_empty(overview_app):
     assert body.get("_source") != "local_store"
 
 
-def test_overview_excludes_clawmetry_internal_sessions(overview_app):
+def test_overview_excludes_clawscope_internal_sessions(overview_app):
     """OSS↔cloud parity regression (2026-05-23).
 
     Before the fix, /api/overview picked the most-recently-active
-    non-subagent session as ``main`` — but ClawMetry's own plumbing
-    sessions (``clawmetry-selfevolve``, ``clawmetry-fix``, …) qualified
-    and would crowd out the user's real agent. A ``clawmetry-selfevolve``
+    non-subagent session as ``main`` — but ClawScope's own plumbing
+    sessions (``clawscope-selfevolve``, ``clawscope-fix``, …) qualified
+    and would crowd out the user's real agent. A ``clawscope-selfevolve``
     run with 204K cumulative tokens then flowed through ``mainTokens``
     and the LLM Context Inspector showed "204K / 200K (100%)" even
     though the user's actual session was idle. The cloud snapshot
-    already filtered them (clawmetry/sync.py:9167), so the two
+    already filtered them (clawscope/sync.py:9167), so the two
     dashboards disagreed.
 
-    This test pins the new filter: ``hide_clawmetry_session`` excludes
-    ``clawmetry-*`` sessions from both the main-session pick and the
+    This test pins the new filter: ``hide_clawscope_session`` excludes
+    ``clawscope-*`` sessions from both the main-session pick and the
     user-facing ``sessionCount``.
     """
     a, ls = overview_app
@@ -199,7 +199,7 @@ def test_overview_excludes_clawmetry_internal_sessions(overview_app):
 
     # Plumbing session: most recent, biggest token count. MUST NOT win.
     store.ingest_session({
-        "session_id": "clawmetry-selfevolve",
+        "session_id": "clawscope-selfevolve",
         "agent_type": "openclaw",
         "title": "SelfEvolve plumbing run",
         "started_at": "2026-05-23T10:00:00+00:00",
@@ -224,11 +224,11 @@ def test_overview_excludes_clawmetry_internal_sessions(overview_app):
     assert body.get("_source") == "local_store"
     # mainTokens reflects the user's session, NOT the plumbing one.
     assert body["mainTokens"] == 37763, (
-        f"clawmetry-* session leaked into mainTokens: {body['mainTokens']}"
+        f"clawscope-* session leaked into mainTokens: {body['mainTokens']}"
     )
     # User-facing session count also excludes the plumbing entry.
     assert body["sessionCount"] == 1, (
-        f"clawmetry-* session leaked into sessionCount: {body['sessionCount']}"
+        f"clawscope-* session leaked into sessionCount: {body['sessionCount']}"
     )
     # New OSS↔cloud parity fields are always present (default 0).
     assert "currentContextTokens" in body
@@ -238,14 +238,14 @@ def test_overview_excludes_clawmetry_internal_sessions(overview_app):
 
 
 def test_overview_fast_path_disabled_without_flag(tmp_path, monkeypatch):
-    """No CLAWMETRY_LOCAL_STORE_READ → fast path never runs even with a
+    """No CLAWSCOPE_LOCAL_STORE_READ → fast path never runs even with a
     populated store. Defaults to legacy behavior so existing deploys see
     zero change without explicit opt-in."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.overview as ov
     importlib.reload(ov)
@@ -338,13 +338,13 @@ def test_timeline_fast_path_falls_back_when_store_empty(overview_app):
 
 
 def test_timeline_fast_path_disabled_without_flag(tmp_path, monkeypatch):
-    """No CLAWMETRY_LOCAL_STORE_READ → fast path never runs even with
+    """No CLAWSCOPE_LOCAL_STORE_READ → fast path never runs even with
     populated events store."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.overview as ov
     importlib.reload(ov)
@@ -458,13 +458,13 @@ def test_heartbeat_status_fast_path_falls_back_when_store_empty(health_app):
 
 
 def test_heartbeat_status_fast_path_disabled_without_flag(tmp_path, monkeypatch):
-    """No CLAWMETRY_LOCAL_STORE_READ → fast path never runs even with
+    """No CLAWSCOPE_LOCAL_STORE_READ → fast path never runs even with
     populated heartbeats store."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.health as hh
     importlib.reload(hh)

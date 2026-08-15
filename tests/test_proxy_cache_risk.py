@@ -1,5 +1,5 @@
 """Proxy cache-bust detection + SSE token-counting tests (#2839/#2840/#2841/#2842)."""
-from clawmetry.proxy import (
+from clawscope.proxy import (
     normalize_tools, raw_tools_fp, scan_volatile_content, stable_prefix_hash,
     detect_cache_risk, parse_anthropic_sse_chunk, StreamUsage,
 )

@@ -10,9 +10,9 @@ import os, uuid, importlib, tempfile
 
 
 def _store(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", tempfile.mktemp(suffix=".duckdb"))
-    monkeypatch.setenv("CLAWMETRY_DUCKDB_THREADS", "2")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", tempfile.mktemp(suffix=".duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_DUCKDB_THREADS", "2")
+    import clawscope.local_store as ls
     ls = importlib.reload(ls)
     return ls.LocalStore(read_only=False)
 

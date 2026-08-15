@@ -1,5 +1,5 @@
 """
-Tests for the ClawMetry proxy module.
+Tests for the ClawScope proxy module.
 
 Tests cover:
 - Configuration loading/saving
@@ -29,7 +29,7 @@ import pytest
 @pytest.fixture
 def proxy_config():
     """Create a ProxyConfig with test settings."""
-    from clawmetry.proxy import ProxyConfig, BudgetConfig, LoopDetectionConfig
+    from clawscope.proxy import ProxyConfig, BudgetConfig, LoopDetectionConfig
 
     config = ProxyConfig(
         port=14100,
@@ -53,7 +53,7 @@ def proxy_config():
 @pytest.fixture
 def proxy_db(tmp_path):
     """Create a ProxyDB with a temp database."""
-    from clawmetry.proxy import ProxyDB
+    from clawscope.proxy import ProxyDB
 
     db_path = tmp_path / "test_proxy.db"
     return ProxyDB(db_path=db_path)
@@ -62,7 +62,7 @@ def proxy_db(tmp_path):
 @pytest.fixture
 def budget_enforcer(proxy_config, proxy_db):
     """Create a BudgetEnforcer."""
-    from clawmetry.proxy import BudgetEnforcer
+    from clawscope.proxy import BudgetEnforcer
 
     return BudgetEnforcer(proxy_config.budget, proxy_db)
 
@@ -70,7 +70,7 @@ def budget_enforcer(proxy_config, proxy_db):
 @pytest.fixture
 def loop_detector(proxy_config, proxy_db):
     """Create a LoopDetector."""
-    from clawmetry.proxy import LoopDetector
+    from clawscope.proxy import LoopDetector
 
     return LoopDetector(proxy_config.loop_detection, proxy_db)
 
@@ -80,19 +80,19 @@ def loop_detector(proxy_config, proxy_db):
 
 class TestCostCalculation:
     def test_basic_cost(self):
-        from clawmetry.proxy import calculate_cost
+        from clawscope.proxy import calculate_cost
 
         cost = calculate_cost("claude-opus-4-20260313", 1000, 500)
         expected = (1000 / 1_000_000 * 15.0) + (500 / 1_000_000 * 75.0)
         assert abs(cost - expected) < 0.0001
 
     def test_zero_tokens(self):
-        from clawmetry.proxy import calculate_cost
+        from clawscope.proxy import calculate_cost
 
         assert calculate_cost("claude-opus-4", 0, 0) == 0.0
 
     def test_cache_discount(self):
-        from clawmetry.proxy import calculate_cost
+        from clawscope.proxy import calculate_cost
 
         cost_no_cache = calculate_cost("claude-opus-4", 1000, 0)
         cost_with_cache = calculate_cost(
@@ -101,13 +101,13 @@ class TestCostCalculation:
         assert cost_with_cache < cost_no_cache
 
     def test_unknown_model_uses_default(self):
-        from clawmetry.proxy import calculate_cost
+        from clawscope.proxy import calculate_cost
 
         cost = calculate_cost("some-unknown-model-v3", 1000, 500)
         assert cost > 0
 
     def test_gpt4_cost(self):
-        from clawmetry.proxy import calculate_cost
+        from clawscope.proxy import calculate_cost
 
         cost = calculate_cost("gpt-4o-2026-01-01", 1000, 500)
         expected = (1000 / 1_000_000 * 2.5) + (500 / 1_000_000 * 10.0)
@@ -119,7 +119,7 @@ class TestCostCalculation:
 
 class TestRequestHashing:
     def test_same_content_same_hash(self):
-        from clawmetry.proxy import compute_request_hash
+        from clawscope.proxy import compute_request_hash
 
         body = {
             "model": "claude-opus-4",
@@ -130,7 +130,7 @@ class TestRequestHashing:
         assert h1 == h2
 
     def test_different_content_different_hash(self):
-        from clawmetry.proxy import compute_request_hash
+        from clawscope.proxy import compute_request_hash
 
         body1 = {
             "model": "claude-opus-4",
@@ -143,7 +143,7 @@ class TestRequestHashing:
         assert compute_request_hash(body1) != compute_request_hash(body2)
 
     def test_different_model_different_hash(self):
-        from clawmetry.proxy import compute_request_hash
+        from clawscope.proxy import compute_request_hash
 
         body1 = {
             "model": "claude-opus-4",
@@ -153,7 +153,7 @@ class TestRequestHashing:
         assert compute_request_hash(body1) != compute_request_hash(body2)
 
     def test_handles_list_content(self):
-        from clawmetry.proxy import compute_request_hash
+        from clawscope.proxy import compute_request_hash
 
         body = {
             "model": "claude-opus-4",
@@ -165,13 +165,13 @@ class TestRequestHashing:
         assert len(h) == 16
 
     def test_handles_empty_body(self):
-        from clawmetry.proxy import compute_request_hash
+        from clawscope.proxy import compute_request_hash
 
         h = compute_request_hash({})
         assert len(h) == 16
 
     def test_system_prompt_affects_hash(self):
-        from clawmetry.proxy import compute_request_hash
+        from clawscope.proxy import compute_request_hash
 
         body1 = {
             "model": "x",
@@ -191,7 +191,7 @@ class TestRequestHashing:
 
 class TestSSEParsing:
     def test_anthropic_message_start(self):
-        from clawmetry.proxy import parse_anthropic_sse_chunk, StreamUsage
+        from clawscope.proxy import parse_anthropic_sse_chunk, StreamUsage
 
         usage = StreamUsage()
         line = 'data: {"type":"message_start","message":{"model":"claude-opus-4-20260313","usage":{"input_tokens":42,"cache_read_input_tokens":10}}}'
@@ -201,7 +201,7 @@ class TestSSEParsing:
         assert usage.model == "claude-opus-4-20260313"
 
     def test_anthropic_message_delta(self):
-        from clawmetry.proxy import parse_anthropic_sse_chunk, StreamUsage
+        from clawscope.proxy import parse_anthropic_sse_chunk, StreamUsage
 
         usage = StreamUsage()
         line = 'data: {"type":"message_delta","usage":{"output_tokens":150},"delta":{"stop_reason":"end_turn"}}'
@@ -213,7 +213,7 @@ class TestSSEParsing:
         # A full extended-thinking SSE sequence (thinking + signature deltas, then
         # text) must accumulate the same output_tokens the equivalent non-streamed
         # response reports in its final usage. Refs #2842.
-        from clawmetry.proxy import parse_anthropic_sse_chunk, StreamUsage
+        from clawscope.proxy import parse_anthropic_sse_chunk, StreamUsage
 
         usage = StreamUsage()
         stream = [
@@ -241,7 +241,7 @@ class TestSSEParsing:
     def test_anthropic_truncated_stream_keeps_floor(self):
         # If the stream is cut off before the final message_delta, the output_tokens
         # floor seeded from message_start must survive (never reset to 0). Refs #2842.
-        from clawmetry.proxy import parse_anthropic_sse_chunk, StreamUsage
+        from clawscope.proxy import parse_anthropic_sse_chunk, StreamUsage
 
         usage = StreamUsage()
         parse_anthropic_sse_chunk(
@@ -258,7 +258,7 @@ class TestSSEParsing:
 
     def test_anthropic_message_start_output_floor_never_lowers_delta(self):
         # message_start's floor must not clobber a larger value already accumulated.
-        from clawmetry.proxy import parse_anthropic_sse_chunk, StreamUsage
+        from clawscope.proxy import parse_anthropic_sse_chunk, StreamUsage
 
         usage = StreamUsage()
         usage.output_tokens = 200
@@ -269,21 +269,21 @@ class TestSSEParsing:
         assert usage.output_tokens == 200
 
     def test_anthropic_ignores_non_data(self):
-        from clawmetry.proxy import parse_anthropic_sse_chunk, StreamUsage
+        from clawscope.proxy import parse_anthropic_sse_chunk, StreamUsage
 
         usage = StreamUsage()
         parse_anthropic_sse_chunk("event: message_start", usage)
         assert usage.input_tokens == 0
 
     def test_anthropic_handles_done(self):
-        from clawmetry.proxy import parse_anthropic_sse_chunk, StreamUsage
+        from clawscope.proxy import parse_anthropic_sse_chunk, StreamUsage
 
         usage = StreamUsage()
         parse_anthropic_sse_chunk("data: [DONE]", usage)
         assert usage.input_tokens == 0
 
     def test_openai_usage_chunk(self):
-        from clawmetry.proxy import parse_openai_sse_chunk, StreamUsage
+        from clawscope.proxy import parse_openai_sse_chunk, StreamUsage
 
         usage = StreamUsage()
         line = 'data: {"model":"gpt-4o","usage":{"prompt_tokens":100,"completion_tokens":50},"choices":[]}'
@@ -293,7 +293,7 @@ class TestSSEParsing:
         assert usage.model == "gpt-4o"
 
     def test_openai_finish_reason(self):
-        from clawmetry.proxy import parse_openai_sse_chunk, StreamUsage
+        from clawscope.proxy import parse_openai_sse_chunk, StreamUsage
 
         usage = StreamUsage()
         line = 'data: {"model":"gpt-4o","choices":[{"finish_reason":"stop"}]}'
@@ -301,7 +301,7 @@ class TestSSEParsing:
         assert usage.stop_reason == "stop"
 
     def test_handles_malformed_json(self):
-        from clawmetry.proxy import parse_anthropic_sse_chunk, StreamUsage
+        from clawscope.proxy import parse_anthropic_sse_chunk, StreamUsage
 
         usage = StreamUsage()
         parse_anthropic_sse_chunk("data: {broken json", usage)
@@ -313,17 +313,17 @@ class TestSSEParsing:
 
 class TestProviderDetection:
     def test_anthropic_by_path(self):
-        from clawmetry.proxy import detect_provider
+        from clawscope.proxy import detect_provider
 
         assert detect_provider("/v1/messages", {}, {}) == "anthropic"
 
     def test_openai_by_path(self):
-        from clawmetry.proxy import detect_provider
+        from clawscope.proxy import detect_provider
 
         assert detect_provider("/v1/chat/completions", {}, {}) == "openai"
 
     def test_anthropic_by_header(self):
-        from clawmetry.proxy import detect_provider
+        from clawscope.proxy import detect_provider
 
         assert (
             detect_provider("/v1/unknown", {"x-api-key": "sk-ant-..."}, {})
@@ -331,7 +331,7 @@ class TestProviderDetection:
         )
 
     def test_openai_by_auth_header(self):
-        from clawmetry.proxy import detect_provider
+        from clawscope.proxy import detect_provider
 
         assert (
             detect_provider("/v1/unknown", {"authorization": "Bearer sk-abc123"}, {})
@@ -339,7 +339,7 @@ class TestProviderDetection:
         )
 
     def test_anthropic_by_model(self):
-        from clawmetry.proxy import detect_provider
+        from clawscope.proxy import detect_provider
 
         assert (
             detect_provider("/v1/unknown", {}, {"model": "claude-opus-4"})
@@ -347,12 +347,12 @@ class TestProviderDetection:
         )
 
     def test_openai_by_model(self):
-        from clawmetry.proxy import detect_provider
+        from clawscope.proxy import detect_provider
 
         assert detect_provider("/v1/unknown", {}, {"model": "gpt-4o"}) == "openai"
 
     def test_default_to_anthropic(self):
-        from clawmetry.proxy import detect_provider
+        from clawscope.proxy import detect_provider
 
         assert detect_provider("/v1/unknown", {}, {}) == "anthropic"
 
@@ -482,7 +482,7 @@ class TestBudgetEnforcer:
 
     def test_blocks_over_monthly_budget(self, proxy_db):
         """Use a config where daily is unlimited but monthly is limited."""
-        from clawmetry.proxy import BudgetEnforcer, BudgetConfig
+        from clawscope.proxy import BudgetEnforcer, BudgetConfig
 
         enforcer = BudgetEnforcer(
             BudgetConfig(daily_usd=0, monthly_usd=100.0, action="block"), proxy_db
@@ -499,7 +499,7 @@ class TestBudgetEnforcer:
         assert "Monthly budget exceeded" in reason
 
     def test_allows_when_no_limits(self, proxy_db):
-        from clawmetry.proxy import BudgetEnforcer, BudgetConfig
+        from clawscope.proxy import BudgetEnforcer, BudgetConfig
 
         enforcer = BudgetEnforcer(BudgetConfig(daily_usd=0, monthly_usd=0), proxy_db)
         proxy_db.record_usage(
@@ -573,7 +573,7 @@ class TestLoopDetector:
         assert is_loop is False
 
     def test_disabled_loop_detection(self, proxy_db):
-        from clawmetry.proxy import LoopDetector, LoopDetectionConfig
+        from clawscope.proxy import LoopDetector, LoopDetectionConfig
 
         detector = LoopDetector(LoopDetectionConfig(enabled=False), proxy_db)
         for _ in range(10):
@@ -606,7 +606,7 @@ class TestLoopDetector:
     def test_loop_emits_alert_event(self, loop_detector, proxy_db, monkeypatch):
         """Issue #1377: a positive LoopDetector.check() must also push a
         ``loop_detected`` event into local_store.ingest() so the daemon's
-        alert evaluator (clawmetry/alert_evaluator.py) can fire matching
+        alert evaluator (clawscope/alert_evaluator.py) can fire matching
         Cloud-Pro rules. This is the only OSS-side hook the alert pipeline
         needs — the daemon then walks DuckDB + cached rules and dispatches.
         """
@@ -624,7 +624,7 @@ class TestLoopDetector:
 
         fake = _FakeStore()
         # Patch get_store at the module the detector imports lazily.
-        from clawmetry import local_store as _ls
+        from clawscope import local_store as _ls
         monkeypatch.setattr(_ls, "get_store", lambda: fake)
 
         for _ in range(4):
@@ -645,7 +645,7 @@ class TestLoopDetector:
         assert len(loop_events) == 1
         evt = loop_events[0]
         assert evt["session_id"] == "s-1377"
-        assert evt["agent_id"] == "clawmetry-proxy"
+        assert evt["agent_id"] == "clawscope-proxy"
         assert evt["data"]["signature"] == "loop-sig-1377"
         assert evt["data"]["repeat_count"] >= 3
         assert "id" in evt and "ts" in evt and "node_id" in evt
@@ -656,7 +656,7 @@ class TestLoopDetector:
 
 class TestModelRouter:
     def test_no_rules_no_routing(self):
-        from clawmetry.proxy import ModelRouter
+        from clawscope.proxy import ModelRouter
 
         router = ModelRouter([])
         model, provider = router.route("claude-opus-4", "session-1")
@@ -664,7 +664,7 @@ class TestModelRouter:
         assert provider is None
 
     def test_model_match_routing(self):
-        from clawmetry.proxy import ModelRouter, RoutingRule
+        from clawscope.proxy import ModelRouter, RoutingRule
 
         router = ModelRouter(
             [
@@ -675,7 +675,7 @@ class TestModelRouter:
         assert model == "claude-3-haiku-20240307"
 
     def test_session_match_routing(self):
-        from clawmetry.proxy import ModelRouter, RoutingRule
+        from clawscope.proxy import ModelRouter, RoutingRule
 
         router = ModelRouter(
             [
@@ -688,7 +688,7 @@ class TestModelRouter:
         assert model == "claude-3-haiku-20240307"
 
     def test_combined_match(self):
-        from clawmetry.proxy import ModelRouter, RoutingRule
+        from clawscope.proxy import ModelRouter, RoutingRule
 
         router = ModelRouter(
             [
@@ -706,7 +706,7 @@ class TestModelRouter:
         assert model is None
 
     def test_first_rule_wins(self):
-        from clawmetry.proxy import ModelRouter, RoutingRule
+        from clawscope.proxy import ModelRouter, RoutingRule
 
         router = ModelRouter(
             [
@@ -723,7 +723,7 @@ class TestModelRouter:
 
 class TestProxyConfig:
     def test_default_config(self):
-        from clawmetry.proxy import ProxyConfig
+        from clawscope.proxy import ProxyConfig
 
         config = ProxyConfig()
         assert config.port == 4100
@@ -732,10 +732,10 @@ class TestProxyConfig:
         assert config.loop_detection.enabled is True
 
     def test_save_and_load(self, tmp_path):
-        from clawmetry.proxy import ProxyConfig
+        from clawscope.proxy import ProxyConfig
 
         config_file = tmp_path / "proxy.json"
-        with patch("clawmetry.proxy.PROXY_CONFIG_FILE", config_file):
+        with patch("clawscope.proxy.PROXY_CONFIG_FILE", config_file):
             config_file.parent.mkdir(parents=True, exist_ok=True)
             config_file.write_text(
                 json.dumps(
@@ -755,14 +755,14 @@ class TestProxyConfig:
         assert loaded.budget.action == "warn"
 
     def test_env_override(self, tmp_path):
-        from clawmetry.proxy import ProxyConfig
+        from clawscope.proxy import ProxyConfig
 
         config_file = tmp_path / "proxy.json"
         with (
-            patch("clawmetry.proxy.PROXY_CONFIG_FILE", config_file),
+            patch("clawscope.proxy.PROXY_CONFIG_FILE", config_file),
             patch.dict(
                 os.environ,
-                {"CLAWMETRY_PROXY_PORT": "9999", "CLAWMETRY_PROXY_DAILY_USD": "50.0"},
+                {"CLAWSCOPE_PROXY_PORT": "9999", "CLAWSCOPE_PROXY_DAILY_USD": "50.0"},
             ),
         ):
             config = ProxyConfig.load()
@@ -776,8 +776,8 @@ class TestProxyConfig:
 class TestProxyApp:
     @pytest.fixture
     def client(self, tmp_path):
-        import clawmetry.proxy
-        from clawmetry.proxy import (
+        import clawscope.proxy
+        from clawscope.proxy import (
             create_proxy_app,
             ProxyConfig,
             BudgetConfig,
@@ -798,11 +798,11 @@ class TestProxyApp:
 
         def patched_init(self, db_path=None):
             if db_path is None:
-                db_path = clawmetry.proxy.PROXY_DB_FILE
+                db_path = clawscope.proxy.PROXY_DB_FILE
             original_init(self, db_path)
 
         with (
-            patch.object(clawmetry.proxy, "PROXY_DB_FILE", db_path),
+            patch.object(clawscope.proxy, "PROXY_DB_FILE", db_path),
             patch.object(ProxyDB, "__init__", patched_init),
         ):
             app = create_proxy_app(config)
@@ -816,7 +816,7 @@ class TestProxyApp:
         assert resp.status_code == 200
         data = resp.get_json()
         assert data["status"] == "ok"
-        assert data["service"] == "clawmetry-proxy"
+        assert data["service"] == "clawscope-proxy"
 
     def test_proxy_status(self, client):
         resp = client.get("/proxy/status")
@@ -847,7 +847,7 @@ class TestProxyApp:
         assert data["loop_detection"]["enabled"] is True
 
     def test_proxy_config_patch(self, client, tmp_path):
-        with patch("clawmetry.proxy.PROXY_CONFIG_FILE", tmp_path / "proxy.json"):
+        with patch("clawscope.proxy.PROXY_CONFIG_FILE", tmp_path / "proxy.json"):
             resp = client.patch(
                 "/proxy/config",
                 data=json.dumps({"budget": {"daily_usd": 20.0}}),
@@ -858,7 +858,7 @@ class TestProxyApp:
 
     def test_budget_blocks_request(self, client):
         """Budget blocking returns 429 when daily budget is exceeded."""
-        from clawmetry.proxy import ProxyDB
+        from clawscope.proxy import ProxyDB
 
         db = ProxyDB(db_path=client._db_path)
         db.record_usage(
@@ -878,7 +878,7 @@ class TestProxyApp:
 class TestProxyDisabledPassthrough:
     """ProxyConfig.enabled=False must turn the proxy into a pure pass-through.
 
-    Regression for clawmetry-cloud#1577: the top-level ``enabled`` flag was a
+    Regression for clawscope-cloud#1577: the top-level ``enabled`` flag was a
     dead no-op — every breaker checked its own ``enabled`` but the master
     switch was never consulted in ``proxy_request``, so a "disabled" proxy
     still ran full budget/loop/model-rewrite enforcement. These tests pin the
@@ -887,8 +887,8 @@ class TestProxyDisabledPassthrough:
     """
 
     def _build_client(self, tmp_path, enabled, monkeypatch):
-        import clawmetry.proxy
-        from clawmetry.proxy import create_proxy_app, ProxyConfig, BudgetConfig, ProxyDB
+        import clawscope.proxy
+        from clawscope.proxy import create_proxy_app, ProxyConfig, BudgetConfig, ProxyDB
 
         # No upstream key, so a forwarded request stops at the 401 auth step
         # without ever touching the network.
@@ -905,10 +905,10 @@ class TestProxyDisabledPassthrough:
         original_init = ProxyDB.__init__
 
         def patched_init(self, db_path=None):
-            original_init(self, db_path or clawmetry.proxy.PROXY_DB_FILE)
+            original_init(self, db_path or clawscope.proxy.PROXY_DB_FILE)
 
         with (
-            patch.object(clawmetry.proxy, "PROXY_DB_FILE", db_path),
+            patch.object(clawscope.proxy, "PROXY_DB_FILE", db_path),
             patch.object(ProxyDB, "__init__", patched_init),
         ):
             app = create_proxy_app(config)

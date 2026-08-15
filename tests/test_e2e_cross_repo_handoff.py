@@ -9,17 +9,17 @@ Tests the full funnel in four tiers:
 
 Checkout layout expected by the workflow:
 
-  $GITHUB_WORKSPACE/oss/    <- this repo (clawmetry)
-  $GITHUB_WORKSPACE/cloud/  <- vivekchand/clawmetry-cloud
+  $GITHUB_WORKSPACE/oss/    <- this repo (clawscope)
+  $GITHUB_WORKSPACE/cloud/  <- vivekchand/clawscope-cloud
 
 T1 currently uses an inline Flask stub for the landing server so there is no
-dependency on clawmetry-landing#279 being merged. Once that PR lands, replace
-the inline stub with a subprocess that boots clawmetry-landing/tests/run_landing.py.
+dependency on clawscope-landing#279 being merged. Once that PR lands, replace
+the inline stub with a subprocess that boots clawscope-landing/tests/run_landing.py.
 
 DaemonSim (T3/T4) is imported from $GITHUB_WORKSPACE/cloud/tests/e2e_browser/
 at runtime so the wire format stays in sync with the real daemon.
 
-Tracking: vivekchand/clawmetry#1646 (C4).
+Tracking: vivekchand/clawscope#1646 (C4).
 Budget: < 10 min.
 """
 from __future__ import annotations
@@ -92,10 +92,10 @@ def _dump_log(path: str, label: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# T1 landing stub (inline Flask, no clawmetry-landing dep required)
+# T1 landing stub (inline Flask, no clawscope-landing dep required)
 # ---------------------------------------------------------------------------
-# Replace with a subprocess booting clawmetry-landing/tests/run_landing.py
-# once clawmetry-landing#279 is merged.
+# Replace with a subprocess booting clawscope-landing/tests/run_landing.py
+# once clawscope-landing#279 is merged.
 
 def _start_landing_stub() -> threading.Thread:
     """Boot a minimal stub for the landing /api/subscribe endpoint."""
@@ -120,7 +120,7 @@ def _start_landing_stub() -> threading.Thread:
     def root():
         return (
             "<html><head></head><body>"
-            "<h1>ClawMetry</h1>"
+            "<h1>ClawScope</h1>"
             "<a href='#get-started' id='get-started-cta'>Get Started</a>"
             "<section id='get-started'></section>"
             "</body></html>"
@@ -158,7 +158,7 @@ def setup_module(module):  # noqa: ARG001
     if not os.path.exists(run_cloud_py):
         raise RuntimeError(
             f"run_cloud.py not found at {run_cloud_py}. "
-            "Ensure the clawmetry-cloud checkout is at $GITHUB_WORKSPACE/cloud/ "
+            "Ensure the clawscope-cloud checkout is at $GITHUB_WORKSPACE/cloud/ "
             "(or set CLOUD_CHECKOUT_PATH env)."
         )
 
@@ -167,8 +167,8 @@ def setup_module(module):  # noqa: ARG001
         "DATABASE_URL": "dummy",
         "CLOUD_MODE": "1",
         "POLICY_MODE": "off",
-        "CLAWMETRY_E2E_STUB_AUTH": "1",
-        "CLAWMETRY_E2E_PORT": str(CLOUD_PORT),
+        "CLAWSCOPE_E2E_STUB_AUTH": "1",
+        "CLAWSCOPE_E2E_PORT": str(CLOUD_PORT),
     })
     _cloud_log_f = open("/tmp/c4-cloud.log", "wb")  # noqa: SIM115
     _cloud_proc = subprocess.Popen(
@@ -207,8 +207,8 @@ def test_t1_landing_signup_returns_ok():
 
     Proves the landing signup endpoint accepts a valid email and returns
     the cloud handoff URL. Currently exercises the inline stub server;
-    will be upgraded to boot the real clawmetry-landing app once
-    clawmetry-landing#279 merges.
+    will be upgraded to boot the real clawscope-landing app once
+    clawscope-landing#279 merges.
     """
     r = requests.post(
         f"{LANDING_BASE}/api/subscribe",
@@ -240,8 +240,8 @@ def test_t2_cloud_server_boots():
     )
     assert r.status_code == 200, (
         f"Cloud /cloud returned {r.status_code}, expected 200. "
-        "Check that run_cloud.py is starting with CLAWMETRY_E2E_STUB_AUTH=1 "
-        "and CLAWMETRY_E2E_PORT matches CLOUD_PORT."
+        "Check that run_cloud.py is starting with CLAWSCOPE_E2E_STUB_AUTH=1 "
+        "and CLAWSCOPE_E2E_PORT matches CLOUD_PORT."
     )
 
 

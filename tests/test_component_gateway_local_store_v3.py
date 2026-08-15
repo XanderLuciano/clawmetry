@@ -17,7 +17,7 @@ What this file pins:
   3. Multi-channel rows propagate the channel hint into ``route.from``
      so the Flow-panel "gateway" column lights up per provider.
   4. Error rows bump ``today_errors`` AND tag ``route.status=error``.
-  5. ``CLAWMETRY_LOCAL_STORE_READ=0`` skips the fast path entirely.
+  5. ``CLAWSCOPE_LOCAL_STORE_READ=0`` skips the fast path entirely.
 """
 
 from __future__ import annotations
@@ -37,11 +37,11 @@ def _today_iso(suffix: str) -> str:
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -51,8 +51,8 @@ def app(tmp_path, monkeypatch):
     importlib.reload(components_mod)
 
     # Issue #1538 pattern: isolate fixture from a developer's locally-
-    # running clawmetry daemon (otherwise ``_ls_call`` proxies through
-    # ``~/.clawmetry/local_query.json`` and queries the daemon's production
+    # running clawscope daemon (otherwise ``_ls_call`` proxies through
+    # ``~/.clawscope/local_query.json`` and queries the daemon's production
     # DuckDB instead of our tmp_path fixture — seeded rows would be
     # invisible to the fast path).
     monkeypatch.setattr(lq, "_read_discovery", lambda: None)
@@ -68,11 +68,11 @@ def app(tmp_path, monkeypatch):
 
 @pytest.fixture
 def gated_off_app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -264,7 +264,7 @@ def test_cron_and_heartbeat_rows_route_to_correct_buckets(app):
 # ── gate honoured: env flag OFF ──────────────────────────────────────────
 
 def test_local_store_disabled_skips_fast_path(gated_off_app):
-    """``CLAWMETRY_LOCAL_STORE_READ=0`` → fast path never fires even
+    """``CLAWSCOPE_LOCAL_STORE_READ=0`` → fast path never fires even
     when DuckDB has flow-shape rows. Response is the legacy parser's
     shape (no ``_source`` tag)."""
     a, ls = gated_off_app

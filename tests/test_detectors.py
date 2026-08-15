@@ -1,4 +1,4 @@
-"""Host tests for clawmetry/detectors.py (issue #2999).
+"""Host tests for clawscope/detectors.py (issue #2999).
 
 Pure unit tests over synthetic event sequences — no server, no store. Each
 detector gets a POSITIVE case (the failure it must catch) and a NEGATIVE case
@@ -23,7 +23,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from clawmetry import detectors  # noqa: E402
+from clawscope import detectors  # noqa: E402
 
 
 # ── helpers: build events NEWEST-FIRST (store convention) ────────────────────
@@ -311,7 +311,7 @@ def test_run_all_orders_warning_before_info():
 # daemon emitter (sync._emit_detector_incidents) against a fake-events store,
 # write the incident into a REAL DuckDB store, and read it back exactly as
 # _build_device_summary does (loop_signals -> repeat_count>=5 -> details.message).
-import clawmetry.sync as sync  # noqa: E402
+import clawscope.sync as sync  # noqa: E402
 
 
 class _FakeStore:
@@ -345,11 +345,11 @@ def _active_session(sid):
 
 @pytest.fixture
 def real_store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "det.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "det.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     ls.mark_writer_owner()
     store = ls.get_store()

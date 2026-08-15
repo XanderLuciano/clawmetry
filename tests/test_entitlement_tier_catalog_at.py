@@ -34,13 +34,13 @@ from flask import Flask
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir so no
-    real ~/.clawmetry/license.key or cloud_plan.json leaks in. Enforcement
+    real ~/.clawscope/license.key or cloud_plan.json leaks in. Enforcement
     off by default (grace mode) -- ``tier_catalog_at`` is independent of
     either knob; the fixture only makes sure the live resolver does not
     surprise the test."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -137,8 +137,8 @@ def test_is_current_marks_exactly_the_requested_tier(ent):
 def test_is_current_does_not_track_live_resolver(ent, monkeypatch, tmp_path):
     """Even when the live resolver picks Cloud Pro from a cloud-plan cache,
     asking for the OSS view must mark OSS as ``is_current=True``."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro", "node_limit": 3}))
     ent.invalidate()
@@ -279,10 +279,10 @@ def test_helper_independent_of_grace_mode(ent, monkeypatch):
     """Flipping enforcement on must not change the rows -- the catalogue
     is user-context-free except for ``is_current``, which itself ignores
     the live resolver."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     ent.invalidate()
     grace_rows = ent.tier_catalog_at(ent.TIER_CLOUD_PRO)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     enforce_rows = ent.tier_catalog_at(ent.TIER_CLOUD_PRO)
     assert grace_rows == enforce_rows
@@ -290,8 +290,8 @@ def test_helper_independent_of_grace_mode(ent, monkeypatch):
 
 def test_helper_independent_of_cloud_plan_cache(ent, monkeypatch, tmp_path):
     """A cached cloud plan must not colour the what-if rows."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro"}))
     ent.invalidate()

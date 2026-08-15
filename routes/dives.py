@@ -1,18 +1,18 @@
-"""routes/dives.py — ClawMetry Dives: NL-to-SQL-to-chart over the local DuckDB store.
+"""routes/dives.py — ClawScope Dives: NL-to-SQL-to-chart over the local DuckDB store.
 
-Sub-issue https://github.com/vivekchand/clawmetry/issues/1002 (DIVES-3).
+Sub-issue https://github.com/vivekchand/clawscope/issues/1002 (DIVES-3).
 
 Depends on:
-  clawmetry/dives_sql_safety.py  — SQL allowlist validator      (DIVES-1, done)
-  clawmetry/dives_prompt.py      — LLM prompt builder           (DIVES-2, done)
-  clawmetry/local_store.py       — raw_select_safe, dives_table_columns
+  clawscope/dives_sql_safety.py  — SQL allowlist validator      (DIVES-1, done)
+  clawscope/dives_prompt.py      — LLM prompt builder           (DIVES-2, done)
+  clawscope/local_store.py       — raw_select_safe, dives_table_columns
 
 Auth: same zero-config strategy as Advisor —
   1. ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN / CLAUDE_API_KEY env var
   2. claude CLI (OAuth) via _call_via_claude_cli
   3. 412 with setup hint when neither is available
 
-Storage: ~/.clawmetry/dives/<slug>.json — one JSON file per saved Dive.
+Storage: ~/.clawscope/dives/<slug>.json — one JSON file per saved Dive.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ _HISTORY_CONTEXT_TURNS = 3
 
 
 def _dives_dir() -> str:
-    d = os.path.expanduser("~/.clawmetry/dives")
+    d = os.path.expanduser("~/.clawscope/dives")
     os.makedirs(d, exist_ok=True)
     return d
 
@@ -133,7 +133,7 @@ def _call_llm_for_sql(question: str, store, history: list | None = None) -> dict
         _call_anthropic_api,
         _call_via_claude_cli,
     )
-    from clawmetry.dives_prompt import build_dives_prompt
+    from clawscope.dives_prompt import build_dives_prompt
 
     mode, credential = _load_anthropic_auth()
     if not credential:
@@ -190,13 +190,13 @@ def _call_llm_for_sql(question: str, store, history: list | None = None) -> dict
 
 
 def _get_store():
-    from clawmetry import local_store
+    from clawscope import local_store
     return local_store.get_store(read_only=True)
 
 
 def _execute(sql: str, store) -> tuple[list[dict], str | None]:
     """Validate then run *sql*. Returns (rows, error_or_None)."""
-    from clawmetry.dives_sql_safety import validate_sql
+    from clawscope.dives_sql_safety import validate_sql
     ok, reason = validate_sql(sql)
     if not ok:
         return [], reason
@@ -235,7 +235,7 @@ def api_dives_query():
         store = _get_store()
     except Exception:
         # Cold/cloud fall-through: there's no local DuckDB to query here (the
-        # cloud container has no ~/.clawmetry, and a keyless browser hasn't
+        # cloud container has no ~/.clawscope, and a keyless browser hasn't
         # rerouted through the cm-cloud-dives relay yet). Return a clean,
         # graceful message instead of leaking the raw DuckDB IO error — the
         # frontend renders `error` verbatim in its result box. When the cloud
@@ -319,7 +319,7 @@ def api_dives_save():
     if len(name) > _MAX_NAME_LEN:
         return jsonify({"error": f"Name too long (max {_MAX_NAME_LEN} chars)."}), 400
 
-    from clawmetry.dives_sql_safety import validate_sql
+    from clawscope.dives_sql_safety import validate_sql
     ok, reason = validate_sql(sql)
     if not ok:
         return jsonify({"error": f"SQL rejected: {reason}"}), 400

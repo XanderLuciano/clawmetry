@@ -31,13 +31,13 @@ import pytest
 def isolated_store(tmp_path, monkeypatch):
     """Reload local_store + sync with a fresh DuckDB per test."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH",
+        "CLAWSCOPE_LOCAL_STORE_PATH",
         str(tmp_path / "clawmetry.duckdb"),
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    import clawmetry.local_store as ls
-    import clawmetry.sync as sync
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    import clawscope.local_store as ls
+    import clawscope.sync as sync
     importlib.reload(ls)
     importlib.reload(sync)
     yield sync, ls
@@ -307,8 +307,8 @@ def test_dedup_migration_collapses_duplicates(tmp_path, monkeypatch):
     # 2 assistant + 4 attachment + 2 singletons = 8
     assert seeded_total == 8
 
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    import clawscope.local_store as ls
     importlib.reload(ls)
     store = ls.get_store(read_only=False)
 
@@ -352,8 +352,8 @@ def test_dedup_migration_is_idempotent(tmp_path, monkeypatch):
     db_path = tmp_path / "clawmetry.duckdb"
     _seed_old_schema_dupes(db_path)
 
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    import clawscope.local_store as ls
     importlib.reload(ls)
     store1 = ls.get_store(read_only=False)
     conn = duckdb.connect(str(db_path), read_only=False)
@@ -379,8 +379,8 @@ def test_dedup_migration_creates_perf_index(tmp_path, monkeypatch):
     db_path = tmp_path / "clawmetry.duckdb"
     _seed_old_schema_dupes(db_path)
 
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    import clawscope.local_store as ls
     importlib.reload(ls)
     store = ls.get_store(read_only=False)
 
@@ -398,8 +398,8 @@ def test_dedup_migration_safe_on_fresh_store(tmp_path, monkeypatch):
     """A brand-new store (no events at all) must come up cleanly with
     schema_version=7 and zero events. The migration must not error."""
     db_path = tmp_path / "clawmetry.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    import clawscope.local_store as ls
     importlib.reload(ls)
     store = ls.get_store(read_only=False)
 

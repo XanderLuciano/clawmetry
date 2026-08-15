@@ -9,8 +9,8 @@ Two gaps:
 """
 from __future__ import annotations
 
-from clawmetry.adapters.openclaw import OpenClawAdapter
-from clawmetry.sync import _extract_cost_tokens_model
+from clawscope.adapters.openclaw import OpenClawAdapter
+from clawscope.sync import _extract_cost_tokens_model
 
 
 def test_compaction_event_produces_span():

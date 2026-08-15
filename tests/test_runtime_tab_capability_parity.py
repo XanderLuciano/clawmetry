@@ -9,7 +9,7 @@ is mechanical, not "trust me".
 
 Scope: the OSS adapter (openclaw) — its declared capabilities must equal the
 frontend's ``_CM_RT_CAPS.openclaw``. The closed pro adapters are guarded by the
-parallel test in clawmetry-pro. Also checks internal consistency (every cap used
+parallel test in clawscope-pro. Also checks internal consistency (every cap used
 in ``_CM_RT_CAPS`` is mapped in ``_CM_CAP_TABS``).
 """
 from __future__ import annotations
@@ -18,8 +18,8 @@ import os
 import re
 
 _HERE = os.path.dirname(__file__)
-_APP_JS = os.path.join(_HERE, "..", "clawmetry", "static", "js", "app.js")
-_OPENCLAW = os.path.join(_HERE, "..", "clawmetry", "adapters", "openclaw.py")
+_APP_JS = os.path.join(_HERE, "..", "clawscope", "static", "js", "app.js")
+_OPENCLAW = os.path.join(_HERE, "..", "clawscope", "adapters", "openclaw.py")
 
 
 def _declared_caps_openclaw() -> set:

@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.entitlements.tier_spec`` + ``GET
+"""Tests for ``clawscope.entitlements.tier_spec`` + ``GET
 /api/entitlement/tier-spec``.
 
 Scalar sibling of :func:`tier_catalog`: returns the full per-tier
@@ -31,9 +31,9 @@ from flask import Flask
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -232,7 +232,7 @@ def test_is_current_marks_oss_in_grace_default(ent):
 
 def test_grace_and_enforce_return_identical_spec(ent, monkeypatch):
     grace = ent.tier_spec(ent.TIER_CLOUD_PRO)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     enforce = ent.tier_spec(ent.TIER_CLOUD_PRO)
     # Catalogue-derived: same answer regardless of paywall state.

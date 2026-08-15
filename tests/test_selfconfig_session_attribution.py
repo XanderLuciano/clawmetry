@@ -1,7 +1,7 @@
 """Unit tests for routes/selfconfig.py session-attribution helpers (#689).
 
 Pure-Python: exercises the helper functions directly without spinning up a
-Flask server, so this file runs in CI without a live ClawMetry instance.
+Flask server, so this file runs in CI without a live ClawScope instance.
 """
 import json
 import os

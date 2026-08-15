@@ -43,20 +43,20 @@ def sync_with_isolated_store(tmp_path, monkeypatch):
     test isolation matches PR #1224's existing tests.
     """
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH",
+        "CLAWSCOPE_LOCAL_STORE_PATH",
         str(tmp_path / "events.duckdb"),
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.delenv("CLAWMETRY_DISABLE_CLAUDE_SESSION_INGEST", raising=False)
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.delenv("CLAWSCOPE_DISABLE_CLAUDE_SESSION_INGEST", raising=False)
     # Point ``~/.claude/projects`` and ``~/.openclaw`` at temp dirs so this
     # test never touches the user's real installation.
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(fake_home / ".claude"))
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(fake_home / ".openclaw"))
-    import clawmetry.local_store as ls
-    import clawmetry.sync as sync
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(fake_home / ".openclaw"))
+    import clawscope.local_store as ls
+    import clawscope.sync as sync
     importlib.reload(ls)
     importlib.reload(sync)
     yield sync, ls, fake_home
@@ -492,11 +492,11 @@ def test_tool_result_truncation_and_dedup(sync_with_isolated_store):
 def test_escape_hatch_disables_index_path(
     sync_with_isolated_store, monkeypatch,
 ):
-    """CLAWMETRY_DISABLE_CLAUDE_SESSION_INGEST=1 short-circuits the index
+    """CLAWSCOPE_DISABLE_CLAUDE_SESSION_INGEST=1 short-circuits the index
     path same as the process-inspection path."""
     sync, ls, fake_home = sync_with_isolated_store
     layout = _setup_layout(fake_home)
-    monkeypatch.setenv("CLAWMETRY_DISABLE_CLAUDE_SESSION_INGEST", "1")
+    monkeypatch.setenv("CLAWSCOPE_DISABLE_CLAUDE_SESSION_INGEST", "1")
     out, handled = sync.sync_openclaw_claude_sessions_via_index(
         {"node_id": "n"}, {},
         paths={"sessions_dir": layout["sessions_dir"]},

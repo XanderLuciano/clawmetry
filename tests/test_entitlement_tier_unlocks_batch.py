@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.entitlements.tier_unlocks_batch`` +
+"""Tests for ``clawscope.entitlements.tier_unlocks_batch`` +
 ``GET /api/entitlement/tier-unlocks-batch``.
 
 Plural sibling of :func:`tier_unlocks`. Where the singular helper
@@ -25,9 +25,9 @@ from flask import Flask
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -260,7 +260,7 @@ def test_api_resolver_failure_returns_grace_envelope(monkeypatch, client):
     # Mirror the never-5xx posture: if the resolver raises the wrapper
     # short-circuits to the grace envelope with an empty tiers list so
     # the pricing-page UI keeps rendering instead of breaking.
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     def boom(*_, **__):
         raise RuntimeError("synthetic resolver failure")

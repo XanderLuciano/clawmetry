@@ -25,7 +25,7 @@ def _read(rel_path: str) -> str:
 def test_bug1_alerts_page_falls_back_to_local_history() -> None:
     """When cloud history is empty, the Alerts page now reads local fires so
     the badge (which already counts local) and the page agree."""
-    js = _read("clawmetry/static/js/alerts.js")
+    js = _read("clawscope/static/js/alerts.js")
     assert "/api/alerts/history?limit=20" in js, (
         "alerts.js must fall back to local /api/alerts/history when cloud "
         "history returns empty — otherwise the nav badge can show N fires "
@@ -37,7 +37,7 @@ def test_bug1_alerts_page_falls_back_to_local_history() -> None:
 def test_bug2_notifications_count_only_enabled_rows() -> None:
     """Disabled channel rows render as 'Connect' cards, so the header
     'N channels configured' must only count enabled rows."""
-    html = _read("clawmetry/templates/tabs/notifications.html")
+    html = _read("clawscope/templates/tabs/notifications.html")
     # Look for the filter we added that excludes disabled rows.
     assert "state.rows.filter" in html and "r.enabled" in html, (
         "notifications.html must count only enabled channels in the status "
@@ -61,7 +61,7 @@ def test_bug3_gw_setup_modal_has_non_docker_path() -> None:
 def test_bug4_gw_setup_skips_when_cloud_modal_open() -> None:
     """The gateway-setup overlay must defer when a cloud modal is open, and
     openCloudModal must hide the gateway overlay when it shows."""
-    js = _read("clawmetry/static/js/gw-setup.js")
+    js = _read("clawscope/static/js/gw-setup.js")
     assert "_isCloudModalOpen" in js, "gw-setup.js missing cloud-modal guard"
     assert "cloud-modal-overlay" in js
     # And the cloud modal open path explicitly hides the gw overlay. Match
@@ -81,9 +81,9 @@ def test_bug5_no_pip_install_nemoclaw_in_user_copy() -> None:
     instructing users to run it is misleading. Make sure no user-facing
     string still suggests that command."""
     checked = [
-        "clawmetry/static/js/app.js",
+        "clawscope/static/js/app.js",
         "dashboard.py",
-        "clawmetry/templates/tabs/nemoclaw.html",
+        "clawscope/templates/tabs/nemoclaw.html",
     ]
     bad: list[str] = []
     for rel in checked:
@@ -113,7 +113,7 @@ def test_bug5_no_pip_install_nemoclaw_in_user_copy() -> None:
 def test_bug5_nemoclaw_empty_state_says_coming_soon() -> None:
     """Empty state must be an honest 'Coming soon' rather than a broken
     install command."""
-    js = _read("clawmetry/static/js/app.js")
+    js = _read("clawscope/static/js/app.js")
     assert "Coming soon" in js and "NemoClaw governance is not yet available" in js, (
         "NemoClaw empty state must mention 'Coming soon' instead of "
         "suggesting `pip install nemoclaw`."

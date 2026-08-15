@@ -15,7 +15,7 @@ Scenarios (matches the user's 2026-05-17 hardening brief):
 
   1. Same-version happy path  -- OSS HEAD vs cloud HEAD baseline.
   2. Daemon newer, cloud older -- mock cloud with a shrunken known-fields
-     allowlist (real ``clawmetry-cloud`` HEAD~3 worktree attempted as
+     allowlist (real ``clawscope-cloud`` HEAD~3 worktree attempted as
      smoke when the cloud repo is checked out locally).
   3. Daemon older, cloud newer -- old-shape payload POSTed directly;
      new cloud must not 500 on missing optional fields.
@@ -36,7 +36,7 @@ Run as::
 
 Manual recipe for scenario 2 extension::
 
-    git clone git@github.com:vivekchand/clawmetry-cloud.git ../clawmetry-cloud
+    git clone git@github.com:vivekchand/clawscope-cloud.git ../clawscope-cloud
     pytest tests/test_moat_cross_repo_version_skew.py -v
 """
 from __future__ import annotations
@@ -63,9 +63,9 @@ import pytest
 _OSS_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Cloud repo sits next to OSS per memory reference_cloud_deploy_paths.
 _CANDIDATE_CLOUD_ROOTS = [
-    os.path.join(os.path.dirname(_OSS_REPO_ROOT), "clawmetry-cloud"),
-    "/Users/vivek/projects/clawmetry-cloud",
-    os.environ.get("CLAWMETRY_CLOUD_REPO", ""),
+    os.path.join(os.path.dirname(_OSS_REPO_ROOT), "clawscope-cloud"),
+    "/Users/vivek/projects/clawscope-cloud",
+    os.environ.get("CLAWSCOPE_CLOUD_REPO", ""),
 ]
 
 
@@ -251,21 +251,21 @@ def env(tmp_path, monkeypatch):
     ``cloud.known_top_level_fields`` to simulate old/new cloud schemas
     without re-booting the HTTP server."""
     db_path = tmp_path / "moat_cross_repo_skew.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     # Quarantine HOME so the daemon's discovery file doesn't punt to a
     # real local_server on the developer's machine.
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
 
-    for mod in ("clawmetry.local_store", "clawmetry.sync",
+    for mod in ("clawscope.local_store", "clawscope.sync",
                 "routes.local_query"):
         sys.modules.pop(mod, None)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as sync_mod
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -546,8 +546,8 @@ def test_scenario4b_unknown_field_canary_strict_mode_returns_426(env):
 @pytest.mark.skipif(
     _cloud_repo_root() is None,
     reason=(
-        "Real cloud HEAD~3 worktree requires clawmetry-cloud cloned next "
-        "to OSS or CLAWMETRY_CLOUD_REPO set. Falls back to the schema-"
+        "Real cloud HEAD~3 worktree requires clawscope-cloud cloned next "
+        "to OSS or CLAWSCOPE_CLOUD_REPO set. Falls back to the schema-"
         "narrowed mock in test_scenario2_*."
     ),
 )
@@ -569,7 +569,7 @@ def test_scenario2_extension_real_cloud_old_worktree_smoke():
             f"cloud repo at {cloud_root} is shallow; can't checkout HEAD~3"
         )
 
-    worktree_path = f"/tmp/clawmetry-cloud-old-{os.getpid()}"
+    worktree_path = f"/tmp/clawscope-cloud-old-{os.getpid()}"
     # Clean up any leftover from a previous run.
     subprocess.run(
         ["git", "worktree", "remove", "--force", worktree_path],

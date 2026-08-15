@@ -137,7 +137,7 @@ onMounted(() => {
             <span class="font-mono">{{ installAge.exists ? formatDate(installAge.mtime) : '—' }}</span>
           </div>
           <div class="text-xs text-muted">
-            From <code class="font-mono">~/.clawmetry/config.json</code>
+            From <code class="font-mono">~/.clawscope/config.json</code>
           </div>
         </div>
         <div v-else-if="errors.installAge" class="text-sm text-red-500">{{ errors.installAge }}</div>

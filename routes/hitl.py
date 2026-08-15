@@ -3,7 +3,7 @@
 Implements issue #878: operator-initiated session pause mechanism that works
 without NemoClaw installed and without any cloud dependency.
 
-Pause state lives in ``~/.clawmetry/hitl/pause_<session_id>`` flag files.
+Pause state lives in ``~/.clawscope/hitl/pause_<session_id>`` flag files.
 The proxy reads these files on every LLM API call (cheap ``Path.exists()``
 check) and returns 503 while a session is paused. Decisions are also written
 to the ``approvals`` DuckDB table so they appear in the audit log.
@@ -24,11 +24,11 @@ from pathlib import Path
 
 from flask import Blueprint, jsonify, request
 
-log = logging.getLogger("clawmetry-hitl")
+log = logging.getLogger("clawscope-hitl")
 
 bp_hitl = Blueprint("hitl", __name__)
 
-_HITL_DIR = Path.home() / ".clawmetry" / "hitl"
+_HITL_DIR = Path.home() / ".clawscope" / "hitl"
 
 
 def _flag_path(session_id: str) -> Path:
@@ -49,7 +49,7 @@ def _try_store_call(method_name: str, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=(method_name.startswith("query")))
         return getattr(store, method_name)(**kwargs)
     except Exception:

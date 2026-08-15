@@ -35,11 +35,11 @@ from flask import Flask
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -47,8 +47,8 @@ def app(tmp_path, monkeypatch):
     importlib.reload(sessions_mod)
 
     # Issue #1538 pattern: isolate the fixture from a contributor's locally
-    # running clawmetry daemon. Without this, ``_ls_call`` proxies through
-    # ``~/.clawmetry/local_query.json`` and the daemon queries its OWN
+    # running clawscope daemon. Without this, ``_ls_call`` proxies through
+    # ``~/.clawscope/local_query.json`` and the daemon queries its OWN
     # production DuckDB instead of our tmp_path fixture — seeded rows
     # become invisible to the fast path.
     monkeypatch.setattr(lq, "_read_discovery", lambda: None)
@@ -72,7 +72,7 @@ def _drain(store):
 
 def _row(event_id, sid, event_type, ts, data, **extra):
     """Build a DuckDB events row matching the daemon's v3 projection
-    (see ``clawmetry/sync.py::_parse_v3_event``)."""
+    (see ``clawscope/sync.py::_parse_v3_event``)."""
     base = {
         "id":           event_id,
         "node_id":      "node-test",

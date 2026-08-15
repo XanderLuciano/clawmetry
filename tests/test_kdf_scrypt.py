@@ -12,15 +12,15 @@ import hashlib
 import pathlib
 import sys
 
-# Import the repo's clawmetry, not a separately-installed copy that may shadow it
-# on a dev box (the daemon installs clawmetry into its own venv). In CI the repo
-# is the only clawmetry, so this is a no-op there.
+# Import the repo's clawscope, not a separately-installed copy that may shadow it
+# on a dev box (the daemon installs clawscope into its own venv). In CI the repo
+# is the only clawscope, so this is a no-op there.
 _ROOT = str(pathlib.Path(__file__).resolve().parents[1])
 if sys.path[:1] != [_ROOT]:
     sys.path.insert(0, _ROOT)
-for _m in [m for m in list(sys.modules) if m == "clawmetry" or m.startswith("clawmetry.")]:
+for _m in [m for m in list(sys.modules) if m == "clawscope" or m.startswith("clawscope.")]:
     del sys.modules[_m]
-import clawmetry.sync as sync  # noqa: E402
+import clawscope.sync as sync  # noqa: E402
 
 
 def _is_32b_key(s):

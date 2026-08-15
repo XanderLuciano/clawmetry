@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from clawmetry.providers_pricing import (
+from clawscope.providers_pricing import (
     _get_rates,
     estimate_event_cost_usd,
     provider_for_model,

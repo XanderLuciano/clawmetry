@@ -1,4 +1,4 @@
-"""Catalogue-table conformance tests for ``clawmetry/entitlements.py``.
+"""Catalogue-table conformance tests for ``clawscope/entitlements.py``.
 
 Pins invariants that the existing entitlements suites do not cover and that
 silently regress today:
@@ -36,11 +36,11 @@ import pytest
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir so no
-    real ``~/.clawmetry/license.key`` or ``cloud_plan.json`` leaks in.
+    real ``~/.clawscope/license.key`` or ``cloud_plan.json`` leaks in.
     Enforcement off by default (the tests opt in per-case)."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -89,8 +89,8 @@ def test_to_dict_is_json_serializable_for_every_tier(ent, monkeypatch, tmp_path)
     breaks ``/api/entitlement`` — but the route's never-raise fallback hides
     the failure, so the regression goes undetected until a Cloud feature
     reads the entitlement directly. Pin every tier here."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     for tier in _public_tier_constants(ent):
         cache.write_text(json.dumps({"plan": tier, "node_limit": 3, "expiry": None}))
@@ -107,7 +107,7 @@ def test_to_dict_is_json_serializable_for_every_tier(ent, monkeypatch, tmp_path)
 def test_unknown_feature_is_blocked_under_enforce(ent, monkeypatch):
     """A typo in a route-level ``@gate("feeture_x")`` decorator must NOT
     silently behave as allowed. Under enforce, an unknown id is blocked."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     assert en.allows_feature("definitely_not_a_real_feature_id_xyzzy") is False
 
@@ -123,7 +123,7 @@ def test_unknown_feature_is_allowed_in_grace(ent):
 def test_unknown_runtime_is_blocked_under_enforce(ent, monkeypatch):
     """A typo in a runtime adapter id must not silently observe a runtime the
     plan does not grant. Under enforce + OSS, an unknown runtime is blocked."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     assert en.allows_runtime("brand_new_unknown_runtime") is False
 
@@ -143,7 +143,7 @@ def test_event_retention_days_is_positive_int_or_none_for_every_tier(
     """A regression that set a tier's retention to 0 / -1 would silently prune
     every event on the next sync sweep. Pin per-tier that the value is either
     ``None`` (unlimited) or a positive integer."""
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     for tier in _public_tier_constants(ent):
         cache.write_text(json.dumps({"plan": tier, "node_limit": 1, "expiry": None}))

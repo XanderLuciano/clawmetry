@@ -47,19 +47,19 @@ def sync_with_isolated_store(tmp_path, monkeypatch):
     openclaw_root.mkdir()
     claude_root.mkdir()
 
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(openclaw_root))
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(openclaw_root))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(claude_root))
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"),
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"),
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     monkeypatch.delenv(
-        "CLAWMETRY_DISABLE_CLAUDE_SESSION_INGEST", raising=False,
+        "CLAWSCOPE_DISABLE_CLAUDE_SESSION_INGEST", raising=False,
     )
 
-    import clawmetry.local_store as ls
-    import clawmetry.sync as sync
+    import clawscope.local_store as ls
+    import clawscope.sync as sync
     importlib.reload(ls)
     importlib.reload(sync)
     yield sync, ls, openclaw_root, claude_root
@@ -101,7 +101,7 @@ def _build_workspace(
     }))
 
     # Encode the slug the same way Claude Code / sync.py does.
-    from clawmetry import sync as sync_mod
+    from clawscope import sync as sync_mod
     slug = sync_mod._encode_cwd_for_claude_projects(workspace_dir)
     projects_root = claude_root / "projects" / slug
 

@@ -12,7 +12,7 @@ pinned while values that legitimately churn are not.
 
 Regenerating goldens (deliberate contract evolution only):
 
-    CLAWMETRY_REGEN_GOLDENS=1 python3 -m pytest tests/test_query_contract_goldens.py
+    CLAWSCOPE_REGEN_GOLDENS=1 python3 -m pytest tests/test_query_contract_goldens.py
 
 then review + commit the diff under tests/fixtures/query_contract/.
 """
@@ -29,7 +29,7 @@ import time
 import pytest
 
 GOLDEN_DIR = pathlib.Path(__file__).parent / "fixtures" / "query_contract"
-REGEN = os.environ.get("CLAWMETRY_REGEN_GOLDENS") == "1"
+REGEN = os.environ.get("CLAWSCOPE_REGEN_GOLDENS") == "1"
 
 # Fixed args per live method (deterministic dispatch inputs).
 DISPATCH_ARGS = {
@@ -61,11 +61,11 @@ _HEALTH_VOLATILE = {
 @pytest.fixture
 def seeded(tmp_path, monkeypatch):
     """Fresh isolated LocalStore + routes.local_query with the seed corpus."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -77,7 +77,7 @@ def seeded(tmp_path, monkeypatch):
     # to the daemon's PRODUCTION DuckDB instead of this tmp_path fixture.
     monkeypatch.setattr(lq, "_read_discovery", lambda: None)
     monkeypatch.setattr(ls, "_daemon_registered", lambda: False)
-    monkeypatch.delenv("CLAWMETRY_ROLE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ROLE", raising=False)
 
     store = ls.get_store()
 
@@ -199,7 +199,7 @@ def _normalize(method: str, body: dict) -> dict:
 
 
 def test_live_methods_match_goldens(seeded):
-    from clawmetry.query_contract import QUERY_CONTRACT, STATUS_LIVE
+    from clawscope.query_contract import QUERY_CONTRACT, STATUS_LIVE
 
     live = sorted(n for n, s in QUERY_CONTRACT.items()
                   if s["status"] == STATUS_LIVE)
@@ -221,7 +221,7 @@ def test_live_methods_match_goldens(seeded):
             continue
         assert path.exists(), (
             f"missing golden {path}. Regenerate deliberately with "
-            "CLAWMETRY_REGEN_GOLDENS=1 pytest tests/test_query_contract_goldens.py"
+            "CLAWSCOPE_REGEN_GOLDENS=1 pytest tests/test_query_contract_goldens.py"
         )
         want = json.loads(path.read_text())
         if got != want:

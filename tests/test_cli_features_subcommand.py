@@ -1,7 +1,7 @@
-"""Tests for the ``clawmetry features`` CLI subcommand.
+"""Tests for the ``clawscope features`` CLI subcommand.
 
 Sibling of ``tests/test_cli_runtimes_subcommand.py``: the subcommand is a thin
-read of :func:`clawmetry.entitlements.feature_catalog` and must never crash --
+read of :func:`clawscope.entitlements.feature_catalog` and must never crash --
 even when the entitlement read itself fails. These tests cover the human
 table, ``--json``, the locked-row CTA, the alias-row filter, and the OSS-free
 fallback.
@@ -21,15 +21,15 @@ def cli_mod(monkeypatch, tmp_path):
     that happens to live on the host."""
     import importlib
 
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
 
-    import clawmetry.entitlements as ent
+    import clawscope.entitlements as ent
 
     importlib.reload(ent)
     ent.invalidate()
 
-    import clawmetry.cli as cli  # imported after entitlements is rebuilt
+    import clawscope.cli as cli  # imported after entitlements is rebuilt
 
     yield cli
     ent.invalidate()
@@ -40,11 +40,11 @@ def _ns(**kw) -> argparse.Namespace:
 
 
 def test_features_table_lists_every_known_canonical_feature(cli_mod, capsys):
-    import clawmetry.entitlements as ent
+    import clawscope.entitlements as ent
 
     cli_mod._cmd_features(_ns(as_json=False))
     out = capsys.readouterr().out
-    assert "ClawMetry Features" in out
+    assert "ClawScope Features" in out
     # Every non-alias feature in the catalogue surfaces -- no silent drops.
     for f in ent.ALL_FEATURES:
         if f in ent._ALIAS_FEATURES:
@@ -60,7 +60,7 @@ def test_features_table_lists_every_known_canonical_feature(cli_mod, capsys):
 
 
 def test_features_json_is_machine_readable(cli_mod, capsys):
-    import clawmetry.entitlements as ent
+    import clawscope.entitlements as ent
 
     cli_mod._cmd_features(_ns(as_json=True))
     out = capsys.readouterr().out.strip()
@@ -79,15 +79,15 @@ def test_features_json_is_machine_readable(cli_mod, capsys):
 def test_features_enforced_oss_shows_paid_features_locked(
     cli_mod, capsys, monkeypatch
 ):
-    import clawmetry.entitlements as ent
+    import clawscope.entitlements as ent
 
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     cli_mod._cmd_features(_ns(as_json=False))
     out = capsys.readouterr().out
     assert "Enforcement: on" in out
     # The CTA fires only when at least one row is locked.
-    assert "clawmetry license activate <KEY>" in out
+    assert "clawscope license activate <KEY>" in out
     # Free features never lock.
     for f in ent.FREE_FEATURES:
         line = next(ln for ln in out.splitlines() if ln.strip().startswith(f))
@@ -96,7 +96,7 @@ def test_features_enforced_oss_shows_paid_features_locked(
 
 def test_features_falls_back_when_catalog_errors(cli_mod, capsys, monkeypatch):
     """A poisoned feature_catalog() must not crash the CLI."""
-    import clawmetry.entitlements as ent
+    import clawscope.entitlements as ent
 
     def _boom():
         raise RuntimeError("synthetic catalog failure")
@@ -118,7 +118,7 @@ def test_features_subcommand_is_registered():
     from the CLI entry point."""
     import inspect
 
-    import clawmetry.cli as cli
+    import clawscope.cli as cli
 
     src = inspect.getsource(cli.main)
     assert '"features"' in src

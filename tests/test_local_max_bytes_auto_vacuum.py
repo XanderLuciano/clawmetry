@@ -19,7 +19,7 @@ into ring-drop (#1590).
   ``local_store_over_cap`` event into the store itself; set
   ``health()['cap_exceeded'] = True`` so the dashboard footer + cloud
   dashboards can surface it.
-* Default-ON. ``CLAWMETRY_AUTO_VACUUM=0`` disables for users who manage
+* Default-ON. ``CLAWSCOPE_AUTO_VACUUM=0`` disables for users who manage
   retention externally.
 
 ## Test surface
@@ -65,18 +65,18 @@ def _reload_store(tmp_path, monkeypatch, *,
     """Force-reload local_store with test-tight thresholds and return a
     fresh LocalStore + the module handle. We rebind the env vars BEFORE
     reimport so the module-level constants pick them up."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH",
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH",
                        str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.02")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.02")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     if max_bytes is not None:
-        monkeypatch.setenv("CLAWMETRY_LOCAL_MAX_GB",
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_MAX_GB",
                            str(max_bytes / 1024 / 1024 / 1024))
-    monkeypatch.setenv("CLAWMETRY_AUTO_VACUUM_CHECK_MB", str(check_mb))
-    monkeypatch.setenv("CLAWMETRY_AUTO_VACUUM_HIGH_WATER_PCT",
+    monkeypatch.setenv("CLAWSCOPE_AUTO_VACUUM_CHECK_MB", str(check_mb))
+    monkeypatch.setenv("CLAWSCOPE_AUTO_VACUUM_HIGH_WATER_PCT",
                        str(high_water_pct))
-    monkeypatch.setenv("CLAWMETRY_AUTO_VACUUM", enabled)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_AUTO_VACUUM", enabled)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     store = ls.LocalStore()
     store.start()
@@ -129,7 +129,7 @@ def test_below_cap_no_vacuum_fires(tmp_path, monkeypatch, caplog):
         high_water_pct=0.95,
     )
     try:
-        with caplog.at_level(logging.INFO, logger="clawmetry.local_store"):
+        with caplog.at_level(logging.INFO, logger="clawscope.local_store"):
             for i in range(50):
                 store.ingest(_ev(i))
             _wait_for_drain(store)
@@ -174,7 +174,7 @@ def test_above_cap_vacuum_prunes_oldest_first(tmp_path, monkeypatch, caplog):
         # Ingest in ascending timestamp order so "oldest" == earliest id.
         # 2000 rows × ~2 KB data is reliably > 1 MB on disk, well above
         # the 256 KB cap, so the prune branch fires multiple times.
-        with caplog.at_level(logging.INFO, logger="clawmetry.local_store"):
+        with caplog.at_level(logging.INFO, logger="clawscope.local_store"):
             for i in range(2000):
                 store.ingest(_ev(i, ts=f"2026-01-01T00:00:{i:04d}Z"))
             _wait_for_drain(store, timeout=10.0)
@@ -233,7 +233,7 @@ def test_vacuum_cannot_reclaim_emits_warning_and_marker(
     test deterministically gets exactly one). Without rate-limiting,
     this path used to emit a warning per flush — readable noise that
     drowned tail -f at the first sign of an over-cap install."""
-    monkeypatch.setenv("CLAWMETRY_AUTO_VACUUM_OVER_CAP_COOLDOWN_S", "3600")
+    monkeypatch.setenv("CLAWSCOPE_AUTO_VACUUM_OVER_CAP_COOLDOWN_S", "3600")
     store, ls = _reload_store(
         tmp_path, monkeypatch,
         max_bytes=1,                  # 1 byte cap — impossible to fit
@@ -242,7 +242,7 @@ def test_vacuum_cannot_reclaim_emits_warning_and_marker(
     )
     try:
         with caplog.at_level(logging.WARNING,
-                              logger="clawmetry.local_store"):
+                              logger="clawscope.local_store"):
             # Use very old timestamps so the marker (ts=now) lands at
             # the END of the ORDER BY ts ASC order — i.e. it's the
             # NEWEST row and survives oldest-first pruning. The marker-
@@ -299,7 +299,7 @@ def test_vacuum_cannot_reclaim_emits_warning_and_marker(
 def test_auto_vacuum_disabled_via_env_skips_check(
     tmp_path, monkeypatch, caplog,
 ):
-    """``CLAWMETRY_AUTO_VACUUM=0`` must skip the auto-vacuum path entirely
+    """``CLAWSCOPE_AUTO_VACUUM=0`` must skip the auto-vacuum path entirely
     even when the store is far over the cap. Manual ``vacuum()`` remains
     available — we don't muzzle the diagnostic endpoint."""
     store, ls = _reload_store(
@@ -311,7 +311,7 @@ def test_auto_vacuum_disabled_via_env_skips_check(
     )
     try:
         with caplog.at_level(logging.WARNING,
-                              logger="clawmetry.local_store"):
+                              logger="clawscope.local_store"):
             for i in range(20):
                 store.ingest(_ev(i))
             _wait_for_drain(store, timeout=5.0)
@@ -339,7 +339,7 @@ def test_auto_vacuum_disabled_via_env_skips_check(
 
 _SUBPROC_PAYLOAD = r"""
 import os, time, sys, json
-import clawmetry.local_store as ls
+import clawscope.local_store as ls
 s = ls.LocalStore()
 s.start()
 try:
@@ -392,13 +392,13 @@ def test_real_subprocess_auto_vacuum_holds_cap(tmp_path, monkeypatch):
     """
     db_path = tmp_path / "events.duckdb"
     env = os.environ.copy()
-    env["CLAWMETRY_LOCAL_STORE_PATH"]            = str(db_path)
-    env["CLAWMETRY_LOCAL_FLUSH_SECS"]            = "0.02"
-    env["CLAWMETRY_LOCAL_FLUSH_BATCH"]           = "5"
-    env["CLAWMETRY_LOCAL_MAX_GB"]                = str(256 * 1024 / 1024 / 1024 / 1024)  # 256 KB
-    env["CLAWMETRY_AUTO_VACUUM"]                 = "1"
-    env["CLAWMETRY_AUTO_VACUUM_CHECK_MB"]        = "0.001"   # 1 KB
-    env["CLAWMETRY_AUTO_VACUUM_HIGH_WATER_PCT"]  = "0.5"
+    env["CLAWSCOPE_LOCAL_STORE_PATH"]            = str(db_path)
+    env["CLAWSCOPE_LOCAL_FLUSH_SECS"]            = "0.02"
+    env["CLAWSCOPE_LOCAL_FLUSH_BATCH"]           = "5"
+    env["CLAWSCOPE_LOCAL_MAX_GB"]                = str(256 * 1024 / 1024 / 1024 / 1024)  # 256 KB
+    env["CLAWSCOPE_AUTO_VACUUM"]                 = "1"
+    env["CLAWSCOPE_AUTO_VACUUM_CHECK_MB"]        = "0.001"   # 1 KB
+    env["CLAWSCOPE_AUTO_VACUUM_HIGH_WATER_PCT"]  = "0.5"
     env["PYTHONPATH"] = _REPO_ROOT + os.pathsep + env.get("PYTHONPATH", "")
 
     proc = subprocess.run(

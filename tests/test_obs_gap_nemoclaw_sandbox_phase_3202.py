@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from clawmetry.adapters.openclaw import (
+from clawscope.adapters.openclaw import (
     _openshell_sandbox_phase_policy,
     _sandbox_inference_configs,
 )

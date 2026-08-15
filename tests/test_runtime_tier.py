@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.entitlements.runtime_tier`` and the ``tier`` field
+"""Tests for ``clawscope.entitlements.runtime_tier`` and the ``tier`` field
 on ``runtime_catalog()`` rows.
 
 All paid runtimes unlock together via the Starter ``multi_runtime`` grant, so
@@ -14,9 +14,9 @@ import pytest
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -112,15 +112,15 @@ def test_catalog_tier_matches_runtime_tier_helper(ent):
 
 
 def test_tier_is_static_across_grace_and_enforce(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
     grace_tiers = {r["id"]: r["tier"] for r in e.runtime_catalog()}
 
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     importlib.reload(e)
     e.invalidate()
     enforce_tiers = {r["id"]: r["tier"] for r in e.runtime_catalog()}

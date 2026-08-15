@@ -7,10 +7,10 @@ Covers the full ``synthetic ingest → DuckDB → /api/fallbacks`` loop:
      ``model``/``provider`` differs from the previous turn, and ranks
      pairs by count.
   2. ``GET /api/fallbacks`` returns the DuckDB rows in the same shape the
-     legacy JSONL walker produced when ``CLAWMETRY_LOCAL_STORE_READ`` is
+     legacy JSONL walker produced when ``CLAWSCOPE_LOCAL_STORE_READ`` is
      enabled, gracefully degrading to the legacy path on miss.
 
-Driver pattern: reload ``clawmetry.local_store`` against a tmp DuckDB,
+Driver pattern: reload ``clawscope.local_store`` against a tmp DuckDB,
 ingest synthetic ``message`` events, then reload ``routes.sessions`` so
 its module-level ``_ls_call`` points at the fresh store.
 """
@@ -35,15 +35,15 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def fresh_store(tmp_path, monkeypatch):
-    """Reload ``clawmetry.local_store`` against a fresh DuckDB file."""
+    """Reload ``clawscope.local_store`` against a fresh DuckDB file."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "fallbacks.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "fallbacks.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
 
     store = ls.get_store()
@@ -234,7 +234,7 @@ def test_api_fallbacks_returns_rows_from_local_store(fresh_store, monkeypatch):
                            ts="2026-05-15T10:01:00", model="claude-sonnet-4")
     store._flush_now()
 
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
     # Reload routes.sessions so its module-level _ls_call sees the fresh store.
     sys.modules.pop("routes.sessions", None)
@@ -268,7 +268,7 @@ def _ingest_v3_assistant(
     """Insert a real OpenClaw v3 ``event_type='assistant'`` row.
     Same Anthropic-SDK message envelope as legacy, just under a
     different event_type name. Fixture distilled from
-    ``/Users/vivek/.clawmetry/clawmetry.duckdb`` on 2026-05-15."""
+    ``/Users/vivek/.clawscope/clawmetry.duckdb`` on 2026-05-15."""
     store.ingest({
         "id":         str(uuid.uuid4()),
         "node_id":    "test-node",
@@ -423,7 +423,7 @@ def test_api_fallbacks_defers_to_legacy_when_store_empty(
 
     The "no _source" assertion is the contract: it proves we exercised
     the fallback rather than short-circuiting in the fast path."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
     sys.modules.pop("routes.sessions", None)
     import routes.sessions as rs

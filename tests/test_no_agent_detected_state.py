@@ -1,6 +1,6 @@
 """Tests for the "No OpenClaw or NVIDIA NemoClaw detected" empty-state.
 
-Symptom: ClawMetry installs and registers as a node in cloud even when
+Symptom: ClawScope installs and registers as a node in cloud even when
 the user has not installed any underlying agent. Every tab (Brain, AI
 Model, Channels, Sessions) renders empty or shows stale data because
 there is no agent producing events. Users see a broken-looking
@@ -186,14 +186,14 @@ def test_detection_result_is_cached_for_60s(monkeypatch):
 # ── Banner partial + JS contract ────────────────────────────────────────
 def _read_banners_html():
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    path = os.path.join(here, "clawmetry", "templates", "partials", "banners.html")
+    path = os.path.join(here, "clawscope", "templates", "partials", "banners.html")
     with open(path, "r", encoding="utf-8") as fh:
         return fh.read()
 
 
 def _read_app_js():
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    path = os.path.join(here, "clawmetry", "static", "js", "app.js")
+    path = os.path.join(here, "clawscope", "static", "js", "app.js")
     with open(path, "r", encoding="utf-8") as fh:
         return fh.read()
 

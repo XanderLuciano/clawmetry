@@ -10,7 +10,7 @@ All module-level helpers (``_get_sessions``, ``_augment_sessions_with_burn``,
 ``_gw_invoke``, ``_compute_transcript_analytics``, ``SESSIONS_DIR`` etc.) remain
 in ``dashboard.py``. Each route handler does a late ``import dashboard as _d``
 so we avoid a circular import at module-load time, matching the convention
-used by ``clawmetry-cloud/routes/cloud.py``.
+used by ``clawscope-cloud/routes/cloud.py``.
 
 Pure mechanical move — zero behaviour change from the previous in-file
 definitions.
@@ -28,15 +28,15 @@ from datetime import datetime
 import csv
 from datetime import timezone
 from flask import Blueprint, jsonify, request, Response
-from clawmetry.config import is_local_store_read_enabled, hide_clawmetry_session
+from clawscope.config import is_local_store_read_enabled, hide_clawscope_session
 from routes._dedupe import build_sibling_bucket_max, is_sibling_dup
 
 bp_sessions = Blueprint('sessions', __name__)
 
 _SUBAGENTS_CACHE = {"ts": 0.0, "data": None}
 _SUBAGENTS_CACHE_TTL_SECONDS = 10
-_SUBAGENTS_SCAN_MAX_FILES = int(os.environ.get("CLAWMETRY_SUBAGENTS_SCAN_MAX_FILES", "120"))
-_SUBAGENTS_SCAN_TAIL_BYTES = int(os.environ.get("CLAWMETRY_SUBAGENTS_SCAN_TAIL_BYTES", str(512 * 1024)))
+_SUBAGENTS_SCAN_MAX_FILES = int(os.environ.get("CLAWSCOPE_SUBAGENTS_SCAN_MAX_FILES", "120"))
+_SUBAGENTS_SCAN_TAIL_BYTES = int(os.environ.get("CLAWSCOPE_SUBAGENTS_SCAN_TAIL_BYTES", str(512 * 1024)))
 
 # Channels that don't identify a user-initiated session (generic/internal)
 _GENERIC_CHANNELS = frozenset({"unknown", "direct", "", "main", "internal"})
@@ -66,7 +66,7 @@ def _ls_call(method_name, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:
@@ -137,7 +137,7 @@ def _get_channel_context_map(session_ids=None):
     if rows is None:
         # Single-process fallback (tests + dev mode).
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_channels(limit=2000)
         except Exception:
@@ -252,7 +252,7 @@ def _apply_24h_retention_cap(sessions: list) -> bool:
 def api_sessions():
     import dashboard as _d
     # Epic #964 PR 3: opt-in local-store fast path. When
-    # CLAWMETRY_LOCAL_STORE_READ=1 AND the local sessions table has rows,
+    # CLAWSCOPE_LOCAL_STORE_READ=1 AND the local sessions table has rows,
     # serve directly from DuckDB. Falls through to gateway/JSONL otherwise
     # (so a fresh install with no local store, or a non-OpenClaw user, sees
     # the same data as before — zero-change default).
@@ -299,9 +299,9 @@ def api_sessions():
 
 
 def _filter_internal_sessions(rows: list) -> list:
-    """Drop ClawMetry's own helper sessions (clawmetry-fix / -selfevolve /
+    """Drop ClawScope's own helper sessions (clawscope-fix / -selfevolve /
     -mem-probe …) from a session-row list so our plumbing doesn't mix with the
-    user's agent activity. Honors CLAWMETRY_SHOW_INTERNAL_SESSIONS=1."""
+    user's agent activity. Honors CLAWSCOPE_SHOW_INTERNAL_SESSIONS=1."""
     out = []
     for s in rows or []:
         if not isinstance(s, dict):
@@ -310,7 +310,7 @@ def _filter_internal_sessions(rows: list) -> list:
         sid = (
             s.get("sessionId") or s.get("id") or s.get("session_id") or s.get("key")
         )
-        if hide_clawmetry_session(sid):
+        if hide_clawscope_session(sid):
             continue
         out.append(s)
     return out
@@ -429,7 +429,7 @@ def _fetch_sessions_table_rows(limit: int = 200):
     #    above will have already failed in that case, so we get here, and
     #    the RO open shares the writer's connection cleanly).
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         return local_store.get_store(read_only=True).query_sessions_table(limit=limit)
     except Exception:
         return None
@@ -493,7 +493,7 @@ def api_sessions_by_type():
     type_filter = request.args.get("type", "").strip()
 
     # Epic #964: opt-in local-store fast path. Mirrors /api/sessions — when
-    # CLAWMETRY_LOCAL_STORE_READ=1 AND the local sessions table has rows,
+    # CLAWSCOPE_LOCAL_STORE_READ=1 AND the local sessions table has rows,
     # serve directly from DuckDB. Falls through to gateway/JSONL otherwise.
     if is_local_store_read_enabled():
         fast = _try_local_store_sessions_by_type(type_filter)
@@ -551,7 +551,7 @@ def _try_local_store_sessions_by_type(type_filter: str = ""):
         rows = None
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_sessions_table(limit=200)
         except Exception:
@@ -922,7 +922,7 @@ def _try_local_store_session_tools(sid: str, args_chars: int, result_chars: int,
 
         # v3 assistant turn (``model.completed``): tool invocations live as
         # Anthropic-style ``tool_use`` blocks inside ``data.toolMetas`` (the
-        # ingest in clawmetry/sync.py::_v3_extract_tool_metas projects them
+        # ingest in clawscope/sync.py::_v3_extract_tool_metas projects them
         # to ``{id, name, input}``) and/or inside ``data.data.toolMetas``
         # / ``data.message.content[]`` for raw envelopes. Walk all known
         # locations so we don't miss any.
@@ -1315,7 +1315,7 @@ def api_cost_split():
     """Per-token-type token + cost breakdown per session.
 
     OpenClaw messages carry granular usage with input/output/cacheRead/
-    cacheWrite tokens AND costs. ClawMetry was summing only totalTokens,
+    cacheWrite tokens AND costs. ClawScope was summing only totalTokens,
     hiding the cache-hit ratio (typically 40-70% of volume at ~10% cost).
     """
     import dashboard as _d
@@ -1473,9 +1473,9 @@ def _try_local_store_task_runs(*, limit, status_filter, parent_filter,
     DuckDB table — the same source PR #1569 wired into
     ``_try_local_store_subagents``. OpenClaw's ``~/.openclaw/tasks/runs.sqlite``
     and the subagents snapshot the sync daemon write-throughs from each
-    system-snapshot pass (see ``clawmetry/sync.py`` ``ingest_subagent`` call
+    system-snapshot pass (see ``clawscope/sync.py`` ``ingest_subagent`` call
     site) carry the same lifecycle rows — the ``subagents`` table schema
-    comment in ``clawmetry/local_store.py`` calls this out explicitly
+    comment in ``clawscope/local_store.py`` calls this out explicitly
     ("Shared by OpenClaw subagents + Claude Code Task tool.").
 
     Audit hint for #1565 was "derive from query_events task lifecycle
@@ -1908,7 +1908,7 @@ def _scan_spawn_events_from_jsonl(sessions_dir, max_files=None, tail_bytes=None)
 def _try_local_store_subagents(_rows=None):
     """Fast path for /api/subagents. Reads the pre-aggregated ``subagents``
     table that the sync daemon write-throughs from each system-snapshot
-    pass (see ``clawmetry/sync.py`` ``ingest_subagent`` call site). Each
+    pass (see ``clawscope/sync.py`` ``ingest_subagent`` call site). Each
     row carries the same fields the JSONL-walking legacy path derives, so
     we can serve the dashboard's Subagent Tracker tab without re-scanning
     every session JSONL on every request.
@@ -3039,7 +3039,7 @@ def api_export_otlp():
         total_tokens = int(val.get("totalTokens") or 0)
 
         attrs = [
-            {"key": "service.name", "value": {"stringValue": "clawmetry"}},
+            {"key": "service.name", "value": {"stringValue": "clawscope"}},
             {"key": "prov.agent.id", "value": {"stringValue": key}},
             {"key": "prov.agent.type", "value": {"stringValue": agent_type}},
             {
@@ -3070,12 +3070,12 @@ def api_export_otlp():
             {
                 "resource": {
                     "attributes": [
-                        {"key": "service.name", "value": {"stringValue": "clawmetry"}},
+                        {"key": "service.name", "value": {"stringValue": "clawscope"}},
                     ]
                 },
                 "scopeSpans": [
                     {
-                        "scope": {"name": "clawmetry.agent", "version": "1.0"},
+                        "scope": {"name": "clawscope.agent", "version": "1.0"},
                         "spans": [
                             {
                                 "traceId": trace_id,
@@ -3386,13 +3386,13 @@ def api_agents_audit():
 #   2. ``_try_local_store_transcript`` (DuckDB detail path — early skip).
 #   3. ``_count_jsonl_renderable_lines`` (legacy JSONL list fallback).
 # Keep aligned with ``LocalStore._RENDERABLE_EVENT_TYPES`` in
-# ``clawmetry/local_store.py``. The two lists are deliberately duplicated
+# ``clawscope/local_store.py``. The two lists are deliberately duplicated
 # so each layer can evolve without a cross-module import cycle.
 _RENDERABLE_TRANSCRIPT_EVENT_TYPES = frozenset({
     # Anthropic-style (no dotted type) → role-bearing turns.
     "message", "user", "assistant", "system", "tool", "tool_result",
     # Tool-call variants (see ``_TOOL_CALL_TOPLEVEL_EVENT_TYPES`` in
-    # ``clawmetry/local_store.py``) — different ingest paths use different
+    # ``clawscope/local_store.py``) — different ingest paths use different
     # spellings; all four are renderable.
     "tool_call", "toolCall", "tool_use", "tool-result",
     # OpenClaw v3 / dotted types — must match _expand_openclaw_event arms.
@@ -3515,10 +3515,10 @@ def _try_local_store_transcripts():
         sid = r.get("session_id") or ""
         if not sid:
             continue
-        # Issue #1896 follow-up: hide ClawMetry's own helper sessions
-        # (clawmetry-fix / clawmetry-selfevolve / clawmetry-mem-probe …) so
+        # Issue #1896 follow-up: hide ClawScope's own helper sessions
+        # (clawscope-fix / clawscope-selfevolve / clawscope-mem-probe …) so
         # our plumbing doesn't mix with the user's agent activity.
-        if hide_clawmetry_session(sid):
+        if hide_clawscope_session(sid):
             continue
         # Coerce ts (ISO string) to ms-since-epoch for parity with the
         # legacy ``int(os.path.getmtime(fpath) * 1000)`` shape.
@@ -3577,8 +3577,8 @@ def api_transcripts():
         ):
             if not fname.endswith(".jsonl") or "deleted" in fname:
                 continue
-            # Hide ClawMetry's own helper sessions (see _try_local_store_transcripts).
-            if hide_clawmetry_session(fname.replace(".jsonl", "")):
+            # Hide ClawScope's own helper sessions (see _try_local_store_transcripts).
+            if hide_clawscope_session(fname.replace(".jsonl", "")):
                 continue
             fpath = os.path.join(sessions_dir, fname)
             try:
@@ -4032,7 +4032,7 @@ def _try_local_store_transcript(session_id: str, _events=None):
     if rows is None:
         # Single-process fallback (tests/dev with no sync daemon).
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_events(session_id=session_id, limit=10000)
         except Exception:
@@ -6169,7 +6169,7 @@ def api_fallbacks():
     except (TypeError, ValueError):
         top = 10
 
-    # Tier-1 DuckDB fast path — opt-in via CLAWMETRY_LOCAL_STORE_READ=1.
+    # Tier-1 DuckDB fast path — opt-in via CLAWSCOPE_LOCAL_STORE_READ=1.
     # Falls through to the legacy JSONL walker when the store is empty
     # / unreachable, so first-install dashboards never go blank.
     if is_local_store_read_enabled():
@@ -6236,7 +6236,7 @@ def api_fallbacks():
 # MOAT capability 1.b ("structured event capture per agent step") was
 # already half-built: routes/meta.py /v1/traces ingests OTLP into the
 # DuckDB ``spans`` table via dashboard._process_otlp_traces →
-# clawmetry.local_store.put_span. The READ side never shipped, so the
+# clawscope.local_store.put_span. The READ side never shipped, so the
 # data sat dark. This endpoint is the smallest possible surface that
 # makes those rows visible to a human — no fancy tree, just a list — so
 # the next iteration can build a span-detail drawer on top of it.
@@ -6329,7 +6329,7 @@ def api_spans():
 # ── Issue #1614 — outcome labeling ──────────────────────────────────────────
 #
 # Every session gets one of: success / failed / escalated / ongoing. Auto-
-# detected by ``clawmetry.outcome_classifier`` from event-stream + approvals
+# detected by ``clawscope.outcome_classifier`` from event-stream + approvals
 # table + session metadata. Persisted on the sessions table so the tile
 # query is a one-row roll-up, not a per-session event scan.
 #
@@ -6372,12 +6372,12 @@ def api_outcomes():
       ``window`` — one of ``1h``, ``1d`` (default), ``7d``, ``30d``.
       ``agent_type`` — default ``openclaw``.
 
-    Returns the shape ``clawmetry.outcome_classifier.aggregate_outcomes``
+    Returns the shape ``clawscope.outcome_classifier.aggregate_outcomes``
     produces plus a ``window`` echo + ``_source`` tag. On total-failure
     paths (DuckDB unreachable + no fallback) we still 200 with zeros so
     the tile renders "No completed tasks yet" instead of a JS error.
     """
-    from clawmetry.outcome_classifier import aggregate_outcomes
+    from clawscope.outcome_classifier import aggregate_outcomes
     window = (request.args.get("window") or "1d").lower()
     agent_type = request.args.get("agent_type") or "openclaw"
     since = _outcome_window_to_iso_since(window)
@@ -6417,7 +6417,7 @@ def api_outcomes_timeline():
     same field the Overview Tasks panel uses), then runs the aggregator
     per day. Returns up to ``days`` days, newest-first.
     """
-    from clawmetry.outcome_classifier import aggregate_outcomes
+    from clawscope.outcome_classifier import aggregate_outcomes
     try:
         days = max(1, min(90, int(request.args.get("days") or 7)))
     except (TypeError, ValueError):
@@ -6515,7 +6515,7 @@ def api_outcomes_impact():
       agent_type — default openclaw
       limit      — max sessions to classify (default 50, cap 50)
     """
-    from clawmetry.outcome_classifier import (
+    from clawscope.outcome_classifier import (
         classify_session_impact,
         aggregate_impacts,
         OUTCOME_SUCCESS,
@@ -6884,7 +6884,7 @@ _RUN_COMPARE_HIGHER_BETTER = ("cache_hit_rate", "eval_score")
 
 # Outcome rank for the run-compare quality row. Higher = better. Drives the
 # improved / regressed / same verdict (no delta arithmetic on the textual
-# label). Mirrors clawmetry/outcome_classifier.py's label vocabulary; the
+# label). Mirrors clawscope/outcome_classifier.py's label vocabulary; the
 # three failure-ish labels share the lowest rank.
 _RUN_COMPARE_OUTCOME_RANK = {
     "success":         4,
@@ -6922,7 +6922,7 @@ def _run_compare_stats(sid, quality=None):
     outcome, outcome_confidence}}`` map from query_session_quality. Null-safe:
     a session with no eval score / outcome simply reports those fields as
     ``None`` (the response shape stays additive + backward compatible)."""
-    from clawmetry import waste_flags as _wf
+    from clawscope import waste_flags as _wf
     from routes.local_query import local_store_via_daemon
 
     # Session summary: best-effort lookup in a bounded recent window.

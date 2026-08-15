@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pytest
 
-import clawmetry.adapters.openclaw as oc
+import clawscope.adapters.openclaw as oc
 
 
 PATCH_MARKER = b"/* nemoclaw compact tool catalog (#2600) */\nexport const x = 1;\n"

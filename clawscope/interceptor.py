@@ -1,0 +1,629 @@
+"""
+clawscope/interceptor.py — Zero-config HTTP interceptor for LLM API cost tracking.
+
+Monkey-patches httpx.Client.send and requests.Session.send on import to intercept
+LLM API calls and write cost data to ~/.openclaw/clawscope-intercepted.jsonl.
+
+ClawScope picks up this file via its existing sync mechanism.
+
+Activation options:
+  1. Import directly:          import clawscope.interceptor
+  2. Environment variable:     CLAWSCOPE_INTERCEPT=1  (auto-activates on clawscope startup)
+
+Design goals:
+  - Zero user code changes
+  - Silently no-ops if library not installed
+  - Thread-safe JSONL writes
+  - Never crashes the host application
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+import re
+
+# ── Config ─────────────────────────────────────────────────────────────────────
+
+# LLM provider URL patterns to intercept
+_LLM_URL_PATTERNS = [
+    "api.anthropic.com",
+    "api.openai.com",
+    "generativelanguage.googleapis.com",
+    "openrouter.ai",
+]
+
+# Hosts to exclude from external-API capture (noise / internal traffic).
+# User can extend via CLAWSCOPE_INTERCEPT_HOSTS_EXCLUDE=host1,host2 (substring).
+_EXCLUDED_HOST_DEFAULTS = frozenset([
+    "localhost",
+    "127.0.0.1",
+    "0.0.0.0",
+    "169.254.",        # link-local / AWS metadata
+    "::1",
+    # LLM providers already tracked as llm_call
+    "api.anthropic.com",
+    "api.openai.com",
+    "generativelanguage.googleapis.com",
+    "openrouter.ai",
+])
+
+
+# Output file — in ClawScope's OWN data dir (~/.clawscope), never inside the
+# agent's ~/.openclaw workspace. ClawScope is read-only w.r.t. the agent: it
+# must not create or modify files under the agent's dir. The sync daemon tails
+# this path (and the legacy ~/.openclaw location for older installs).
+def _get_output_file() -> Path:
+    cm_home = os.environ.get("CLAWSCOPE_HOME", str(Path.home() / ".clawscope"))
+    return Path(cm_home) / "intercepted.jsonl"
+
+
+# Write lock for thread-safe JSONL appends
+_write_lock = threading.Lock()
+
+# Track whether we've already patched each library
+_patched_httpx = False
+_patched_requests = False
+
+
+# ── Pricing table (per 1M tokens, USD) ────────────────────────────────────────
+
+_PRICING: dict[str, dict[str, float]] = {
+    # Anthropic
+    "claude-opus-4": {"input": 15.0, "output": 75.0},
+    # Opus 4.5+ is a new, cheaper generation ($5/$25 vs $15/$75) — verified
+    # against LiteLLM/ccusage 2026-06-08. Longest-match (below) picks these over
+    # the bare "claude-opus-4" key. opus-4/4-1 stay $15/$75.
+    "claude-opus-4-5": {"input": 5.0, "output": 25.0},
+    "claude-opus-4-6": {"input": 5.0, "output": 25.0},
+    "claude-opus-4-7": {"input": 5.0, "output": 25.0},
+    "claude-opus-4-8": {"input": 5.0, "output": 25.0},
+    "claude-sonnet-4": {"input": 3.0, "output": 15.0},
+    "claude-haiku-4": {"input": 1.0, "output": 5.0},
+    "claude-haiku-4-5": {"input": 1.0, "output": 5.0},
+    "claude-3-5-sonnet": {"input": 3.0, "output": 15.0},
+    "claude-3-5-haiku": {"input": 0.8, "output": 4.0},
+    "claude-3-opus": {"input": 15.0, "output": 75.0},
+    "claude-3-sonnet": {"input": 3.0, "output": 15.0},
+    "claude-3-haiku": {"input": 0.25, "output": 1.25},
+    # OpenAI
+    "gpt-4o": {"input": 2.5, "output": 10.0},
+    "gpt-4o-mini": {"input": 0.15, "output": 0.6},
+    "gpt-4-turbo": {"input": 10.0, "output": 30.0},
+    "gpt-4": {"input": 30.0, "output": 60.0},
+    "gpt-3.5-turbo": {"input": 0.5, "output": 1.5},
+    "o1": {"input": 15.0, "output": 60.0},
+    "o1-mini": {"input": 3.0, "output": 12.0},
+    "o3-mini": {"input": 1.1, "output": 4.4},
+    # Google
+    "gemini-2.0-flash": {"input": 0.1, "output": 0.4},
+    "gemini-1.5-pro": {"input": 1.25, "output": 5.0},
+    "gemini-1.5-flash": {"input": 0.075, "output": 0.3},
+    "gemini-1.0-pro": {"input": 0.5, "output": 1.5},
+}
+
+
+def _estimate_cost(
+    model: str, input_tokens: int, output_tokens: int
+) -> float | None:
+    """Estimate cost in USD for given model and token counts."""
+    if not model or (input_tokens == 0 and output_tokens == 0):
+        return None
+    # Find the MOST SPECIFIC match (model names have version suffixes like
+    # -20240229). First-substring would let "gpt-4o" swallow "gpt-4o-mini" (a
+    # 16x over-charge) or "o1" swallow "o1-mini" — so pick the longest matching
+    # key, which is the more specific model.
+    model_lower = model.lower()
+    best_key = None
+    best_prices = None
+    for key, prices in _PRICING.items():
+        idx = model_lower.find(key)
+        if idx == -1:
+            continue
+        # Reject a match immediately followed by a digit or "." — that's a
+        # different version (e.g. "gpt-4" must NOT price "gpt-4.1"/"gpt-4.5";
+        # let those fall through to the canonical table instead of classic
+        # gpt-4's $30/$60). "-"/letter suffixes (gpt-4-turbo, claude-opus-4-8)
+        # are still valid matches.
+        after = model_lower[idx + len(key): idx + len(key) + 1]
+        if after.isdigit() or after == ".":
+            continue
+        if best_key is None or len(key) > len(best_key):
+            best_key, best_prices = key, prices
+    if best_prices is not None:
+        cost = (
+            input_tokens * best_prices["input"] + output_tokens * best_prices["output"]
+        ) / 1_000_000
+        return round(cost, 8)
+    # Fall back to the canonical multi-provider table so a real out-loop call is
+    # never silently $0 just because this small table predates the model
+    # (gpt-4.1/5, o3/o4, gemini-2.5, grok, …). providers_pricing infers the
+    # provider from the model and returns a conservative non-zero estimate.
+    try:
+        from clawscope.providers_pricing import estimate_event_cost_usd as _pp_cost
+        c = _pp_cost(model, input_tokens, output_tokens)
+        return round(c, 8) if c and c > 0 else None
+    except Exception:
+        return None
+
+
+# ── URL detection ──────────────────────────────────────────────────────────────
+
+
+def _is_llm_url(url: str) -> bool:
+    """Return True if the URL looks like an LLM provider endpoint."""
+    if not url:
+        return False
+    url_lower = url.lower()
+    return any(pattern in url_lower for pattern in _LLM_URL_PATTERNS)
+
+
+def _is_excluded_host(url: str) -> bool:
+    """Return True if the URL should be silently skipped for external-call capture."""
+    if not url:
+        return True
+    url_lower = url.lower()
+    if any(h in url_lower for h in _EXCLUDED_HOST_DEFAULTS):
+        return True
+    extra = os.environ.get("CLAWSCOPE_INTERCEPT_HOSTS_EXCLUDE", "").strip()
+    if extra:
+        for part in extra.split(","):
+            part = part.strip().lower()
+            if part and part in url_lower:
+                return True
+    return False
+
+
+def _build_external_event(
+    url: str, method: str, status_code: int, latency_ms: float, library: str
+) -> dict[str, Any]:
+    """Build an external_api_call event dict."""
+    try:
+        from urllib.parse import urlparse
+        host = urlparse(url).netloc or url.split("/")[2]
+    except Exception:
+        host = ""
+    ev: dict[str, Any] = {
+        "type": "external_api_call",
+        "ts": datetime.now(timezone.utc).isoformat(),
+        "url": url,
+        "host": host,
+        "method": (method or "").upper(),
+        "status_code": status_code,
+        "latency_ms": round(latency_ms, 1),
+        "library": library,
+    }
+    src = _get_source()
+    if src:
+        ev["source"] = src
+    return ev
+
+
+def _detect_provider(url: str) -> str:
+    """Detect provider name from URL."""
+    url_lower = url.lower()
+    if "anthropic.com" in url_lower:
+        return "anthropic"
+    if "openai.com" in url_lower:
+        return "openai"
+    if "googleapis.com" in url_lower:
+        return "google"
+    if "openrouter.ai" in url_lower:
+        return "openrouter"
+    return "unknown"
+
+
+# ── Request/Response parsing ───────────────────────────────────────────────────
+
+
+def _extract_model_from_body(body_bytes: bytes, url: str) -> str | None:
+    """Try to extract model name from request body JSON."""
+    if not body_bytes:
+        return None
+    try:
+        body = json.loads(body_bytes.decode("utf-8", errors="replace"))
+        # Standard field across providers
+        model = body.get("model") or body.get("modelId")
+        if isinstance(model, str):
+            return model
+        # Google: model embedded in URL path like /v1beta/models/gemini-1.5-pro:generateContent
+        if "googleapis.com" in url:
+            match = re.search(r"/models/([^/:?]+)", url)
+            if match:
+                return match.group(1)
+    except Exception:
+        pass
+    return None
+
+
+def _extract_tokens_from_response(body_bytes: bytes, provider: str) -> dict[str, int]:
+    """Extract input/output token counts from response body."""
+    result = {"input_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0}
+    if not body_bytes:
+        return result
+    try:
+        body = json.loads(body_bytes.decode("utf-8", errors="replace"))
+
+        if provider == "anthropic":
+            usage = body.get("usage", {})
+            result["input_tokens"] = usage.get("input_tokens", 0)
+            result["output_tokens"] = usage.get("output_tokens", 0)
+            result["reasoning_tokens"] = int(
+                usage.get("thinking_tokens")
+                or usage.get("reasoning_tokens")
+                or usage.get("thinking_input_tokens")
+                or 0
+            )
+
+        elif provider in ("openai", "openrouter"):
+            usage = body.get("usage", {})
+            result["input_tokens"] = usage.get("prompt_tokens", 0)
+            result["output_tokens"] = usage.get("completion_tokens", 0)
+
+        elif provider == "google":
+            # Gemini API response
+            meta = body.get("usageMetadata", {})
+            result["input_tokens"] = meta.get("promptTokenCount", 0)
+            result["output_tokens"] = meta.get("candidatesTokenCount", 0)
+
+    except Exception:
+        pass
+    return result
+
+
+def _extract_model_from_response(body_bytes: bytes, provider: str) -> str | None:
+    """Some providers echo the model in the response."""
+    if not body_bytes:
+        return None
+    try:
+        body = json.loads(body_bytes.decode("utf-8", errors="replace"))
+        model = body.get("model")
+        if isinstance(model, str):
+            return model
+    except Exception:
+        pass
+    return None
+
+
+# ── JSONL writer ───────────────────────────────────────────────────────────────
+
+
+def _write_event(event: dict[str, Any]) -> None:
+    """Thread-safely append an event to the JSONL output file."""
+    try:
+        out_file = _get_output_file()
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        line = json.dumps(event, separators=(",", ":")) + "\n"
+        with _write_lock:
+            with open(out_file, "a", encoding="utf-8") as f:
+                f.write(line)
+    except Exception:
+        pass  # Never crash the host application
+
+
+def _build_event(
+    provider: str,
+    url: str,
+    model: str | None,
+    input_tokens: int,
+    output_tokens: int,
+    latency_ms: float,
+    status_code: int,
+    library: str,
+    reasoning_tokens: int = 0,
+) -> dict[str, Any]:
+    """Build the event dict to write to JSONL."""
+    cost = _estimate_cost(model or "", input_tokens, output_tokens)
+    event: dict[str, Any] = {
+        "type": "llm_call",
+        "ts": datetime.now(timezone.utc).isoformat(),
+        "provider": provider,
+        "url": url,
+        "library": library,
+        "status_code": status_code,
+        "latency_ms": round(latency_ms, 1),
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "total_tokens": input_tokens + output_tokens,
+    }
+    if model:
+        event["model"] = model
+    if cost is not None:
+        event["cost_usd"] = cost
+    if reasoning_tokens:
+        event["reasoning_tokens"] = reasoning_tokens
+    src = _get_source()
+    if src:
+        event["source"] = src
+    return event
+
+
+# ── Named source (out-loop / production agents) ────────────────────────────────
+# A production agent built on an SDK (OpenAI Agents, LangChain, Vercel AI SDK,
+# E2B, …) is auto-tracked by `import clawscope.track`. Tagging it with a name
+# makes it a first-class *source* in the dashboard (e.g. "support-agent",
+# "investment-agent") instead of an anonymous script, so you can attribute cost
+# per product. Set via CLAWSCOPE_SOURCE=<name> or clawscope.track.set_source().
+_source: str = ""
+
+
+def set_source(name: str) -> None:
+    """Tag every subsequently-intercepted LLM call with a named source."""
+    global _source
+    _source = (str(name or "").strip())[:120]
+
+
+def _get_source() -> str:
+    if _source:
+        return _source
+    return (os.environ.get("CLAWSCOPE_SOURCE", "") or "").strip()[:120]
+
+
+# ── httpx patching ─────────────────────────────────────────────────────────────
+
+
+def _patch_httpx() -> bool:
+    """Monkey-patch httpx.Client.send. Returns True on success."""
+    global _patched_httpx
+    if _patched_httpx:
+        return True
+    try:
+        import httpx
+
+        _original_send = httpx.Client.send
+
+        def _intercepted_send(
+            self: httpx.Client, request: httpx.Request, **kwargs: Any
+        ) -> httpx.Response:
+            url = str(request.url)
+            if not _is_llm_url(url):
+                if not _is_excluded_host(url):
+                    t0 = time.monotonic()
+                    response = _original_send(self, request, **kwargs)
+                    _write_event(_build_external_event(
+                        url, str(getattr(request, "method", "")),
+                        response.status_code,
+                        (time.monotonic() - t0) * 1000,
+                        "httpx",
+                    ))
+                    return response
+                return _original_send(self, request, **kwargs)
+
+            provider = _detect_provider(url)
+
+            # Read request body
+            req_body = b""
+            try:
+                req_body = request.content
+            except Exception:
+                pass
+
+            model = _extract_model_from_body(req_body, url)
+
+            t0 = time.monotonic()
+            response = _original_send(self, request, **kwargs)
+            latency_ms = (time.monotonic() - t0) * 1000
+
+            # Only capture the body for NON-streaming calls. For a stream=True
+            # request, reading the body here would consume the caller's stream
+            # before it can iterate (turning token-by-token streaming into a
+            # blocking wait, or raising StreamConsumed). Never touch a stream.
+            resp_body = b""
+            try:
+                if not kwargs.get("stream", False):
+                    resp_body = response.content
+            except Exception:
+                pass
+
+            tokens = _extract_tokens_from_response(resp_body, provider)
+            resp_model = _extract_model_from_response(resp_body, provider)
+            final_model = resp_model or model
+
+            event = _build_event(
+                provider=provider,
+                url=url,
+                model=final_model,
+                input_tokens=tokens["input_tokens"],
+                output_tokens=tokens["output_tokens"],
+                reasoning_tokens=tokens["reasoning_tokens"],
+                latency_ms=latency_ms,
+                status_code=response.status_code,
+                library="httpx",
+            )
+            _write_event(event)
+            return response
+
+        httpx.Client.send = _intercepted_send  # type: ignore[method-assign]
+
+        # Also patch async client
+        try:
+            _original_async_send = httpx.AsyncClient.send
+
+            async def _intercepted_async_send(
+                self: httpx.AsyncClient, request: httpx.Request, **kwargs: Any
+            ) -> httpx.Response:
+                url = str(request.url)
+                if not _is_llm_url(url):
+                    if not _is_excluded_host(url):
+                        t0 = time.monotonic()
+                        response = await _original_async_send(self, request, **kwargs)
+                        _write_event(_build_external_event(
+                            url, str(getattr(request, "method", "")),
+                            response.status_code,
+                            (time.monotonic() - t0) * 1000,
+                            "httpx.async",
+                        ))
+                        return response
+                    return await _original_async_send(self, request, **kwargs)
+
+                provider = _detect_provider(url)
+                req_body = b""
+                try:
+                    req_body = request.content
+                except Exception:
+                    pass
+
+                model = _extract_model_from_body(req_body, url)
+
+                t0 = time.monotonic()
+                response = await _original_async_send(self, request, **kwargs)
+                latency_ms = (time.monotonic() - t0) * 1000
+
+                # Non-streaming only: never consume the caller's stream (see
+                # the sync path for the full rationale).
+                resp_body = b""
+                try:
+                    if not kwargs.get("stream", False):
+                        resp_body = response.content
+                except Exception:
+                    pass
+
+                tokens = _extract_tokens_from_response(resp_body, provider)
+                resp_model = _extract_model_from_response(resp_body, provider)
+                final_model = resp_model or model
+
+                event = _build_event(
+                    provider=provider,
+                    url=url,
+                    model=final_model,
+                    input_tokens=tokens["input_tokens"],
+                    output_tokens=tokens["output_tokens"],
+                    reasoning_tokens=tokens["reasoning_tokens"],
+                    latency_ms=latency_ms,
+                    status_code=response.status_code,
+                    library="httpx.async",
+                )
+                _write_event(event)
+                return response
+
+            httpx.AsyncClient.send = _intercepted_async_send  # type: ignore[method-assign]
+        except Exception:
+            pass  # Async patch failure is non-fatal
+
+        _patched_httpx = True
+        return True
+    except ImportError:
+        return False  # httpx not installed — skip silently
+    except Exception:
+        return False  # Any other error — skip silently
+
+
+# ── requests patching ──────────────────────────────────────────────────────────
+
+
+def _patch_requests() -> bool:
+    """Monkey-patch requests.Session.send. Returns True on success."""
+    global _patched_requests
+    if _patched_requests:
+        return True
+    try:
+        import requests
+
+        _original_session_send = requests.Session.send
+
+        def _intercepted_session_send(
+            self: requests.Session,
+            request: requests.PreparedRequest,
+            **kwargs: Any,
+        ) -> requests.Response:
+            url = str(request.url or "")
+            if not _is_llm_url(url):
+                if not _is_excluded_host(url):
+                    t0 = time.monotonic()
+                    response = _original_session_send(self, request, **kwargs)
+                    _write_event(_build_external_event(
+                        url, str(getattr(request, "method", "")),
+                        response.status_code,
+                        (time.monotonic() - t0) * 1000,
+                        "requests",
+                    ))
+                    return response
+                return _original_session_send(self, request, **kwargs)
+
+            provider = _detect_provider(url)
+
+            # Read request body
+            req_body = b""
+            try:
+                body = request.body
+                if isinstance(body, bytes):
+                    req_body = body
+                elif isinstance(body, str):
+                    req_body = body.encode("utf-8")
+            except Exception:
+                pass
+
+            model = _extract_model_from_body(req_body, url)
+
+            t0 = time.monotonic()
+            response = _original_session_send(self, request, **kwargs)
+            latency_ms = (time.monotonic() - t0) * 1000
+
+            # requests' .content consumes a stream=True response, so only read
+            # it for non-streaming calls (never break the caller's stream).
+            resp_body = b""
+            try:
+                if not kwargs.get("stream", False):
+                    resp_body = response.content
+            except Exception:
+                pass
+
+            tokens = _extract_tokens_from_response(resp_body, provider)
+            resp_model = _extract_model_from_response(resp_body, provider)
+            final_model = resp_model or model
+
+            event = _build_event(
+                provider=provider,
+                url=url,
+                model=final_model,
+                input_tokens=tokens["input_tokens"],
+                output_tokens=tokens["output_tokens"],
+                reasoning_tokens=tokens["reasoning_tokens"],
+                latency_ms=latency_ms,
+                status_code=response.status_code,
+                library="requests",
+            )
+            _write_event(event)
+            return response
+
+        requests.Session.send = _intercepted_session_send  # type: ignore[method-assign]
+        _patched_requests = True
+        return True
+    except ImportError:
+        return False  # requests not installed — skip silently
+    except Exception:
+        return False
+
+
+# ── Public API ─────────────────────────────────────────────────────────────────
+
+
+def activate() -> dict[str, bool]:
+    """
+    Explicitly activate the interceptor.
+
+    Returns a dict of {library_name: patched_successfully}.
+    Safe to call multiple times — idempotent.
+    """
+    return {
+        "httpx": _patch_httpx(),
+        "requests": _patch_requests(),
+    }
+
+
+def get_output_file() -> Path:
+    """Return the path to the intercepted calls JSONL file."""
+    return _get_output_file()
+
+
+# ── Auto-activate on import ────────────────────────────────────────────────────
+# Patching happens immediately when this module is imported.
+# Failures are silently swallowed so the host application is never disrupted.
+
+_patch_httpx()
+_patch_requests()

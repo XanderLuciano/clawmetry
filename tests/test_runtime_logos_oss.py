@@ -4,10 +4,10 @@ The hosted dashboard (cloud PR #1642) decorates the runtime switcher, session
 rows and brain chips with per-runtime pixel mascots keyed off the runtime id
 from ``GET /api/runtimes``. This ships the same set to the OSS local dashboard:
 
-  - clawmetry/static/runtime-logos/sprite.svg  — atlas of <symbol id="rt-<id>">
+  - clawscope/static/runtime-logos/sprite.svg  — atlas of <symbol id="rt-<id>">
     (+ rt-<id>-chip variants + rt-generic / rt-generic-chip fallback)
-  - clawmetry/static/runtime-logos/manifest.json — {id: {label, brand}}
-  - clawmetry/static/js/runtime-logos.js — window.cmRuntimeIcon / cmRuntimeBrand
+  - clawscope/static/runtime-logos/manifest.json — {id: {label, brand}}
+  - clawscope/static/js/runtime-logos.js — window.cmRuntimeIcon / cmRuntimeBrand
 
 This guard fails if the shipped sprite is missing a <symbol> for ANY runtime in
 the entitlements runtime catalog, if the neutral fallback symbol is gone, or if
@@ -22,7 +22,7 @@ import os
 import re
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_STATIC = os.path.join(_HERE, "..", "clawmetry", "static")
+_STATIC = os.path.join(_HERE, "..", "clawscope", "static")
 _LOGO_DIR = os.path.join(_STATIC, "runtime-logos")
 _SPRITE = os.path.join(_LOGO_DIR, "sprite.svg")
 _MANIFEST = os.path.join(_LOGO_DIR, "manifest.json")
@@ -36,7 +36,7 @@ def _runtime_catalog_ids() -> set[str]:
     import sys
 
     sys.path.insert(0, os.path.join(_HERE, ".."))
-    from clawmetry import entitlements  # noqa: E402
+    from clawscope import entitlements  # noqa: E402
 
     return set(entitlements.RUNTIME_LABELS.keys())
 
@@ -47,7 +47,7 @@ def _sprite_symbol_ids() -> set[str]:
 
 
 def test_sprite_asset_ships() -> None:
-    assert os.path.exists(_SPRITE), "sprite.svg must ship in clawmetry/static/runtime-logos/"
+    assert os.path.exists(_SPRITE), "sprite.svg must ship in clawscope/static/runtime-logos/"
     assert os.path.exists(_MANIFEST), "manifest.json must ship alongside the sprite"
     assert os.path.exists(_HELPER), "runtime-logos.js helper must ship"
 

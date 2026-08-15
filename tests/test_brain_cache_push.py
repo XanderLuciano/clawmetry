@@ -33,20 +33,20 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def sync_with_seeded_events(tmp_path, monkeypatch):
-    """Reload `clawmetry.sync` + `clawmetry.local_store` against a fresh
+    """Reload `clawscope.sync` + `clawscope.local_store` against a fresh
     DuckDB seeded with 50 brain events. Yields (sync_module, config)."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     store = ls.get_store()
@@ -90,17 +90,17 @@ def sync_with_empty_store(tmp_path, monkeypatch):
     """Same as above but no seeded events — covers the "fresh install"
     degenerate case where there's nothing to push yet."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     config = {

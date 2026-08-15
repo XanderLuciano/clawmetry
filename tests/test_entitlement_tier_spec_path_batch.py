@@ -55,9 +55,9 @@ _ENVELOPE_KEYS = {
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -268,7 +268,7 @@ def test_helper_garbage_inputs_never_raise(ent):
 def test_helper_grace_and_enforce_yield_identical_output(ent, monkeypatch):
     candidates = [ent.TIER_CLOUD_STARTER, ent.TIER_ENTERPRISE]
     grace = ent.tier_spec_path_batch(ent.TIER_OSS, candidates)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     enforced = ent.tier_spec_path_batch(ent.TIER_OSS, candidates)
     assert grace == enforced
@@ -422,7 +422,7 @@ def test_api_grace_and_enforce_yield_identical_body(client, ent, monkeypatch):
         f"/api/entitlement/tier-spec-path-batch?from={ent.TIER_OSS}"
         f"&to={ent.TIER_CLOUD_STARTER},{ent.TIER_ENTERPRISE}"
     ).get_json()
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     enforced = client.get(
         f"/api/entitlement/tier-spec-path-batch?from={ent.TIER_OSS}"

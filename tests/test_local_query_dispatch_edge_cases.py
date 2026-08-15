@@ -27,14 +27,14 @@ from flask import Flask
 
 @pytest.fixture
 def lq_app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     monkeypatch.setattr(ls, "_daemon_registered", lambda *a, **k: False)
-    monkeypatch.delenv("CLAWMETRY_ROLE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ROLE", raising=False)
     import routes.local_query as lq
     importlib.reload(lq)
     # Force the read path direct (no daemon proxy) so dispatch hits the
@@ -65,7 +65,7 @@ def test_unknown_shape_rejected_not_dispatched(lq_app):
 
 def test_known_shapes_are_exactly_the_allowlist(lq_app):
     # Deliberately an EXPLICIT pin (not derived from the q/1 registry in
-    # clawmetry/query_contract.py) so widening the relay-reachable query
+    # clawscope/query_contract.py) so widening the relay-reachable query
     # surface always requires a reviewed two-place change. Registry/doc/
     # coercion cross-checks live in tests/test_query_contract_drift.py
     # (#2987). Was stale at 7 shapes (external_calls #883 + search #2860

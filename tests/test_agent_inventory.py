@@ -37,11 +37,11 @@ def _wait_flush(store, t: float = 2.0) -> None:
 
 @pytest.fixture
 def app_and_store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     ls.mark_writer_owner()
     import routes.local_query as lq
@@ -81,7 +81,7 @@ def _seed(store, sid: str, model: str, ts: float, cost: float = 0.01) -> None:
 
 def test_build_agent_inventory_one_row_per_runtime(app_and_store):
     a, ls, _ = app_and_store
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     importlib.reload(sync)
     store = ls.get_store()
     now = time.time()
@@ -123,7 +123,7 @@ def test_build_agent_inventory_one_row_per_runtime(app_and_store):
 
 def test_agent_inventory_by_runtime_no_leak(app_and_store):
     a, ls, _ = app_and_store
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     importlib.reload(sync)
     store = ls.get_store()
     now = time.time()
@@ -156,7 +156,7 @@ def test_agent_inventory_by_runtime_no_leak(app_and_store):
 def test_api_inventory_never_raises_on_store_error(app_and_store, monkeypatch):
     a, ls, inv_mod = app_and_store
     # Force the builder to blow up: patch sync import to raise inside the route.
-    import clawmetry.local_store as lsmod
+    import clawscope.local_store as lsmod
 
     def _boom(*args, **kwargs):
         raise RuntimeError("store gone")
@@ -266,7 +266,7 @@ def test_snapshot_emits_both_inventory_keys():
     snapshot build needs a live workspace; here we assert the payload wiring is
     present so a refactor can't silently drop the slice."""
     from pathlib import Path
-    src = (Path(__file__).resolve().parents[1] / "clawmetry" / "sync.py").read_text(encoding="utf-8")
+    src = (Path(__file__).resolve().parents[1] / "clawscope" / "sync.py").read_text(encoding="utf-8")
     assert '"agentInventory": _inv_node_wide' in src
     assert '"agentInventoryByRuntime": _inv_by_rt' in src
     # Built from rollups, not a new request-path scan.

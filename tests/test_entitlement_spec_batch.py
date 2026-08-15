@@ -64,11 +64,11 @@ _ENVELOPE_KEYS = {"current_tier", "current_tier_rank", "grace", "enforced"}
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir so no
-    real ~/.clawmetry/license.key or cloud_plan.json leaks in. Enforcement off
+    real ~/.clawscope/license.key or cloud_plan.json leaks in. Enforcement off
     by default (grace mode)."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -170,7 +170,7 @@ def test_feature_batch_grace_locks_nothing(ent):
 
 
 def test_feature_batch_enforce_oss_matches_catalog_locks(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     cat_by_id = {row["id"]: row for row in ent.feature_catalog()}
     body = ent.feature_spec_batch(sorted(cat_by_id))
@@ -259,7 +259,7 @@ def test_runtime_batch_grace_locks_nothing(ent):
 
 
 def test_runtime_batch_enforce_oss_locks_paid_runtimes(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     body = ent.runtime_spec_batch(sorted(ent.ALL_RUNTIMES))
     rows_by_id = {row["id"]: row for row in body["runtimes"]}
@@ -336,8 +336,8 @@ def test_endpoint_feature_batch_lowercases_and_dedupes(client, ent):
 
 
 def test_endpoint_feature_batch_envelope_carries_resolved_tier(client, ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro"}))
     ent.invalidate()

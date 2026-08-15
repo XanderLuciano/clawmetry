@@ -40,17 +40,17 @@ def _wait_flush(store, timeout=2.0):
 
 
 def _build_app(tmp_path, monkeypatch, *, enable_fast_path: bool = True):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_READ", "1" if enable_fast_path else "0"
+        "CLAWSCOPE_LOCAL_STORE_READ", "1" if enable_fast_path else "0"
     )
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Steer the daemon-proxy discovery away from a contributor's locally
-    # running clawmetry daemon (same trick as test_usage_forecast_...).
+    # running clawscope daemon (same trick as test_usage_forecast_...).
     import routes.local_query as lq
     monkeypatch.setattr(
         lq, "_DISCOVERY_PATH", str(tmp_path / "no-such-discovery.json")
@@ -242,7 +242,7 @@ def test_cache_trends_dedupes_v3_sibling_pairs(fast_path_app):
 # ── gate: env flag OFF ────────────────────────────────────────────────────
 
 def test_cache_trends_falls_through_when_local_store_disabled(tmp_path, monkeypatch):
-    """With ``CLAWMETRY_LOCAL_STORE_READ=0``, the fast path must be
+    """With ``CLAWSCOPE_LOCAL_STORE_READ=0``, the fast path must be
     skipped entirely — the response is the legacy JSONL-walker shape
     WITHOUT the ``_source: local_store`` canary."""
     a, _ls, _u = _build_app(tmp_path, monkeypatch, enable_fast_path=False)

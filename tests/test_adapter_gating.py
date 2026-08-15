@@ -9,8 +9,8 @@ it. Two surfaces enforce paid-runtime gating in the OSS package:
    (``POST /api/v1/runs``, ``POST /api/v1/runs/<id>/events``,
    ``POST /api/v1/runs/<id>/end``, ``GET /api/v1/runs/<id>``). The read-only
    ``GET /api/v1/runtimes`` listing stays free.
-2. ``clawmetry/adapters/registry.py`` — adapter registration is intentionally
-   *not* gated (closed-source ``clawmetry-pro`` packages register their own
+2. ``clawscope/adapters/registry.py`` — adapter registration is intentionally
+   *not* gated (closed-source ``clawscope-pro`` packages register their own
    adapters at import time). The gate fires when the runtime catalog is read
    for the UI: every paid runtime is reported ``locked=True`` under enforced
    OSS so it cannot be silently activated through the switcher.
@@ -37,9 +37,9 @@ if str(ROOT) not in sys.path:
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
     yield e
@@ -69,7 +69,7 @@ def ingest_client():
 )
 def test_runtime_ingest_paid_endpoints_return_402(ingest_client, method, path):
     """Every paid runtime-ingest write endpoint returns 402 upgrade_required
-    on the OSS stub (no clawmetry-pro installed). This is the wire-level
+    on the OSS stub (no clawscope-pro installed). This is the wire-level
     contract paid SDK clients depend on so they know to surface the upgrade
     affordance instead of silently failing."""
     resp = ingest_client.open(path, method=method, json={})
@@ -77,7 +77,7 @@ def test_runtime_ingest_paid_endpoints_return_402(ingest_client, method, path):
     body = resp.get_json()
     assert body["error"] == "upgrade_required"
     assert body["feature"] == "custom_runtime_ingest"
-    assert "clawmetry-pro" in body["hint"]
+    assert "clawscope-pro" in body["hint"]
 
 
 def test_runtime_ingest_listing_stays_free(ingest_client):
@@ -92,13 +92,13 @@ def test_runtime_ingest_listing_stays_free(ingest_client):
 
 
 def test_runtime_ingest_stub_402_independent_of_enforce(ingest_client, monkeypatch):
-    """The 402 on paid endpoints is structural (clawmetry-pro not installed),
-    not gated on ``CLAWMETRY_ENFORCE``. Flipping enforce does not unlock a
-    free user — they still need clawmetry-pro or Cloud Pro."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "0")
+    """The 402 on paid endpoints is structural (clawscope-pro not installed),
+    not gated on ``CLAWSCOPE_ENFORCE``. Flipping enforce does not unlock a
+    free user — they still need clawscope-pro or Cloud Pro."""
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "0")
     resp = ingest_client.post("/api/v1/runs", json={})
     assert resp.status_code == 402
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     resp = ingest_client.post("/api/v1/runs", json={})
     assert resp.status_code == 402
 
@@ -107,13 +107,13 @@ def test_runtime_ingest_stub_402_independent_of_enforce(ingest_client, monkeypat
 
 
 def test_registry_register_does_not_gate(ent):
-    """``registry.register()`` is intentionally not gated — clawmetry-pro
+    """``registry.register()`` is intentionally not gated — clawscope-pro
     plugins register their own adapters at import time and OSS must let them
     through. The gate fires later, when the runtime catalog is read for the
     UI. This test pins that contract so a well-meaning refactor doesn't add
     an entitlement check inside ``register()`` and break the override path
     proven by ``test_adapter_registry_override.py``."""
-    from clawmetry.adapters import base, registry
+    from clawscope.adapters import base, registry
 
     class _FakeAdapter(base.AgentAdapter):
         name = "fake_paid_runtime"
@@ -137,7 +137,7 @@ def test_runtime_catalog_locks_all_paid_under_oss_enforced(ent, monkeypatch):
     True for every entry in ``PAID_RUNTIMES`` — this is the signal the
     runtime switcher uses to render 🔒 + intercept clicks. If this ever
     flips False, paid runtimes activate silently."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     cat = {r["id"]: r for r in ent.runtime_catalog()}
     for rt in ent.PAID_RUNTIMES:

@@ -33,10 +33,10 @@ def _wait_flush(store, t: float = 2.0) -> None:
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "3600")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "100000")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "test.duckdb"))
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "3600")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "100000")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "test.duckdb"))
+    import clawscope.local_store as ls
     ls = importlib.reload(ls)
     s = ls.LocalStore()
     yield s

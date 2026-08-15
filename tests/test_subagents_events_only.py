@@ -20,7 +20,7 @@ while guaranteeing we never under-report once events ingest.
 
 Join key: events for a sub-agent are written with
 ``events.session_id = subagents.subagent_id`` — verified by
-``clawmetry/sync.py::_local_ingest_session_batch`` (line ~2540) and by
+``clawscope/sync.py::_local_ingest_session_batch`` (line ~2540) and by
 ``tests/test_subagent_attribution_v3.py``.
 """
 
@@ -35,10 +35,10 @@ import pytest
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.02")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.02")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     s = ls.LocalStore()
     s.start()

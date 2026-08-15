@@ -16,7 +16,7 @@ the daemon ingest behavior to the same exclusion.
 import os
 import tempfile
 
-from clawmetry.sync import _canonical_session_file, _list_session_jsonls
+from clawscope.sync import _canonical_session_file, _list_session_jsonls
 
 
 def test_list_session_jsonls_skips_trajectory_checkpoint_deleted_sidecars():

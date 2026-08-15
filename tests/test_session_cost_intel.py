@@ -8,7 +8,7 @@ import os
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from clawmetry.sync import _session_cost_intel
+from clawscope.sync import _session_cost_intel
 
 
 class _FakeSession:
@@ -59,7 +59,7 @@ def test_never_raises_on_garbage():
     assert isinstance(_session_cost_intel(Bad()), dict)
 
 
-from clawmetry.sync import _session_tool_health
+from clawscope.sync import _session_tool_health
 
 
 class _FakeEvent:
@@ -144,7 +144,7 @@ def test_waste_summary_rolls_up_reread_tax():
 
 
 def test_idle_gap_cache_expiry_count():
-    from clawmetry.sync import _session_idle_gaps
+    from clawscope.sync import _session_idle_gaps
     class _E:
         def __init__(self, ts): self.ts = ts
     # gaps: 100s (ok), 500s (>300 → expiry), 700s (expiry)

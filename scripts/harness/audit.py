@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Daily harness-observability audit: for every monitored runtime, compare what
 its upstream harness EXPOSES (sessions, events, tool calls, cost/tokens, cache,
-telemetry, new features) against what ClawMetry's adapter actually CAPTURES, and
+telemetry, new features) against what ClawScope's adapter actually CAPTURES, and
 file a GitHub issue for each gap so it can be picked up.
 
 Runs locally or in CI (.github/workflows/harness-observability-audit.yml). The
@@ -101,34 +101,34 @@ def _harness_surface(clone: str) -> str:
 
 
 def _adapter_source(h: dict) -> str:
-    """Read the FULL ClawMetry adapter for this runtime. Read the whole file (up
+    """Read the FULL ClawScope adapter for this runtime. Read the whole file (up
     to 60k) — truncating drops the tail, and capabilities()/cost-derivation often
     live at the BOTTOM of the adapter, which caused false-positive gaps (e.g.
     aider's conditional COST at line ~527 was cut, so the audit wrongly flagged
     'no COST').
 
     OSS audits only the FREE runtimes (openclaw + nemoclaw), whose adapters are in
-    this repo. The 10 closed pro adapters are audited by clawmetry-pro's own
+    this repo. The 10 closed pro adapters are audited by clawscope-pro's own
     private copy of this script, so no closed adapter path is referenced here."""
     return _read(os.path.join(REPO_ROOT, h["adapter"]), 60000)
 
 
 def _capabilities_enum() -> str:
-    return _read(os.path.join(REPO_ROOT, "clawmetry", "adapters", "base.py"), 6000)
+    return _read(os.path.join(REPO_ROOT, "clawscope", "adapters", "base.py"), 6000)
 
 
 def _build_prompt(h: dict, surface: str, adapter: str, caps: str) -> str:
-    return f"""You audit observability coverage for ClawMetry, which monitors AI agent runtimes.
+    return f"""You audit observability coverage for ClawScope, which monitors AI agent runtimes.
 
 RUNTIME: {h['runtime']} ({h.get('display', h['runtime'])})
 {('NOTE: ' + h['note']) if h.get('note') else ''}
 
-ClawMetry's Capability contract (the things an adapter can declare it observes):
+ClawScope's Capability contract (the things an adapter can declare it observes):
 ```
 {caps}
 ```
 
-ClawMetry's adapter that observes this runtime (what it ACTUALLY captures today):
+ClawScope's adapter that observes this runtime (what it ACTUALLY captures today):
 ```
 {adapter}
 ```
@@ -138,7 +138,7 @@ The upstream harness — its observable surface (recent commits + data/telemetry
 {surface or '(no public source available — reason for that is in NOTE above)'}
 ```
 
-TASK: List concrete OBSERVABLE signals the harness EXPOSES that the ClawMetry
+TASK: List concrete OBSERVABLE signals the harness EXPOSES that the ClawScope
 adapter does NOT capture today — e.g. a new session field, a cost/token/cache
 counter, an OTel/telemetry stream, tool-call metadata, error/retry signals, a new
 storage format, a new feature that emits data. Ground EVERY gap in a real file or
@@ -153,7 +153,7 @@ the adapter already captures or derives it, it is NOT a gap.
 
 Output ONLY a JSON array (no prose). Each element:
 {{"title": "<short, runtime-prefixed>", "exposes": "<what the harness emits>",
-  "missing": "<what ClawMetry doesn't capture>", "where": "<harness file/path>",
+  "missing": "<what ClawScope doesn't capture>", "where": "<harness file/path>",
   "severity": "high|medium|low", "capability": "<closest Capability enum name or 'new'>"}}
 If coverage looks complete, output []."""
 
@@ -215,7 +215,7 @@ def _file_issue(runtime: str, gap: dict, fp: str, dry: bool) -> None:
     body = (
         f"Automated harness-observability audit found a gap for **{runtime}**.\n\n"
         f"- **Harness exposes:** {gap.get('exposes', '')}\n"
-        f"- **ClawMetry misses:** {gap.get('missing', '')}\n"
+        f"- **ClawScope misses:** {gap.get('missing', '')}\n"
         f"- **Where (harness):** `{gap.get('where', '')}`\n"
         f"- **Severity:** {sev}\n"
         f"- **Closest capability:** {gap.get('capability', 'new')}\n\n"

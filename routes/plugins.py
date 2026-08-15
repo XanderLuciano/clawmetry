@@ -20,7 +20,7 @@ import time
 from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 
 bp_plugins = Blueprint("plugins", __name__)
 
@@ -246,7 +246,7 @@ def _ls_call(method_name, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:
@@ -335,7 +335,7 @@ def api_plugins():
     cutoff_30d = now - 30 * 86400
 
     # Tier-1 DuckDB fast path (issue #1364) — opt-in via
-    # CLAWMETRY_LOCAL_STORE_READ=1. Skips the 60-file × every-line JSONL
+    # CLAWSCOPE_LOCAL_STORE_READ=1. Skips the 60-file × every-line JSONL
     # walk by reading tool-call rows from DuckDB. Falls through to the
     # legacy walker on miss.
     invocations = None

@@ -1,4 +1,4 @@
-"""Tests for the agent-adapter layer (clawmetry/adapters/).
+"""Tests for the agent-adapter layer (clawscope/adapters/).
 
 Validates the registry, the OpenClawAdapter wrap, and the /api/agents
 route. Does not require a running OpenClaw — the adapter handles the
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from clawmetry.adapters import (
+from clawscope.adapters import (
     AgentAdapter,
     Capability,
     DetectResult,
@@ -172,7 +172,7 @@ def test_openclaw_adapter_detect_does_not_raise_without_dashboard_globals():
     # When dashboard.py globals are unset (WORKSPACE=None), detect() must
     # still return a valid DetectResult with detected=False rather than
     # crashing the /api/agents endpoint.
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
 
     import dashboard as _d
 
@@ -196,7 +196,7 @@ def test_api_agents_route_shape():
     import dashboard as _d
 
     # Ensure at least one adapter is registered (OpenClaw via production path)
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
 
     registry.register(OpenClawAdapter())
 

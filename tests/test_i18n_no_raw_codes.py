@@ -31,9 +31,9 @@ import re
 import pytest
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_TEMPLATES = glob.glob(os.path.join(_ROOT, "clawmetry", "templates", "**", "*.html"),
+_TEMPLATES = glob.glob(os.path.join(_ROOT, "clawscope", "templates", "**", "*.html"),
                        recursive=True)
-_LOCALES = [p for p in glob.glob(os.path.join(_ROOT, "clawmetry", "static", "locales", "*.json"))
+_LOCALES = [p for p in glob.glob(os.path.join(_ROOT, "clawscope", "static", "locales", "*.json"))
             # _meta.json (language list) + _glossary.json are metadata arrays, not
             # rendered translation catalogs — exclude from the value check.
             if not os.path.basename(p).startswith("_")]
@@ -84,7 +84,7 @@ def test_every_template_i18n_key_exists_in_en():
     """A data-i18n key missing from en.json renders the RAW KEY on screen
     (e.g. OVERVIEW.RUN_HEALTH_TITLE). Every template key must be catalogued."""
     en = set(json.load(open(
-        os.path.join(_ROOT, "clawmetry", "static", "locales", "en.json"),
+        os.path.join(_ROOT, "clawscope", "static", "locales", "en.json"),
         encoding="utf-8")).keys())
     used: dict[str, str] = {}
     pat = re.compile(r'data-i18n(?:-title|-placeholder|-aria-label)?="([^"]+)"')

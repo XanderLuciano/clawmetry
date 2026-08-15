@@ -1,6 +1,6 @@
-"""Guards the clawmetry-pro install fallback for read-only site-packages.
+"""Guards the clawscope-pro install fallback for read-only site-packages.
 
-Burned 2026-06-05: a system-wide install at /opt/clawmetry owned by root, run
+Burned 2026-06-05: a system-wide install at /opt/clawscope owned by root, run
 by a non-root --user systemd daemon, could not write the Pro wheel into the
 interpreter site-packages ("[Errno 13] Permission denied") so the paid runtime
 adapters (Claude Code/Codex/...) silently never loaded. The provisioner now
@@ -20,17 +20,17 @@ import zipfile
 
 import pytest
 
-from clawmetry import license as lic
+from clawscope import license as lic
 
 
 def _make_fake_wheel(path):
     """A minimal pure-Python wheel: a package + dist-info so importlib.metadata
     can see it."""
     with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr("clawmetry_pro/__init__.py", "VERSION = '9.9.9'\n")
-        zf.writestr("clawmetry_pro-9.9.9.dist-info/METADATA",
-                    "Metadata-Version: 2.1\nName: clawmetry-pro\nVersion: 9.9.9\n")
-        zf.writestr("clawmetry_pro-9.9.9.dist-info/RECORD", "")
+        zf.writestr("clawscope_pro/__init__.py", "VERSION = '9.9.9'\n")
+        zf.writestr("clawscope_pro-9.9.9.dist-info/METADATA",
+                    "Metadata-Version: 2.1\nName: clawscope-pro\nVersion: 9.9.9\n")
+        zf.writestr("clawscope_pro-9.9.9.dist-info/RECORD", "")
 
 
 def test_unzip_falls_back_when_site_packages_readonly(tmp_path, monkeypatch):
@@ -39,15 +39,15 @@ def test_unzip_falls_back_when_site_packages_readonly(tmp_path, monkeypatch):
     # Pretend the interpreter site-packages is read-only.
     monkeypatch.setattr(lic, "_site_packages_target",
                         lambda: ("/read/only/site-packages", False))
-    wheel = tmp_path / "clawmetry_pro-9.9.9.whl"
+    wheel = tmp_path / "clawscope_pro-9.9.9.whl"
     _make_fake_wheel(str(wheel))
 
     ok, detail = lic._unzip_wheel_into_site(str(wheel))
 
     assert ok, detail
     # Extracted into the fallback, NOT the read-only site-packages.
-    assert (fallback / "clawmetry_pro" / "__init__.py").exists()
-    assert (fallback / "clawmetry_pro-9.9.9.dist-info").exists()
+    assert (fallback / "clawscope_pro" / "__init__.py").exists()
+    assert (fallback / "clawscope_pro-9.9.9.dist-info").exists()
     assert str(fallback) in sys.path
     assert "fallback" in detail
 
@@ -67,7 +67,7 @@ def test_pip_install_short_circuits_to_fallback_when_readonly(tmp_path, monkeypa
     _make_fake_wheel(str(wheel))
     ok, detail = lic._pip_install_wheel(str(wheel))
     assert ok, detail
-    assert (fallback / "clawmetry_pro" / "__init__.py").exists()
+    assert (fallback / "clawscope_pro" / "__init__.py").exists()
 
 
 def test_writable_site_packages_uses_normal_path(tmp_path, monkeypatch):
@@ -79,7 +79,7 @@ def test_writable_site_packages_uses_normal_path(tmp_path, monkeypatch):
     ok, detail = lic._unzip_wheel_into_site(str(wheel))
     assert ok, detail
     # Extracted into the (writable) interpreter site-packages, not the fallback.
-    assert (site / "clawmetry_pro" / "__init__.py").exists()
+    assert (site / "clawscope_pro" / "__init__.py").exists()
     assert "fallback" not in detail
 
 

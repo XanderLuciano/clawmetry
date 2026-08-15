@@ -40,7 +40,7 @@ This test file pins those invariants:
         is a separate task that never blocks the local-first ingest path.
 
 Both tests run inside a tmp dir; no real ``~/.openclaw`` or
-``~/.clawmetry`` is touched.
+``~/.clawscope`` is touched.
 """
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ def _spawn_ingest_worker(
     pause_per_event: float,
     max_ticks: int = 1,
 ) -> subprocess.Popen:
-    """Spawn a Python subprocess that imports ``clawmetry.sync`` and pumps the
+    """Spawn a Python subprocess that imports ``clawscope.sync`` and pumps the
     session JSONL into DuckDB one event at a time, pausing between events so
     the test can SIGKILL it mid-burst.
 
@@ -113,17 +113,17 @@ def _spawn_ingest_worker(
 
     script = textwrap.dedent(f"""
         import json, os, sys, time
-        os.environ['CLAWMETRY_LOCAL_STORE_PATH'] = {db_path_str!r}
+        os.environ['CLAWSCOPE_LOCAL_STORE_PATH'] = {db_path_str!r}
         # Fast flusher so a SIGKILL between ring-enqueue and the fix's
         # explicit flush() is the ONLY thing that can lose an event —
         # otherwise the background ticker hides bugs we want to catch.
-        os.environ.setdefault('CLAWMETRY_LOCAL_FLUSH_SECS', '60.0')
-        os.environ.setdefault('CLAWMETRY_LOCAL_FLUSH_BATCH', '99999')
+        os.environ.setdefault('CLAWSCOPE_LOCAL_FLUSH_SECS', '60.0')
+        os.environ.setdefault('CLAWSCOPE_LOCAL_FLUSH_BATCH', '99999')
         os.environ['HOME'] = {workspace_str!r}
-        os.environ['CLAWMETRY_HOME'] = {workspace_str!r}
+        os.environ['CLAWSCOPE_HOME'] = {workspace_str!r}
         sys.path.insert(0, {str(REPO_ROOT)!r})
 
-        from clawmetry import sync, local_store
+        from clawscope import sync, local_store
 
         # State + paths live inside the test's workspace so each subprocess
         # gets a fresh, isolated bootstrap.

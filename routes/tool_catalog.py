@@ -7,7 +7,7 @@ plus a drill-down into the individual recent calls behind each tool row.
 Where the numbers come from
 ===========================
 Latency + counts + errors are derived from the DuckDB ``events`` table (the
-same rows ClawMetry already ingests — no OTLP exporter, no gateway RPC). Each
+same rows ClawScope already ingests — no OTLP exporter, no gateway RPC). Each
 ``tool_call`` event is matched to its closing ``tool_result`` by the tool_use
 id, exactly the join ``routes/turn_anatomy.py`` uses for its waterfall
 (``_tool_use_ids`` open the span; ``_tool_result_id`` closes it). Duration is
@@ -17,7 +17,7 @@ latency percentiles. Aggregated per tool name → ``calls``, ``p50_ms``,
 
 Provenance is classified from two inputs:
   1. The OpenClaw sandbox tool universe, already mirrored into DuckDB by
-     ``clawmetry/sync.py:sync_tool_policy`` (``openclaw sandbox explain
+     ``clawscope/sync.py:sync_tool_policy`` (``openclaw sandbox explain
      --json`` → ``tool_policy.allow``) and read here via ``query_tool_policy``.
      A tool name in that allow set is **builtin**.
   2. Name shape: a name containing ``__`` / ``mcp__`` is an **MCP** tool (the
@@ -56,7 +56,7 @@ def _ls_call(method_name: str, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:
@@ -160,7 +160,7 @@ def _is_tool_result(e):
 
 # ── Provenance classification ───────────────────────────────────────────────
 
-# Well-known builtin tool names for the non-OpenClaw runtimes ClawMetry now
+# Well-known builtin tool names for the non-OpenClaw runtimes ClawScope now
 # observes (Claude Code, Codex, …). The OpenClaw builtin universe is discovered
 # from the synced sandbox ``tool_policy``; other runtimes ship no such policy to
 # disk, so without this set their core tools (Bash/Read/Edit/Write/Task*…) fall

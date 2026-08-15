@@ -31,27 +31,27 @@ from collections import defaultdict
 from datetime import datetime
 
 from flask import Blueprint, jsonify, request
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 
 bp_crons = Blueprint('crons', __name__)
 
 
 # ── v3 cron writes via the openclaw CLI ─────────────────────────────────────
 # OpenClaw v3 removed the ``cron`` tool from the gateway's ``/tools/invoke``
-# surface ("Tool not available: cron"), and ClawMetry's gateway token is
+# surface ("Tool not available: cron"), and ClawScope's gateway token is
 # ``operator.read`` only — so the legacy ``_gw_invoke("cron", {...})`` path is
 # dead for every mutation (it just 502s). The v3-correct path is the
 # ``openclaw cron`` CLI (talks to the Gateway scheduler with OpenClaw's own
-# creds). ``clawmetry.sync.run_openclaw_cron`` shells to it with an augmented
+# creds). ``clawscope.sync.run_openclaw_cron`` shells to it with an augmented
 # PATH and classifies the gateway's scope-approval rejection. These helpers
 # translate the dashboard's schedule dict into CLI flags and shape a uniform
 # HTTP response (incl. a 409 + actionable message when a device scope upgrade
 # is pending).
 
 def _schedule_to_cron_cli_args(schedule):
-    """Thin wrapper over the canonical translator in clawmetry.sync so the
+    """Thin wrapper over the canonical translator in clawscope.sync so the
     daemon relay action and these HTTP handlers share one implementation."""
-    from clawmetry.sync import cron_schedule_to_cli_args
+    from clawscope.sync import cron_schedule_to_cli_args
     return cron_schedule_to_cli_args(schedule)
 
 
@@ -75,7 +75,7 @@ def _cron_cli_response(res, success_msg):
 
 # ── Local DuckDB fast path (epic #964 phase 4 — Crons tab) ──────────────────
 #
-# Opt-in via CLAWMETRY_LOCAL_STORE_READ=1. Mirrors the same pattern used by
+# Opt-in via CLAWSCOPE_LOCAL_STORE_READ=1. Mirrors the same pattern used by
 # routes/sessions.py and routes/heartbeat.py: a dedicated helper attempts a
 # DuckDB read and returns ``None`` on any error / empty table so the legacy
 # gateway/JSONL path runs untouched. Fast paths NEVER replace the legacy
@@ -113,7 +113,7 @@ def _ls_call(method_name, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:
@@ -414,7 +414,7 @@ def _try_local_store_cron_health_summary():
 @bp_crons.route("/api/crons")
 def api_crons():
     # Epic #964 phase 4: opt-in local-store fast path. When
-    # CLAWMETRY_LOCAL_STORE_READ=1 AND the local crons table has rows,
+    # CLAWSCOPE_LOCAL_STORE_READ=1 AND the local crons table has rows,
     # serve directly from DuckDB. Falls through to gateway/file otherwise
     # (so a fresh install with no local store sees the same data as before
     # — zero-change default).
@@ -519,7 +519,7 @@ def api_cron_fix():
     # Build the agent message.
     import json as _json
     msg = (
-        "You are ClawMetry Cron-Fix in REPAIR mode. A scheduled job is "
+        "You are ClawScope Cron-Fix in REPAIR mode. A scheduled job is "
         "failing repeatedly. Investigate the failure and apply a concrete "
         "fix using your tools (edit OpenClaw config, adjust the cron's "
         "prompt/channel/model/schedule, fix the target's credentials, …).\n\n"
@@ -534,7 +534,7 @@ def api_cron_fix():
     # Fire-and-forget dispatch on a daemon thread so the dashboard isn't
     # blocked on the agent turn. The agent's session shows up live in Brain.
     import threading, subprocess, os
-    from clawmetry.sync import _resolve_openclaw_bin
+    from clawscope.sync import _resolve_openclaw_bin
     binp = _resolve_openclaw_bin()
     if not binp:
         return jsonify({"ok": False,
@@ -552,7 +552,7 @@ def api_cron_fix():
         try:
             # Stable session id so repeated Fix clicks on the same cron land
             # in one conversation (the agent has context from prior attempts).
-            sid = "clawmetry-cron-fix-" + str(job_id)[:24]
+            sid = "clawscope-cron-fix-" + str(job_id)[:24]
             subprocess.run(
                 [binp, "agent", "--session-id", sid,
                  "--message", msg, "--json", "--timeout", "300"],
@@ -579,7 +579,7 @@ def api_cron_run():
         return jsonify(
             {"error": "Auto-pause active: refusing new session starts", "paused": True}
         ), 429
-    from clawmetry.sync import run_openclaw_cron
+    from clawscope.sync import run_openclaw_cron
     res = run_openclaw_cron("run", [str(job_id)])
     return _cron_cli_response(res, "Job triggered")
 
@@ -592,7 +592,7 @@ def api_cron_toggle():
     enabled = data.get("enabled", True)
     if not job_id:
         return jsonify({"error": "Missing jobId"}), 400
-    from clawmetry.sync import run_openclaw_cron
+    from clawscope.sync import run_openclaw_cron
     # v3 CLI has dedicated enable/disable subcommands.
     res = run_openclaw_cron("enable" if enabled else "disable", [str(job_id)])
     return _cron_cli_response(res, "Job enabled" if enabled else "Job disabled")
@@ -605,7 +605,7 @@ def api_cron_delete():
     job_id = data.get("jobId", "")
     if not job_id:
         return jsonify({"error": "Missing jobId"}), 400
-    from clawmetry.sync import run_openclaw_cron
+    from clawscope.sync import run_openclaw_cron
     res = run_openclaw_cron("rm", [str(job_id)])
     return _cron_cli_response(res, "Job deleted")
 
@@ -620,7 +620,7 @@ def api_cron_update():
         return jsonify({"error": "Missing jobId"}), 400
     if not patch:
         return jsonify({"error": "Missing patch"}), 400
-    from clawmetry.sync import run_openclaw_cron
+    from clawscope.sync import run_openclaw_cron
     # Translate the patch dict into `openclaw cron edit <id> [flags]`.
     args = [str(job_id)]
     if "name" in patch:
@@ -661,7 +661,7 @@ def api_cron_create():
         return jsonify(
             {"error": "Auto-pause active: refusing new session starts", "paused": True}
         ), 429
-    from clawmetry.sync import run_openclaw_cron
+    from clawscope.sync import run_openclaw_cron
     sched_args, sched_err = _schedule_to_cron_cli_args(schedule)
     if sched_err:
         return jsonify({"error": sched_err}), 400
@@ -973,7 +973,7 @@ def api_cron_kill(job_id):
     writes). Returns 409 + scope_pending guidance if the device scope is
     pending approval.
     """
-    from clawmetry.sync import run_openclaw_cron
+    from clawscope.sync import run_openclaw_cron
     res = run_openclaw_cron("disable", [str(job_id)])
     if res.get("ok"):
         return jsonify({"ok": True, "jobId": job_id, "enabled": False,
@@ -1234,7 +1234,7 @@ def api_cron_kill_all():
     # risks (a) "unknown cron job id" errors for ids that no longer exist
     # and (b) silently disabling jobs that have already been deleted.
     # The CLI's `cron list --all --json` is the gateway's own ground truth.
-    from clawmetry.sync import run_openclaw_cron
+    from clawscope.sync import run_openclaw_cron
     listed = run_openclaw_cron("list", ["--all"], timeout=20)
     jobs = []
     if listed.get("ok"):

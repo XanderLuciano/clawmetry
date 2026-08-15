@@ -26,13 +26,13 @@ def comms_app(tmp_path, monkeypatch):
     The fast path is enabled so /api/overview reads from DuckDB; the tap
     env var is cleared so the default-OFF cohort is exercised.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
-    monkeypatch.delenv("CLAWMETRY_ENABLE_WS_TAP", raising=False)
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
+    monkeypatch.delenv("CLAWSCOPE_ENABLE_WS_TAP", raising=False)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -107,9 +107,9 @@ def test_banner_suppressed_for_fresh_install(comms_app):
 
 
 def test_banner_suppressed_when_tap_env_enabled(comms_app, monkeypatch):
-    """User already opted back in via CLAWMETRY_ENABLE_WS_TAP=1 → banner OFF."""
+    """User already opted back in via CLAWSCOPE_ENABLE_WS_TAP=1 → banner OFF."""
     _, ls, ov = comms_app
-    monkeypatch.setenv("CLAWMETRY_ENABLE_WS_TAP", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENABLE_WS_TAP", "1")
     # Reset cache because the env state changed.
     ov._GATEWAY_TAP_COMMS_CACHE.update(ts=0.0, value=None)
     store = ls.get_store()

@@ -1,4 +1,4 @@
-"""Tests for the daemon-side STUCK-agent detector (issue clawmetry-hardware#15).
+"""Tests for the daemon-side STUCK-agent detector (issue clawscope-hardware#15).
 
 The desk device promises a "<runtime> stuck: N tool calls, no progress" banner.
 Until now the only stuck/loop signal came from the enforcement PROXY's
@@ -35,7 +35,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-import clawmetry.sync as sync  # noqa: E402
+import clawscope.sync as sync  # noqa: E402
 
 
 # ── Synthetic event-stream helpers ───────────────────────────────────────────
@@ -114,7 +114,7 @@ def _active_session(sid="claude_code:abc", **extra):
 @pytest.fixture(autouse=True)
 def _conservative_thresholds(monkeypatch):
     """Pin module thresholds to the documented defaults regardless of the
-    runner's env (a CI box might export CLAWMETRY_STUCK_* )."""
+    runner's env (a CI box might export CLAWSCOPE_STUCK_* )."""
     monkeypatch.setattr(sync, "STUCK_TOOL_THRESHOLD", 25, raising=False)
     monkeypatch.setattr(sync, "STUCK_MIN_SECONDS", 180, raising=False)
     monkeypatch.setattr(sync, "STUCK_RECENT_MINUTES", 15, raising=False)
@@ -323,11 +323,11 @@ def test_emit_no_stuck_is_noop():
 
 @pytest.fixture
 def real_store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "stuck.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "stuck.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Own the writer so get_store() opens the real DuckDB writer against our tmp
     # file instead of returning a _ProxyStore that forwards to any daemon that

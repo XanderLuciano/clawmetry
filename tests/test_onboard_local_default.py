@@ -7,7 +7,7 @@ That is exactly the surprise-account complaint that triggered a GDPR deletion.
 These tests pin the new 3-way fork (default = local):
   * no-TTY / EOF  -> local only, marker written, _instant_register NOT called
   * --local flag  -> local only (no prompt read)
-  * CLAWMETRY_LOCAL_ONLY=1 env -> local only
+  * CLAWSCOPE_LOCAL_ONLY=1 env -> local only
   * choosing [2]  -> cloud registration IS reached
 """
 import argparse
@@ -15,7 +15,7 @@ import os
 
 import pytest
 
-import clawmetry.cli as cli
+import clawscope.cli as cli
 
 
 @pytest.fixture
@@ -23,14 +23,14 @@ def onboard_env(monkeypatch, tmp_path):
     """Isolate HOME + the nocloud marker, stub all side-effecting calls, and
     record whether cloud registration was attempted."""
     home = tmp_path / "home"
-    (home / ".clawmetry").mkdir(parents=True)
+    (home / ".clawscope").mkdir(parents=True)
     monkeypatch.setenv("HOME", str(home))
-    monkeypatch.delenv("CLAWMETRY_API_KEY", raising=False)
-    monkeypatch.delenv("CLAWMETRY_NODE_ID", raising=False)
-    monkeypatch.delenv("CLAWMETRY_LOCAL_ONLY", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_API_KEY", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_NODE_ID", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_LOCAL_ONLY", raising=False)
 
-    marker = home / ".clawmetry" / "nocloud"
-    monkeypatch.setattr("clawmetry.config.NOCLOUD_MARKER_PATH", str(marker))
+    marker = home / ".clawscope" / "nocloud"
+    monkeypatch.setattr("clawscope.config.NOCLOUD_MARKER_PATH", str(marker))
 
     state = {"instant_register": 0, "start_daemon": 0}
 
@@ -42,7 +42,7 @@ def onboard_env(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_start_daemon", lambda *a, **k: state.__setitem__("start_daemon", state["start_daemon"] + 1))
     monkeypatch.setattr(cli, "_stop_existing_daemon", lambda *a, **k: None)
     monkeypatch.setattr(cli, "_maybe_apply_nemoclaw_preset", lambda *a, **k: None)
-    monkeypatch.setattr("clawmetry.sync.save_config", lambda *a, **k: None)
+    monkeypatch.setattr("clawscope.sync.save_config", lambda *a, **k: None)
     # Make stdin look like a TTY so onboard uses input() (which we control)
     # instead of opening /dev/tty.
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
@@ -80,7 +80,7 @@ def test_local_flag_forces_local(onboard_env, monkeypatch):
 
 def test_env_local_only_forces_local(onboard_env, monkeypatch):
     state, marker = onboard_env
-    monkeypatch.setenv("CLAWMETRY_LOCAL_ONLY", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_ONLY", "1")
     monkeypatch.setattr("builtins.input", lambda _p="": pytest.fail("should not prompt"))
     cli._cmd_onboard(_args())
     assert state["instant_register"] == 0
@@ -107,13 +107,13 @@ def test_empty_enter_defaults_to_local(onboard_env, monkeypatch):
     assert marker.exists()
 
 
-# ── `clawmetry onboard` always shows the options (founder ask 2026-06-30) ────
+# ── `clawscope onboard` always shows the options (founder ask 2026-06-30) ────
 
 def _make_connected(home):
     """Write a config that looks already-connected (has an api_key)."""
     import json
-    (home / ".clawmetry").mkdir(parents=True, exist_ok=True)
-    (home / ".clawmetry" / "config.json").write_text(
+    (home / ".clawscope").mkdir(parents=True, exist_ok=True)
+    (home / ".clawscope" / "config.json").write_text(
         json.dumps({"api_key": "cm_existing", "node_id": "n1"}))
 
 

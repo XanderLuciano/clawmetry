@@ -29,9 +29,9 @@ from flask import Flask
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -180,7 +180,7 @@ def test_enterprise_unlocks_everything(ent):
 
 
 def test_helper_ignores_grace_mode(ent, monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     ent.invalidate()
     rows = {r["id"]: r for r in ent.runtime_catalog_at(ent.TIER_OSS)}
     paid_rt = next(iter(ent.PAID_RUNTIMES))
@@ -189,8 +189,8 @@ def test_helper_ignores_grace_mode(ent, monkeypatch):
 
 
 def test_helper_ignores_cloud_plan_cache(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro"}))
     ent.invalidate()

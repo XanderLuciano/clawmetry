@@ -10,7 +10,7 @@ import os
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from clawmetry.sync import _detect_ngram_loop_sessions, _extract_tool_signatures
+from clawscope.sync import _detect_ngram_loop_sessions, _extract_tool_signatures
 
 
 def _tool_ev(name, inp, ts):

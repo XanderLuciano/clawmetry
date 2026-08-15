@@ -1,10 +1,10 @@
-"""Tests for ``clawmetry/proxy.py`` plugin host wiring.
+"""Tests for ``clawscope/proxy.py`` plugin host wiring.
 
-The enforcement proxy runs as a separate process (``python -m clawmetry.proxy``)
-and was the only ClawMetry process besides the sync daemon where paid plugins
+The enforcement proxy runs as a separate process (``python -m clawscope.proxy``)
+and was the only ClawScope process besides the sync daemon where paid plugins
 were silently skipped. ``create_proxy_app`` now calls
-:func:`clawmetry.extensions.load_plugins(app)` right after the Flask app is
-constructed so a clawmetry-pro plugin can register policy / routing blueprints
+:func:`clawscope.extensions.load_plugins(app)` right after the Flask app is
+constructed so a clawscope-pro plugin can register policy / routing blueprints
 on the proxy. Errors must never take the proxy down — the proxy is the LLM
 egress chokepoint.
 
@@ -20,7 +20,7 @@ import pytest
 @pytest.fixture
 def reset_extensions_state():
     """Reset the once-guard so each test exercises ``load_plugins`` fresh."""
-    import clawmetry.extensions as ext
+    import clawscope.extensions as ext
 
     saved = ext._loaded
     ext._loaded = False
@@ -34,11 +34,11 @@ def _build_app(monkeypatch, fake_load):
     The proxy imports the symbol at call time inside ``create_proxy_app`` —
     we patch the source module so the late import resolves to ``fake_load``.
     """
-    import clawmetry.extensions as ext
+    import clawscope.extensions as ext
 
     monkeypatch.setattr(ext, "load_plugins", fake_load)
 
-    from clawmetry.proxy import create_proxy_app, ProxyConfig
+    from clawscope.proxy import create_proxy_app, ProxyConfig
 
     return create_proxy_app(ProxyConfig())
 
@@ -85,7 +85,7 @@ def test_create_proxy_app_logs_warning_on_plugin_error(
     def fake_load(app=None):
         raise RuntimeError("simulated plugin crash")
 
-    with caplog.at_level(logging.WARNING, logger="clawmetry.proxy"):
+    with caplog.at_level(logging.WARNING, logger="clawscope.proxy"):
         _build_app(monkeypatch, fake_load)
 
     assert any(
@@ -99,7 +99,7 @@ def test_create_proxy_app_does_not_call_dashboard_load(
 ):
     """The proxy must call its own ``load_plugins(app)`` — not rely on the
     dashboard process having loaded plugins, because the proxy runs in a
-    separate process under ``python -m clawmetry.proxy``."""
+    separate process under ``python -m clawscope.proxy``."""
     calls = []
 
     def fake_load(app=None):

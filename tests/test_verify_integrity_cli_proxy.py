@@ -1,7 +1,7 @@
 """Regression coverage for the verify-integrity CLI → daemon-proxy path.
 
 The integrity hash chain ships in 0.12.342 (#2200 / #2210). Live verification
-caught a crash: ``clawmetry verify-integrity`` calls
+caught a crash: ``clawscope verify-integrity`` calls
 ``get_store(read_only=True)`` which returns the proxy when a daemon is running,
 the proxy forwards the call through HTTP, and the HTTP dispatch allowlist did
 not include ``verify_integrity`` — so the proxy returned ``None`` and the CLI
@@ -25,7 +25,7 @@ import pytest
 def test_verify_integrity_is_in_daemon_method_allowlist():
     from routes.local_query import _DAEMON_METHODS
     assert "verify_integrity" in _DAEMON_METHODS, (
-        "verify_integrity must be allowlisted so `clawmetry verify-integrity`"
+        "verify_integrity must be allowlisted so `clawscope verify-integrity`"
         " works when the dashboard/CLI talks to the daemon over HTTP (the"
         " daemon holds DuckDB's process-level writer lock and any direct"
         " read-only open from another process is rejected)."
@@ -36,7 +36,7 @@ def test_cli_handles_proxy_returning_none_without_crashing(monkeypatch, capsys):
     """Old-daemon scenario: ``store.verify_integrity()`` returns None
     (because the running daemon predates this fix). The CLI must not raise
     ``TypeError: 'NoneType' object is not subscriptable``."""
-    from clawmetry import cli
+    from clawscope import cli
 
     class _NoneStore:
         def verify_integrity(self, node_id=None):  # noqa: ARG002
@@ -44,7 +44,7 @@ def test_cli_handles_proxy_returning_none_without_crashing(monkeypatch, capsys):
 
     monkeypatch.setattr(cli, "_cmd_verify_integrity",
                         cli._cmd_verify_integrity)  # ensure name exists
-    monkeypatch.setattr("clawmetry.local_store.get_store",
+    monkeypatch.setattr("clawscope.local_store.get_store",
                         lambda read_only=True: _NoneStore())
 
     class _Args:
@@ -63,7 +63,7 @@ def test_cli_handles_proxy_returning_none_without_crashing(monkeypatch, capsys):
 def test_cli_still_reports_invalid_when_real_break_detected(monkeypatch, capsys):
     """Make sure the graceful-None path didn't break the normal invalid-chain
     branch."""
-    from clawmetry import cli
+    from clawscope import cli
 
     class _BrokenStore:
         def verify_integrity(self, node_id=None):  # noqa: ARG002
@@ -76,7 +76,7 @@ def test_cli_still_reports_invalid_when_real_break_detected(monkeypatch, capsys)
                 "error": "chain break at event evt-3",
             }
 
-    monkeypatch.setattr("clawmetry.local_store.get_store",
+    monkeypatch.setattr("clawscope.local_store.get_store",
                         lambda read_only=True: _BrokenStore())
 
     class _Args:

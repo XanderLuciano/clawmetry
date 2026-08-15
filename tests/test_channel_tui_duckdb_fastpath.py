@@ -11,7 +11,7 @@ walker. Unlike Telegram/Signal/BlueBubbles (which carry dedicated
 ``events`` table as ``prompt.submitted`` (user role) + ``model.completed``
 (assistant role), with the ``openclaw-tui`` Sender marker preserved
 verbatim inside ``data.finalPromptText`` by the daemon's v3 mapper
-(``clawmetry/sync.py:_parse_v3_event``).
+(``clawscope/sync.py:_parse_v3_event``).
 
 These tests assert:
 
@@ -133,9 +133,9 @@ def _seed_assistant_reply(
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     # Point SESSIONS_DIR at an empty tmp dir so the legacy JSONL walker
     # path (used for the empty-DuckDB fallback test) returns the
     # well-known "no sessions dir" envelope instead of leaking events
@@ -143,7 +143,7 @@ def app(tmp_path, monkeypatch):
     empty_sessions = tmp_path / "empty_sessions"
     empty_sessions.mkdir()
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)

@@ -1,4 +1,4 @@
-"""Stuck-agent signal → HEARTBEAT wiring (clawmetry-hardware#15).
+"""Stuck-agent signal → HEARTBEAT wiring (clawscope-hardware#15).
 
 The WiFi desk device fetches the CLOUD's device_summary (built from Postgres),
 NOT the local dashboard or the legacy E2E snapshot — so the daemon's loop_signals
@@ -23,7 +23,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import clawmetry.sync as sync  # noqa: E402
+import clawscope.sync as sync  # noqa: E402
 
 
 _BASE = 1_700_000_000

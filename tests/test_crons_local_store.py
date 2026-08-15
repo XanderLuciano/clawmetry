@@ -3,7 +3,7 @@
 Mirrors the opt-in pattern used by ``test_sessions_local_fastpath.py`` and
 ``test_heartbeat_local_store.py``:
 
-  CLAWMETRY_LOCAL_STORE_READ=1 + populated ``crons`` table → response is
+  CLAWSCOPE_LOCAL_STORE_READ=1 + populated ``crons`` table → response is
   served from DuckDB and tagged ``_source: local_store``. Flag unset OR
   empty store → fast path returns None and the legacy gateway/file path
   runs (we patch the gateway out so we can assert on the response shape
@@ -34,15 +34,15 @@ def _build_app(tmp_path, monkeypatch, *, enable_fast_path: bool):
     constants pick up the env var), then ``routes.crons`` so its lazy
     imports resolve against the freshly-loaded store.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     if enable_fast_path:
-        monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     else:
-        monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.crons as cr
     importlib.reload(cr)
@@ -67,7 +67,7 @@ def fast_path_app(tmp_path, monkeypatch):
 
 @pytest.fixture
 def no_flag_app(tmp_path, monkeypatch):
-    """Same shape as fast_path_app but with CLAWMETRY_LOCAL_STORE_READ unset.
+    """Same shape as fast_path_app but with CLAWSCOPE_LOCAL_STORE_READ unset.
     Used by the negative test that asserts the env gate is honoured."""
     app, ls, cr = _build_app(tmp_path, monkeypatch, enable_fast_path=False)
     yield app, ls, cr
@@ -188,7 +188,7 @@ def test_crons_fast_path_falls_through_when_store_empty(fast_path_app):
 
 
 def test_crons_fast_path_disabled_without_env_flag(no_flag_app):
-    """Negative test: CLAWMETRY_LOCAL_STORE_READ unset → DuckDB is never
+    """Negative test: CLAWSCOPE_LOCAL_STORE_READ unset → DuckDB is never
     queried even with a populated store. The handler defers to the legacy
     gateway/file path."""
     app, ls, _cr = no_flag_app

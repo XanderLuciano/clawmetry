@@ -4,7 +4,7 @@ without an env var. The key lives chmod 600 on disk only, never echoed/synced.
 import os
 import stat
 
-import clawmetry.eval_runner as er
+import clawscope.eval_runner as er
 
 
 def _isolate(tmp_path, monkeypatch):

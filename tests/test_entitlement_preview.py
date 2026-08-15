@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.entitlements.preview`` +
+"""Tests for ``clawscope.entitlements.preview`` +
 ``GET /api/entitlement/preview``.
 
 Where :func:`upgrade_diff` answers "what changes", :func:`preview` answers
@@ -22,9 +22,9 @@ def ent(monkeypatch, tmp_path):
     # preview() is grace-independent -- it always renders enforced limits --
     # but match every other entitlement fixture in the suite so the test env
     # stays identical.
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -71,7 +71,7 @@ def test_preview_is_never_grace(ent, monkeypatch):
     # Grace zeroes out channel_limit / retention_days, which defeats the
     # purpose of a preview ("show concrete numbers"). Force grace ON in the
     # environment and verify preview still renders enforced limits.
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     body = ent.preview(ent.TIER_CLOUD_PRO)
     assert body["grace"] is False
     assert body["enforced"] is True

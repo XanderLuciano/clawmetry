@@ -5,7 +5,7 @@ For each request the daemon runs the named shape against the local DuckDB,
 encrypts the result, and POSTs it back to `/ingest/cache` so the cloud-side
 dashboard can serve future requests warm.
 
-These tests mock `clawmetry.sync._post` to intercept HTTP and seed a tmp
+These tests mock `clawscope.sync._post` to intercept HTTP and seed a tmp
 DuckDB with a few events so the dispatcher has real rows to return.
 """
 from __future__ import annotations
@@ -25,22 +25,22 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def sync_with_store(tmp_path, monkeypatch):
-    """Reload `clawmetry.sync` + `clawmetry.local_store` against a fresh
+    """Reload `clawscope.sync` + `clawscope.local_store` against a fresh
     DuckDB seeded with a handful of events. Yields (sync_module, config)."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
     # Fresh imports so the module-level _TRIAL_STATE / store singleton reset.
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
     sys.modules.pop("routes.local_query", None)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     # Seed a few events so query_events / query_sessions return real rows.

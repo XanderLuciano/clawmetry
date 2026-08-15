@@ -9,8 +9,8 @@ was never populated by ``list_sessions()``. On extended-thinking models
 
 import json
 
-from clawmetry.adapters.openclaw import OpenClawAdapter
-import clawmetry.adapters.openclaw as ocmod
+from clawscope.adapters.openclaw import OpenClawAdapter
+import clawscope.adapters.openclaw as ocmod
 
 
 def test_build_spans_token_count_uses_total_tokens_with_reasoning():
@@ -105,7 +105,7 @@ def test_list_events_surfaces_total_and_reasoning_tokens(monkeypatch):
             # id, event_type, ts, model, token_count, data, agent_id, node_id
             return [("e1", "message", "1717800000", "claude-opus-4-8", 300, data, "main", None)]
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     monkeypatch.setattr(ls, "get_store", lambda read_only=True: _FakeStore())
 
     events = OpenClawAdapter().list_events("abc", limit=10)

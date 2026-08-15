@@ -21,7 +21,7 @@ Three surfaces:
      when nothing is detected.
 
 Driver matches the pattern in ``test_alert_rules_local_store.py`` —
-reload ``clawmetry.local_store`` against a tmp DuckDB, exercise the
+reload ``clawscope.local_store`` against a tmp DuckDB, exercise the
 public surface, then reload the route module so its late ``_ls_call``
 points at the fresh store.
 """
@@ -45,15 +45,15 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def fresh_store(tmp_path, monkeypatch):
-    """Reload ``clawmetry.local_store`` against a fresh DuckDB file."""
+    """Reload ``clawscope.local_store`` against a fresh DuckDB file."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "loops.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "loops.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
 
     store = ls.get_store()
@@ -328,12 +328,12 @@ def test_loop_detector_persists_signal_on_positive(fresh_store, tmp_path, monkey
     processes the call silently no-ops on the lock conflict, by design)."""
     ls, store = fresh_store
 
-    # Use a tmp proxy SQLite so we don't touch the user's ~/.clawmetry.
+    # Use a tmp proxy SQLite so we don't touch the user's ~/.clawscope.
     monkeypatch.setattr(
-        "clawmetry.proxy.PROXY_DB_FILE", tmp_path / "proxy.db"
+        "clawscope.proxy.PROXY_DB_FILE", tmp_path / "proxy.db"
     )
-    sys.modules.pop("clawmetry.proxy", None)
-    import clawmetry.proxy as proxy
+    sys.modules.pop("clawscope.proxy", None)
+    import clawscope.proxy as proxy
     importlib.reload(proxy)
 
     cfg = proxy.LoopDetectionConfig(

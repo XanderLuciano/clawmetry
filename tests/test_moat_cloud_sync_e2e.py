@@ -14,8 +14,8 @@ as ``tests/test_heartbeat_relay_e2e.py`` and
 ``tests/test_moat_cloud_roundtrip_e2e.py``, both of which have shipped
 green and pin the contract the cloud side must agree with):
 
-    OpenClaw v3 events ingested via clawmetry.local_store (real DuckDB)
-        → clawmetry.sync.send_heartbeat               (real daemon entry)
+    OpenClaw v3 events ingested via clawscope.local_store (real DuckDB)
+        → clawscope.sync.send_heartbeat               (real daemon entry)
             → cache_pushes encrypted with AES-256-GCM (real cryptography)
                 → mock cloud /ingest/heartbeat        (in-process Flask)
                     → mock cloud cache keyed by `brain:<owner>:<node>:recent`
@@ -57,8 +57,8 @@ Scenarios covered (matches the 4 the user listed in the EOD push):
 
 Pre-flight reads (for the next maintainer):
 
-  * ``clawmetry/sync.py``                           — daemon-side relay
-  * ``clawmetry-cloud/routes/heartbeat_relay.py``   — cloud-side relay
+  * ``clawscope/sync.py``                           — daemon-side relay
+  * ``clawscope-cloud/routes/heartbeat_relay.py``   — cloud-side relay
   * ``tests/test_heartbeat_relay_e2e.py``           — sibling contract test
   * ``tests/test_moat_cloud_roundtrip_e2e.py``      — sibling encrypt test
 
@@ -102,7 +102,7 @@ EVENT_TOKENS_OUT = 251
 EVENT_TOKENS_TOTAL = EVENT_TOKENS_IN + EVENT_TOKENS_OUT
 
 
-# ── Mock cloud blueprint (mirrors clawmetry-cloud/routes/heartbeat_relay.py) ─
+# ── Mock cloud blueprint (mirrors clawscope-cloud/routes/heartbeat_relay.py) ─
 
 
 class _CloudState:
@@ -342,8 +342,8 @@ def env(tmp_path, monkeypatch):
 
     Yields a dict with::
 
-      sync       — reloaded clawmetry.sync module (real daemon code)
-      ls         — reloaded clawmetry.local_store module
+      sync       — reloaded clawscope.sync module (real daemon code)
+      ls         — reloaded clawscope.local_store module
       store      — writable DuckDB local_store (isolated tmp_path)
       config     — daemon config dict (api_key + node_id + enc key)
       cloud      — _CloudState mirror (introspect queue/cache/last_seen)
@@ -352,26 +352,26 @@ def env(tmp_path, monkeypatch):
       seeded     — list of source event dicts ingested before yield
     """
     db_path = tmp_path / "moat_cloud_sync.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
-    # Park HOME so the daemon's discovery file (~/.clawmetry/local_query.json)
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
+    # Park HOME so the daemon's discovery file (~/.clawscope/local_query.json)
     # falls back to direct DuckDB dispatch — the production daemon on this
     # dev machine must not intercept the test's queries.
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
 
     # Force a clean reload so monkeypatched env is honoured.
     for mod in (
-        "clawmetry.local_store",
-        "clawmetry.sync",
+        "clawscope.local_store",
+        "clawscope.sync",
         "routes.local_query",
     ):
         sys.modules.pop(mod, None)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as sync_mod
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     import routes.local_query as lq
     importlib.reload(lq)

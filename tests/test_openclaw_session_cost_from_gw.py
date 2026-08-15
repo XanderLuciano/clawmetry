@@ -81,7 +81,7 @@ def test_list_sessions_maps_cost_usd(monkeypatch):
     ]
     monkeypatch.setattr(_d, "_get_sessions", lambda: fake_sessions)
 
-    import clawmetry.adapters.openclaw as oc_mod
+    import clawscope.adapters.openclaw as oc_mod
     importlib.reload(oc_mod)
 
     adapter = oc_mod.OpenClawAdapter()
@@ -114,7 +114,7 @@ def test_list_sessions_cost_none_when_missing(monkeypatch):
     ]
     monkeypatch.setattr(_d, "_get_sessions", lambda: fake_sessions)
 
-    import clawmetry.adapters.openclaw as oc_mod
+    import clawscope.adapters.openclaw as oc_mod
     importlib.reload(oc_mod)
 
     adapter = oc_mod.OpenClawAdapter()

@@ -26,11 +26,11 @@ requires_duckdb = pytest.mark.skipif(not _HAS_DUCKDB, reason="duckdb not install
 @pytest.fixture
 def isolated_store(tmp_path, monkeypatch):
     pytest.importorskip("duckdb")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.local_store as _ls
+    import clawscope.local_store as _ls
     importlib.reload(_ls)
     s = _ls.LocalStore()
     s.start()
@@ -68,12 +68,12 @@ def test_sandbox_lifecycle_no_openshell(monkeypatch):
     """Returns {} when openshell binary is not found."""
     import shutil as _shutil
     monkeypatch.setattr(_shutil, "which", lambda _: None)
-    from clawmetry.adapters.nemo import _read_nemoclaw_sandbox_lifecycle
-    importlib.reload(importlib.import_module("clawmetry.adapters.nemo"))
+    from clawscope.adapters.nemo import _read_nemoclaw_sandbox_lifecycle
+    importlib.reload(importlib.import_module("clawscope.adapters.nemo"))
     # Patch os.path.isfile to block the hardcoded candidates too
     import os as _os
     monkeypatch.setattr(_os.path, "isfile", lambda _: False)
-    from clawmetry.adapters.nemo import _read_nemoclaw_sandbox_lifecycle as fn
+    from clawscope.adapters.nemo import _read_nemoclaw_sandbox_lifecycle as fn
     assert fn() == {}
 
 
@@ -99,7 +99,7 @@ def test_sandbox_lifecycle_json_path(tmp_path, monkeypatch):
 
     monkeypatch.setattr(_sub, "check_output", fake_check_output)
 
-    from clawmetry.adapters import nemo as _nemo
+    from clawscope.adapters import nemo as _nemo
     importlib.reload(_nemo)
     result = _nemo._read_nemoclaw_sandbox_lifecycle()
     assert "sandboxes" in result
@@ -132,7 +132,7 @@ def test_sandbox_lifecycle_text_fallback(tmp_path, monkeypatch):
 
     monkeypatch.setattr(_sub, "check_output", fake_check_output)
 
-    from clawmetry.adapters import nemo as _nemo
+    from clawscope.adapters import nemo as _nemo
     importlib.reload(_nemo)
     result = _nemo._read_nemoclaw_sandbox_lifecycle()
     sandboxes = result.get("sandboxes", [])
@@ -153,7 +153,7 @@ def test_sandbox_lifecycle_empty_list(tmp_path, monkeypatch):
     monkeypatch.setattr(_os.path, "isfile", lambda p: p == fake_bin)
     monkeypatch.setattr(_sub, "check_output", lambda *_, **__: b"[]")
 
-    from clawmetry.adapters import nemo as _nemo
+    from clawscope.adapters import nemo as _nemo
     importlib.reload(_nemo)
     assert _nemo._read_nemoclaw_sandbox_lifecycle() == {}
 
@@ -176,9 +176,9 @@ def test_detect_surfaces_sandboxes_in_meta(isolated_store, monkeypatch):
         if "--json" in cmd else b""
     ))
 
-    from clawmetry.adapters import nemo as _nemo
+    from clawscope.adapters import nemo as _nemo
     importlib.reload(_nemo)
-    import clawmetry.local_store as _ls
+    import clawscope.local_store as _ls
     monkeypatch.setattr(_ls, "get_store", lambda *a, **kw: isolated_store)
 
     res = _nemo.NemoClawAdapter().detect()
@@ -198,9 +198,9 @@ def test_detect_no_sandboxes_key_when_openshell_absent(isolated_store, monkeypat
     monkeypatch.setattr(_shutil, "which", lambda _: None)
     monkeypatch.setattr(_os.path, "isfile", lambda _: False)
 
-    from clawmetry.adapters import nemo as _nemo
+    from clawscope.adapters import nemo as _nemo
     importlib.reload(_nemo)
-    import clawmetry.local_store as _ls
+    import clawscope.local_store as _ls
     monkeypatch.setattr(_ls, "get_store", lambda *a, **kw: isolated_store)
 
     res = _nemo.NemoClawAdapter().detect()

@@ -36,16 +36,16 @@ def brain_app(tmp_path, monkeypatch):
 
     Critically: redirect the daemon-discovery path to a tmp non-existent
     file. Without this, ``routes.brain._try_local_store_brain`` would proxy
-    over HTTP to a real running clawmetry daemon (whose discovery file
-    sits at ``~/.clawmetry/local_query.json``) and our seed rows would be
+    over HTTP to a real running clawscope daemon (whose discovery file
+    sits at ``~/.clawscope/local_query.json``) and our seed rows would be
     invisible — the test would assert on production data instead.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)

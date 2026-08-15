@@ -20,8 +20,8 @@ import types
 
 import pytest
 
-from clawmetry.sync import parse_talk_lifecycle_line, _read_nemoclaw_sandbox_routing
-from clawmetry.adapters.openclaw import _model_router_fingerprint, _sandbox_inference_configs
+from clawscope.sync import parse_talk_lifecycle_line, _read_nemoclaw_sandbox_routing
+from clawscope.adapters.openclaw import _model_router_fingerprint, _sandbox_inference_configs
 
 
 # -- #2604 talk parser -------------------------------------------------------
@@ -134,7 +134,7 @@ def test_model_router_fingerprint_absent_returns_empty(tmp_path, monkeypatch):
 
 def test_model_router_port_parsed_from_cmdline(monkeypatch):
     # No need to spawn a real process — feed a fake /proc-style cmdline scan.
-    import clawmetry.adapters.openclaw as oc
+    import clawscope.adapters.openclaw as oc
 
     class _FakeProc:
         def __init__(self, cmd):
@@ -150,7 +150,7 @@ def test_model_router_port_parsed_from_cmdline(monkeypatch):
 
 
 def test_model_router_port_supports_equals_form(monkeypatch):
-    import clawmetry.adapters.openclaw as oc
+    import clawscope.adapters.openclaw as oc
 
     class _FakeProc:
         def __init__(self, cmd):
@@ -163,7 +163,7 @@ def test_model_router_port_supports_equals_form(monkeypatch):
 
 
 def test_model_router_live_running_when_health_ok(monkeypatch):
-    import clawmetry.adapters.openclaw as oc
+    import clawscope.adapters.openclaw as oc
     monkeypatch.setattr(oc, "_discover_model_router_port", lambda: 49000)
     monkeypatch.setattr(oc, "_model_router_health_ok", lambda port: True)
     out = oc._model_router_live()
@@ -173,7 +173,7 @@ def test_model_router_live_running_when_health_ok(monkeypatch):
 def test_model_router_live_crashed_router_is_distinguishable(monkeypatch):
     # Process discoverable (port known) but /health and TCP both fail → a
     # crashed/wedged router reads as NOT running, the whole point of #2795.
-    import clawmetry.adapters.openclaw as oc
+    import clawscope.adapters.openclaw as oc
     monkeypatch.setattr(oc, "_discover_model_router_port", lambda: 49001)
     monkeypatch.setattr(oc, "_model_router_health_ok", lambda port: False)
     out = oc._model_router_live()
@@ -181,7 +181,7 @@ def test_model_router_live_crashed_router_is_distinguishable(monkeypatch):
 
 
 def test_model_router_live_absent_returns_not_running(monkeypatch):
-    import clawmetry.adapters.openclaw as oc
+    import clawscope.adapters.openclaw as oc
     monkeypatch.setattr(oc, "_discover_model_router_port", lambda: None)
     assert oc._model_router_live() == {"modelRouterRunning": False}
 
@@ -191,7 +191,7 @@ def test_model_router_health_ok_probes_real_localhost_server():
     # probe (and its TCP fallback) report it as up.
     import http.server
     import threading
-    from clawmetry.adapters.openclaw import _model_router_health_ok
+    from clawscope.adapters.openclaw import _model_router_health_ok
 
     class _H(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
@@ -213,7 +213,7 @@ def test_model_router_health_ok_probes_real_localhost_server():
 
 
 def test_model_router_health_ok_false_when_nothing_listening():
-    from clawmetry.adapters.openclaw import _model_router_health_ok
+    from clawscope.adapters.openclaw import _model_router_health_ok
     # Port 0 is never a live listener; probe must fail closed, not raise.
     assert _model_router_health_ok(0) is False
 
@@ -227,19 +227,19 @@ def test_model_router_proxy_config_models_reads_static_file(tmp_path, monkeypatc
         "model_list:\n  - model_name: claude-opus-4\n  - model_name: gpt-4o\n"
     )
     monkeypatch.setenv("NEMOCLAW_MODEL_ROUTER_VENV", str(venv))
-    from clawmetry.adapters.openclaw import _model_router_proxy_config_models
+    from clawscope.adapters.openclaw import _model_router_proxy_config_models
     out = _model_router_proxy_config_models()
     assert out == {"modelRouterProxyModels": ["claude-opus-4", "gpt-4o"]}
 
 
 def test_model_router_proxy_config_models_absent_returns_empty(tmp_path, monkeypatch):
     monkeypatch.setenv("NEMOCLAW_MODEL_ROUTER_VENV", str(tmp_path / "nope"))
-    from clawmetry.adapters.openclaw import _model_router_proxy_config_models
+    from clawscope.adapters.openclaw import _model_router_proxy_config_models
     assert _model_router_proxy_config_models() == {}
 
 
 def test_parse_proxy_config_model_list_litellm_format():
-    from clawmetry.adapters.openclaw import _parse_proxy_config_model_list
+    from clawscope.adapters.openclaw import _parse_proxy_config_model_list
     yaml_content = (
         "model_list:\n"
         "  - model_name: claude-opus-4\n"
@@ -256,7 +256,7 @@ def test_parse_proxy_config_model_list_litellm_format():
 # -- #2682 nemoclaw catalog dispatch span unwrap -----------------------------
 
 def test_catalog_dispatch_span_unwraps_real_tool():
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = [{"type": "message", "timestamp": "2026-06-05T00:00:00Z",
                "message": {"role": "assistant", "content": [
                    {"type": "tool_use", "id": "t1", "name": "tool_call",
@@ -287,7 +287,7 @@ def test_tool_result_details_attach_to_originating_tool_span():
     matching tool_use_id up and fold details + is_error + text onto the
     pre-existing tool span via Event.extra-shaped attributes.
     """
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     catalog_payload = {
         "tools": [{"name": "Read", "schema": {"path": "str"}}],
         "matched": 1,
@@ -324,7 +324,7 @@ def test_tool_result_details_attach_to_originating_tool_span():
 def test_orphan_tool_result_is_silently_skipped():
     """A tool_result whose tool_use_id never appeared upstream must not crash
     the span builder, and must not produce a phantom span."""
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = [
         {"type": "message", "timestamp": "1700000002",
          "message": {"role": "user", "content": [
@@ -340,7 +340,7 @@ def test_tool_result_without_details_still_marks_result_present():
     """Native (non-NemoClaw) tools omit `details`. We still want to flag that
     the result arrived so consumers can distinguish in-flight from completed
     tool calls."""
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = [
         {"type": "message", "timestamp": "1700000001",
          "message": {"role": "assistant", "content": [
@@ -366,7 +366,7 @@ def test_tool_result_without_details_still_marks_result_present():
 def test_tool_result_camelcase_tool_use_id_alias_supported():
     """JS-side emitters sometimes carry the camelCase variant (toolUseId).
     Accept both so we don't lose results from harness JSON shape drift."""
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = [
         {"type": "message", "timestamp": "1700000001",
          "message": {"role": "assistant", "content": [
@@ -392,7 +392,7 @@ def test_tool_result_content_types_capture_non_text_blocks():
     alongside text. The span builder must record every block type that
     appears so downstream Tracing/Event.extra can tell a text-only result
     from one that carried a resource or audio payload."""
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = [
         {"type": "message", "timestamp": "1700000001",
          "message": {"role": "assistant", "content": [
@@ -421,7 +421,7 @@ def test_tool_result_coercion_metadata_surfaces_original_type():
     (e.g. an audio block coerced into a text-safe wrapper), it preserves
     the original block type on the coerced block. Capture {from, to} pairs
     so consumers can tell raw text apart from a coerced payload."""
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = [
         {"type": "message", "timestamp": "1700000001",
          "message": {"role": "assistant", "content": [
@@ -455,7 +455,7 @@ def test_tool_result_coercion_metadata_surfaces_original_type():
 def test_tool_result_resource_and_audio_only_blocks_visible():
     """A tool_result with no text blocks (purely resource + audio) still
     surfaces a content-types list; the text accumulator stays absent."""
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = [
         {"type": "message", "timestamp": "1700000001",
          "message": {"role": "assistant", "content": [
@@ -482,7 +482,7 @@ def test_tool_result_string_content_does_not_emit_content_types():
     """Pre-existing native-tool shape (content is a plain string, not a
     block list) must not pick up a content_types attribute — that field
     only describes block-array results."""
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = [
         {"type": "message", "timestamp": "1700000001",
          "message": {"role": "assistant", "content": [
@@ -509,8 +509,8 @@ def test_list_sessions_maps_parent_id(monkeypatch):
     """list_sessions() must populate Session.parent_id from the parentId key
     returned by _get_sessions() (which in turn passes it through from the
     gateway sessions.list RPC response)."""
-    from clawmetry.adapters.openclaw import OpenClawAdapter
-    import clawmetry.adapters.openclaw as _oc_mod
+    from clawscope.adapters.openclaw import OpenClawAdapter
+    import clawscope.adapters.openclaw as _oc_mod
 
     fake_sessions = [
         {
@@ -567,7 +567,7 @@ def test_list_events_surfaces_talk_lifecycle_fields():
     blob-decoding path directly by patching the DuckDB query to return a
     synthetic row with a talk.lifecycle data blob."""
     import unittest.mock as mock
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
 
     talk_blob = json.dumps({
         "talkEventType": "session.start",
@@ -598,7 +598,7 @@ def test_list_events_surfaces_talk_lifecycle_fields():
     mock_store._fetch.return_value = [fake_row]
     mock_ls = mock.MagicMock()
     mock_ls.get_store.return_value = mock_store
-    with mock.patch.dict("sys.modules", {"clawmetry.local_store": mock_ls}):
+    with mock.patch.dict("sys.modules", {"clawscope.local_store": mock_ls}):
         events = adapter.list_events("session-abc")
 
     assert len(events) == 1
@@ -615,7 +615,7 @@ def test_list_events_surfaces_talk_lifecycle_fields():
 def test_list_events_talk_final_false_is_surfaced():
     """talkFinal=False must not be dropped by a falsy guard (#3115)."""
     import unittest.mock as mock
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
 
     talk_blob = json.dumps({
         "talkEventType": "segment",
@@ -635,7 +635,7 @@ def test_list_events_talk_final_false_is_surfaced():
     mock_store._fetch.return_value = [fake_row]
     mock_ls = mock.MagicMock()
     mock_ls.get_store.return_value = mock_store
-    with mock.patch.dict("sys.modules", {"clawmetry.local_store": mock_ls}):
+    with mock.patch.dict("sys.modules", {"clawscope.local_store": mock_ls}):
         events = adapter.list_events("session-abc")
 
     assert len(events) == 1

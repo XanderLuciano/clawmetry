@@ -5,7 +5,7 @@ The Claude Code dashboard variant is a *standalone* Flask app — its
 ``main()`` builds the app via ``create_app()`` and never imports the main
 ``dashboard`` module. dashboard.py's import-time ``load_plugins()`` call
 therefore never fires for this process. Without an explicit wire-up here,
-``clawmetry-pro`` plugins that ship Blueprints scoped to the Claude Code
+``clawscope-pro`` plugins that ship Blueprints scoped to the Claude Code
 surface would silently be skipped when a user runs
 
     python3 dashboard_claudecode.py --port 8901
@@ -20,7 +20,7 @@ import logging
 import pytest
 
 import dashboard_claudecode
-from clawmetry import extensions as _ext
+from clawscope import extensions as _ext
 
 
 @pytest.fixture(autouse=True)
@@ -62,7 +62,7 @@ def test_create_app_swallows_plugin_load_errors(monkeypatch, caplog):
 
     monkeypatch.setattr(_ext, "load_plugins", _boom)
 
-    with caplog.at_level(logging.WARNING, logger="clawmetry.claudecode"):
+    with caplog.at_level(logging.WARNING, logger="clawscope.claudecode"):
         app = dashboard_claudecode.create_app()
 
     assert app is not None, "create_app must still return a Flask app"

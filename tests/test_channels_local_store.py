@@ -2,7 +2,7 @@
 
 The local DuckDB has a typed ``openclaw_channels`` table that maps
 ``session_id → {channel, chat_type, subject, origin_label}``. When the
-``CLAWMETRY_LOCAL_STORE_READ=1`` env gate is on, ``/api/sessions`` reads
+``CLAWSCOPE_LOCAL_STORE_READ=1`` env gate is on, ``/api/sessions`` reads
 those rows and decorates the session list with channel attribution
 (replacing the legacy free-form ``metadata`` blob inference).
 
@@ -25,11 +25,11 @@ from flask import Flask
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.sessions as sessions_mod
     importlib.reload(sessions_mod)
@@ -108,7 +108,7 @@ def test_api_sessions_decorates_with_channel_context(app):
 
 
 def test_api_sessions_no_decoration_without_env_flag(tmp_path, monkeypatch):
-    """CLAWMETRY_LOCAL_STORE_READ unset → no fast path, no decoration.
+    """CLAWSCOPE_LOCAL_STORE_READ unset → no fast path, no decoration.
     Channel rows in the store stay invisible to /api/sessions output.
 
     Verified by checking the response is NOT tagged ``_source: local_store``
@@ -116,11 +116,11 @@ def test_api_sessions_no_decoration_without_env_flag(tmp_path, monkeypatch):
     path is skipped entirely, so neither the local sessions nor the
     decorated channel context surface in the response.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.sessions as sessions_mod
     importlib.reload(sessions_mod)

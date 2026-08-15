@@ -1,4 +1,4 @@
-"""Tests for clawmetry/deterministic_evaluators.py (#2862).
+"""Tests for clawscope/deterministic_evaluators.py (#2862).
 
 Pins the zero-LLM, code-based eval runtime: each built-in's pass/fail
 behaviour, the 0..1 score shape that lines up with the LLM-judge surface,
@@ -6,7 +6,7 @@ the runner's never-crash contract, and the best-effort event extractor.
 """
 from __future__ import annotations
 
-from clawmetry.deterministic_evaluators import (
+from clawscope.deterministic_evaluators import (
     EvalInput,
     DeterministicEvalResult,
     BUILTIN_EVALUATORS,
@@ -227,7 +227,7 @@ def test_eval_input_from_events_detects_error():
 
 
 def test_eval_input_from_events_reads_dataclass_events():
-    from clawmetry.adapters.base import Event
+    from clawscope.adapters.base import Event
     ev = Event(agent="openclaw", session_id="s", id="1", type="message",
                content="hi", tool_name="bash")
     inp = eval_input_from_events([ev])

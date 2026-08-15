@@ -1,9 +1,9 @@
 """Tests for the ``entitlement.changed`` extension-bus emit.
 
-``clawmetry/entitlements.py`` fires ``entitlement.changed`` through
-``clawmetry/extensions.py`` on every tier transition so the closed-source
-``clawmetry-pro`` plugin (and any other listener) can react when
-``clawmetry license activate`` / ``deactivate`` or the daemon's cloud-plan
+``clawscope/entitlements.py`` fires ``entitlement.changed`` through
+``clawscope/extensions.py`` on every tier transition so the closed-source
+``clawscope-pro`` plugin (and any other listener) can react when
+``clawscope license activate`` / ``deactivate`` or the daemon's cloud-plan
 cache writes a new tier.
 
 Headline invariants pinned here:
@@ -15,7 +15,7 @@ Headline invariants pinned here:
   fires a second emit with the right ``previous_tier`` / ``tier`` pair.
 * Concurrent fresh resolves never double-emit the initial tier.
 * A listener raising never propagates out of ``get_entitlement``.
-* An ``ImportError`` on ``clawmetry.extensions`` (defensive) never crashes
+* An ``ImportError`` on ``clawscope.extensions`` (defensive) never crashes
   resolution.
 """
 from __future__ import annotations
@@ -31,11 +31,11 @@ import pytest
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module rooted at an empty HOME, enforcement off,
     listener registry snapshotted/restored, and the emit memo reset."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
 
-    import clawmetry.extensions as ext_mod
-    import clawmetry.entitlements as e
+    import clawscope.extensions as ext_mod
+    import clawscope.entitlements as e
 
     importlib.reload(e)  # re-expand ~ against the patched HOME
     e.invalidate()
@@ -64,7 +64,7 @@ def _listen(ext_mod):
 
 def _write_cloud_plan(home, plan="cloud_pro", node_limit=5, expiry=None):
     """Drop a cloud_plan.json with ``plan`` so the resolver picks it up."""
-    cm = home / ".clawmetry"
+    cm = home / ".clawscope"
     cm.mkdir(parents=True, exist_ok=True)
     payload = {"plan": plan, "node_limit": node_limit}
     if expiry is not None:
@@ -76,7 +76,7 @@ def _write_cloud_plan(home, plan="cloud_pro", node_limit=5, expiry=None):
 
 
 def test_first_resolution_emits_once(ent):
-    import clawmetry.extensions as ext_mod
+    import clawscope.extensions as ext_mod
     received = _listen(ext_mod)
 
     ent.get_entitlement(force=True)
@@ -94,7 +94,7 @@ def test_listener_registered_after_resolution_misses_initial_emit(ent):
     resolution does not retroactively hear the initial tier. Documenting the
     contract so the operator knows to call ``get_entitlement`` themselves
     when probing current state."""
-    import clawmetry.extensions as ext_mod
+    import clawscope.extensions as ext_mod
     ent.get_entitlement(force=True)  # initial emit lands in the void
     received = _listen(ext_mod)
     ent.get_entitlement(force=True)
@@ -105,7 +105,7 @@ def test_listener_registered_after_resolution_misses_initial_emit(ent):
 
 
 def test_same_tier_resolution_does_not_re_emit(ent):
-    import clawmetry.extensions as ext_mod
+    import clawscope.extensions as ext_mod
     received = _listen(ext_mod)
     ent.get_entitlement(force=True)
     ent.get_entitlement(force=True)
@@ -116,7 +116,7 @@ def test_same_tier_resolution_does_not_re_emit(ent):
 def test_cache_hit_does_not_emit(ent):
     """Within the 60s cache TTL, get_entitlement() returns the memoised
     Entitlement without re-running resolution or the emit hook."""
-    import clawmetry.extensions as ext_mod
+    import clawscope.extensions as ext_mod
     ent.get_entitlement(force=True)  # primes cache + fires initial emit
     received = _listen(ext_mod)
     for _ in range(10):
@@ -128,7 +128,7 @@ def test_invalidate_then_same_tier_still_quiet(ent):
     """``invalidate()`` busts the cache but NOT the emit memo, so a
     re-resolve that lands on the same tier stays silent. (The "did we
     actually transition?" question is independent of "is the cache hot?")."""
-    import clawmetry.extensions as ext_mod
+    import clawscope.extensions as ext_mod
     ent.get_entitlement(force=True)
     received = _listen(ext_mod)
     ent.invalidate()
@@ -140,7 +140,7 @@ def test_invalidate_then_same_tier_still_quiet(ent):
 
 
 def test_oss_to_cloud_pro_transition_emits(ent, tmp_path):
-    import clawmetry.extensions as ext_mod
+    import clawscope.extensions as ext_mod
     received = _listen(ext_mod)
 
     ent.get_entitlement(force=True)
@@ -160,13 +160,13 @@ def test_oss_to_cloud_pro_transition_emits(ent, tmp_path):
 
 def test_paid_to_oss_transition_emits(ent, tmp_path):
     """Activating then deactivating a license fires both transitions."""
-    import clawmetry.extensions as ext_mod
+    import clawscope.extensions as ext_mod
     received = _listen(ext_mod)
 
     _write_cloud_plan(tmp_path, plan="cloud_starter", node_limit=3)
     ent.get_entitlement(force=True)
     # Remove the cache file so the next force-refresh resolves OSS.
-    (tmp_path / ".clawmetry" / "cloud_plan.json").unlink()
+    (tmp_path / ".clawscope" / "cloud_plan.json").unlink()
     ent.invalidate()
     ent.get_entitlement(force=True)
 
@@ -181,7 +181,7 @@ def test_paid_to_oss_transition_emits(ent, tmp_path):
 
 
 def test_misbehaving_listener_does_not_break_resolution(ent):
-    import clawmetry.extensions as ext_mod
+    import clawscope.extensions as ext_mod
 
     def boom(_payload):
         raise RuntimeError("listener exploded")
@@ -193,22 +193,22 @@ def test_misbehaving_listener_does_not_break_resolution(ent):
 
 
 def test_missing_extensions_module_does_not_break_resolution(ent, monkeypatch):
-    """If ``clawmetry.extensions`` is somehow unimportable (vendoring shenanigans,
+    """If ``clawscope.extensions`` is somehow unimportable (vendoring shenanigans,
     a broken install), resolution still returns the right tier."""
     import sys
-    import clawmetry.extensions as ext_mod
-    saved = sys.modules.pop("clawmetry.extensions", None)
+    import clawscope.extensions as ext_mod
+    saved = sys.modules.pop("clawscope.extensions", None)
     try:
-        # Force the late ``from clawmetry import extensions`` inside
+        # Force the late ``from clawscope import extensions`` inside
         # _maybe_emit_change to raise ImportError.
-        monkeypatch.setitem(sys.modules, "clawmetry.extensions", None)
+        monkeypatch.setitem(sys.modules, "clawscope.extensions", None)
         out = ent.get_entitlement(force=True)
         assert out.tier == ent.TIER_OSS
     finally:
         if saved is not None:
-            sys.modules["clawmetry.extensions"] = saved
+            sys.modules["clawscope.extensions"] = saved
         else:
-            sys.modules.pop("clawmetry.extensions", None)
+            sys.modules.pop("clawscope.extensions", None)
         # Restore the real module for the next test.
         importlib.reload(ext_mod)
 
@@ -219,7 +219,7 @@ def test_missing_extensions_module_does_not_break_resolution(ent, monkeypatch):
 def test_concurrent_first_resolves_emit_once(ent):
     """Two threads racing the very first ``get_entitlement(force=True)`` must
     produce exactly one emit (the lock-guarded memo prevents double-fire)."""
-    import clawmetry.extensions as ext_mod
+    import clawscope.extensions as ext_mod
     received: list[dict] = []
     received_lock = threading.Lock()
 

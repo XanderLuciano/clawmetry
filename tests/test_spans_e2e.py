@@ -15,7 +15,7 @@ called ``store.put_span()`` directly, which skipped the OTLP receiver + the
 attribute-projection layer — an ingest regression there would not have been
 caught. Now both ingest and read run over HTTP for real.
 
-Gated on ``opentelemetry-proto`` (``pip install clawmetry[otel]``); the OTLP
+Gated on ``opentelemetry-proto`` (``pip install clawscope[otel]``); the OTLP
 receiver returns 501 without it, so a real POST is only meaningful when it's
 installed. Skips loudly otherwise rather than silently degrading.
 """
@@ -37,7 +37,7 @@ except Exception:  # pragma: no cover - exercised only on minimal installs
 
 pytestmark = pytest.mark.skipif(
     not _HAS_OTEL_PROTO,
-    reason="opentelemetry-proto not installed (pip install clawmetry[otel]); "
+    reason="opentelemetry-proto not installed (pip install clawscope[otel]); "
            "the /v1/traces receiver returns 501, so a real OTLP POST is moot",
 )
 
@@ -51,19 +51,19 @@ def app(tmp_path, monkeypatch):
     so ``_ls_call``'s daemon-proxy path falls through to the direct-open
     fallback — exactly what we want to exercise here.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    # Force a hermetic direct store: if a real ClawMetry daemon happens to be
+    # Force a hermetic direct store: if a real ClawScope daemon happens to be
     # running on the test host, get_store() would otherwise return a proxy to
     # the daemon's DuckDB (the writer-lock guard) and our tmp_path store would
     # never see the spans. CI has no daemon; this makes local runs match CI.
     monkeypatch.setattr(ls, "_daemon_registered", lambda *a, **k: False)
-    monkeypatch.delenv("CLAWMETRY_ROLE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ROLE", raising=False)
     import routes.local_query as lq
     importlib.reload(lq)
     # Read path: force the local-query dispatch to the direct-open store too.

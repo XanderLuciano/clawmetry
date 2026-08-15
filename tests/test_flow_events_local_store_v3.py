@@ -9,7 +9,7 @@ to reconstruct the flow timeline.
 
 This file seeds DuckDB with the SAME daemon-normalised event shapes the
 OSS sync daemon writes for real OpenClaw v3 sessions (see
-``clawmetry/sync.py::_parse_v3_event`` + reference_openclaw_v3_event_types.md)
+``clawscope/sync.py::_parse_v3_event`` + reference_openclaw_v3_event_types.md)
 and asserts:
 
 1. An empty local store falls through (caller fires legacy JSONL parser).
@@ -32,11 +32,11 @@ from flask import Flask
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -46,8 +46,8 @@ def app(tmp_path, monkeypatch):
     importlib.reload(infra_mod)
 
     # Issue #1538 pattern: isolate fixture from a developer's locally-
-    # running clawmetry daemon (otherwise ``_ls_call`` proxies through
-    # ``~/.clawmetry/local_query.json`` and queries the daemon's production
+    # running clawscope daemon (otherwise ``_ls_call`` proxies through
+    # ``~/.clawscope/local_query.json`` and queries the daemon's production
     # DuckDB instead of our tmp_path fixture — seeded rows become invisible
     # to the fast path).
     monkeypatch.setattr(lq, "_read_discovery", lambda: None)
@@ -71,7 +71,7 @@ def _drain(store):
 
 def _row(event_id, sid, event_type, ts, data, **extra):
     """Build a DuckDB events row matching what
-    ``clawmetry/sync.py::_parse_v3_event`` produces for v3 sessions."""
+    ``clawscope/sync.py::_parse_v3_event`` produces for v3 sessions."""
     base = {
         "id":          event_id,
         "node_id":     "node-test",

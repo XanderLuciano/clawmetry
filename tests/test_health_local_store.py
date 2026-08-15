@@ -7,7 +7,7 @@ Routes covered:
   GET /api/loop-detection    — derived from rapid-repeat tool_call events
   GET /api/service-status    — composite from heartbeats + system_snapshots
 
-Each route's fast path is opt-in via CLAWMETRY_LOCAL_STORE_READ=1. Without
+Each route's fast path is opt-in via CLAWSCOPE_LOCAL_STORE_READ=1. Without
 that flag every route falls through to the legacy implementation — pinned
 by the dedicated `*_falls_back_when_env_unset` tests. We don't exercise
 the legacy paths' detail (those are covered elsewhere); we just confirm
@@ -77,7 +77,7 @@ def _stub_dashboard(monkeypatch=None) -> None:
     # Sandbox / loop / mcp / service-status legacy paths need these.
     # ALWAYS rebind so a real `dashboard` imported earlier in the suite
     # doesn't leak its real SESSIONS_DIR into the fall-back tests.
-    _set("SESSIONS_DIR", "/nonexistent/clawmetry-test-sessions")
+    _set("SESSIONS_DIR", "/nonexistent/clawscope-test-sessions")
     _set("_detect_sandbox_metadata", lambda: None)
     _set("_detect_inference_metadata", lambda: None)
     _set("_detect_security_metadata", lambda: None)
@@ -90,18 +90,18 @@ def _stub_dashboard(monkeypatch=None) -> None:
 def app(tmp_path, monkeypatch):
     """Isolated Flask app with the health blueprint and a tmp DuckDB.
 
-    ``CLAWMETRY_LOCAL_STORE_READ=1`` is set so the fast path is active for
+    ``CLAWSCOPE_LOCAL_STORE_READ=1`` is set so the fast path is active for
     every test that uses this fixture; the dedicated negative tests build
     their own app without the flag.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
     _stub_dashboard(monkeypatch)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.health as hp
     importlib.reload(hp)
@@ -197,15 +197,15 @@ def test_reliability_picks_up_error_events(app):
 
 
 def test_reliability_falls_back_when_env_unset(tmp_path, monkeypatch):
-    """No CLAWMETRY_LOCAL_STORE_READ → fast path never runs even with a
+    """No CLAWSCOPE_LOCAL_STORE_READ → fast path never runs even with a
     populated heartbeats table. Legacy path gets the request and returns
     the 'History module not available' branch (because we stub
     _history_db=None)."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
     _stub_dashboard(monkeypatch)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.health as hp
     importlib.reload(hp)
@@ -272,11 +272,11 @@ def test_sandbox_status_fast_path_returns_snapshot_data(app):
 
 def test_sandbox_status_falls_back_when_env_unset(tmp_path, monkeypatch):
     """No env flag → never read from DuckDB even with a fresh snapshot."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
     _stub_dashboard(monkeypatch)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.health as hp
     importlib.reload(hp)
@@ -375,11 +375,11 @@ def test_mcp_stats_fast_path_aggregates_from_events(app):
 
 
 def test_mcp_stats_falls_back_when_env_unset(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
     _stub_dashboard(monkeypatch)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.health as hp
     importlib.reload(hp)
@@ -455,11 +455,11 @@ def test_loop_detection_fast_path_finds_repeats(app):
 
 
 def test_loop_detection_falls_back_when_env_unset(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
     _stub_dashboard(monkeypatch)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.health as hp
     importlib.reload(hp)
@@ -556,11 +556,11 @@ def test_service_status_uses_snapshots_when_present(app):
 
 
 def test_service_status_falls_back_when_env_unset(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
     _stub_dashboard(monkeypatch)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.health as hp
     importlib.reload(hp)
@@ -611,7 +611,7 @@ def test_stub_dashboard_rebinds_sessions_dir_even_when_real_dashboard_preloaded(
     # Same module object — _stub_dashboard must NOT replace it.
     assert mod is fake_real
     # But SESSIONS_DIR must now be the safe sentinel.
-    assert mod.SESSIONS_DIR == "/nonexistent/clawmetry-test-sessions"
+    assert mod.SESSIONS_DIR == "/nonexistent/clawscope-test-sessions"
     # And _history_db must be None so the reliability legacy path returns
     # the "History module not available" branch.
     assert mod._history_db is None

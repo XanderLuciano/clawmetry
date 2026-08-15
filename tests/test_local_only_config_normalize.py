@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def test_load_config_fills_missing_api_key(tmp_path, monkeypatch):
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
 
     cfg = tmp_path / "config.json"
     cfg.write_text(json.dumps({"node_id": "box-1", "local_only": True}))
@@ -28,7 +28,7 @@ def test_load_config_fills_missing_api_key(tmp_path, monkeypatch):
 
 
 def test_load_config_defaults_node_id_when_absent(tmp_path, monkeypatch):
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
 
     cfg = tmp_path / "config.json"
     cfg.write_text(json.dumps({"local_only": True}))  # neither api_key nor node_id
@@ -40,7 +40,7 @@ def test_load_config_defaults_node_id_when_absent(tmp_path, monkeypatch):
 
 
 def test_load_config_preserves_existing_values(tmp_path, monkeypatch):
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
 
     cfg = tmp_path / "config.json"
     cfg.write_text(json.dumps({"api_key": "cm_real", "node_id": "n9", "encryption_key": "k"}))

@@ -1,21 +1,21 @@
-"""Tests for :mod:`clawmetry.adapters.nemo` — issue #234.
+"""Tests for :mod:`clawscope.adapters.nemo` — issue #234.
 
 Exercises the NeMo Agent Toolkit telemetry adapter by feeding it
 synthesized event dicts (no real NeMo install required) and asserting:
 
-  * Each NeMo event_type maps to the expected dot.separated ClawMetry
+  * Each NeMo event_type maps to the expected dot.separated ClawScope
     event_type.
   * The mapped rows pass `LocalStore.ingest` validation and are
     queryable via `query_events`.
   * Token counts, model, and cost land on the right top-level columns.
   * The session_id grouping uses the NeMo ``trace_id`` so all events
-    from one workflow run end up in the same ClawMetry session.
+    from one workflow run end up in the same ClawScope session.
   * Object-style events (NeMo's native ``IntermediateStep`` shape) work
     via duck-typing, not just dicts.
   * Unknown event types are dropped (not crash, not stored).
   * Errors in the upstream store don't bubble out of ``on_event``.
 
-We use an isolated tmp DuckDB so the user's real ``~/.clawmetry/`` is
+We use an isolated tmp DuckDB so the user's real ``~/.clawscope/`` is
 untouched — same fixture pattern as ``tests/test_brain_local_store.py``.
 """
 
@@ -47,14 +47,14 @@ def _wait_flush(store, t: float = 2.0) -> None:
 def isolated_store(tmp_path, monkeypatch):
     """Fresh DuckDB at ``tmp_path/events.duckdb`` — no cross-test bleed.
 
-    Reloads ``clawmetry.local_store`` so module-level env-var-derived
+    Reloads ``clawscope.local_store`` so module-level env-var-derived
     constants (DB path, flush knobs) pick up the monkeypatched values.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")  # flush on every write
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")  # flush on every write
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Reset the process-wide singleton so the next get_store() opens our tmp.
     ls._reset_singleton_for_tests()
@@ -73,7 +73,7 @@ def adapter(isolated_store):
     """Fresh ``NeMoAdapter`` bound to the isolated store."""
     # Late import — module-level import would bind to whichever local_store
     # singleton existed before our fixture reloaded it.
-    from clawmetry.adapters.nemo import NeMoAdapter
+    from clawscope.adapters.nemo import NeMoAdapter
 
     return NeMoAdapter(
         isolated_store,
@@ -123,7 +123,7 @@ def test_event_type_mapping(adapter, raw_type, expected):
 
 
 def test_unknown_event_type_dropped(adapter, caplog):
-    caplog.set_level("WARNING", logger="clawmetry.adapters.nemo")
+    caplog.set_level("WARNING", logger="clawscope.adapters.nemo")
     row = adapter.map_event({"event_type": "NOT_A_REAL_NEMO_EVENT"})
     assert row is None
     # Logged at WARNING, not raised.
@@ -306,7 +306,7 @@ def _synth_workflow(trace_id: str = None) -> list[dict]:
             "trace_id":   trace_id,
             "span_id":    "llm-span",
             "start_time": "2026-05-13T10:00:01Z",
-            "attributes": {"model": "claude-3.5-sonnet", "prompt": "What is ClawMetry?"},
+            "attributes": {"model": "claude-3.5-sonnet", "prompt": "What is ClawScope?"},
         },
         {
             "event_type": "LLM_END",
@@ -315,7 +315,7 @@ def _synth_workflow(trace_id: str = None) -> list[dict]:
             "end_time":   "2026-05-13T10:00:02Z",
             "attributes": {
                 "model": "claude-3.5-sonnet",
-                "completion": "ClawMetry is an OSS observability dashboard.",
+                "completion": "ClawScope is an OSS observability dashboard.",
                 "input_tokens": 100,
                 "output_tokens": 50,
                 "cost_usd": 0.0015,
@@ -326,7 +326,7 @@ def _synth_workflow(trace_id: str = None) -> list[dict]:
             "trace_id":   trace_id,
             "span_id":    "tool-span",
             "start_time": "2026-05-13T10:00:03Z",
-            "attributes": {"tool_name": "web_search", "tool_input": {"q": "clawmetry"}},
+            "attributes": {"tool_name": "web_search", "tool_input": {"q": "clawscope"}},
         },
         {
             "event_type": "TOOL_END",
@@ -384,7 +384,7 @@ def test_on_event_swallows_ingest_errors(adapter, monkeypatch, caplog):
         raise RuntimeError("disk full")
 
     monkeypatch.setattr(adapter._store, "ingest", _boom)
-    caplog.set_level("WARNING", logger="clawmetry.adapters.nemo")
+    caplog.set_level("WARNING", logger="clawscope.adapters.nemo")
     result = adapter.on_event({
         "event_type": "LLM_END",
         "trace_id":   "t",
@@ -396,7 +396,7 @@ def test_on_event_swallows_ingest_errors(adapter, monkeypatch, caplog):
 
 def test_mapped_event_types_constant():
     """The public ``MAPPED_EVENT_TYPES`` tuple matches what the mapper produces."""
-    from clawmetry.adapters.nemo import MAPPED_EVENT_TYPES, _EVENT_TYPE_MAP
+    from clawscope.adapters.nemo import MAPPED_EVENT_TYPES, _EVENT_TYPE_MAP
 
     assert set(MAPPED_EVENT_TYPES) == set(_EVENT_TYPE_MAP.values())
     # Stable order — pin so future changes are intentional.

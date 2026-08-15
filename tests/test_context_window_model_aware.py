@@ -17,7 +17,7 @@ import pytest
 
 @pytest.fixture
 def ls():
-    import clawmetry.local_store as _ls
+    import clawscope.local_store as _ls
     importlib.reload(_ls)
     return _ls
 
@@ -54,8 +54,8 @@ def test_observed_over_1m_rounds_up(ls):
 def test_peek_returns_model_aware_window(ls, tmp_path, monkeypatch):
     """End-to-end: a 1M-context turn (≈323K live) yields context_window=1M
     in the peek result, not the hardcoded 200K."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
     importlib.reload(ls)
     ls.mark_writer_owner()
     store = ls.get_store()

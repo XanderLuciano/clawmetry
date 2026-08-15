@@ -8,7 +8,7 @@ that the frontend history-range toggles and the daemon's prune loop call.
 
 The headline invariants:
 
-* Grace mode (default OSS-free without ``CLAWMETRY_ENFORCE``) always returns
+* Grace mode (default OSS-free without ``CLAWSCOPE_ENFORCE``) always returns
   ``True`` -- wiring the gate in changes no current behaviour.
 * Once enforce is on, every paid tier's window cap (Starter=30, Pro=90,
   Enterprise=unlimited) is respected.
@@ -27,9 +27,9 @@ import pytest
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -38,7 +38,7 @@ def ent(monkeypatch, tmp_path):
 
 
 def _write_plan(tmp_path, plan, **extra):
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     body = {"plan": plan}
     body.update(extra)
@@ -63,7 +63,7 @@ def test_grace_allows_any_window(ent):
 
 
 def test_enforce_oss_caps_at_seven(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     assert en.grace is False
     assert en.allows_retention_window(1) is True
@@ -74,7 +74,7 @@ def test_enforce_oss_caps_at_seven(ent, monkeypatch):
 
 
 def test_enforce_starter_caps_at_thirty(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     _write_plan(tmp_path, "cloud_starter")
     en = ent.get_entitlement(force=True)
     assert en.allows_retention_window(7) is True
@@ -85,7 +85,7 @@ def test_enforce_starter_caps_at_thirty(ent, monkeypatch, tmp_path):
 
 
 def test_enforce_pro_caps_at_ninety(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     _write_plan(tmp_path, "cloud_pro")
     en = ent.get_entitlement(force=True)
     assert en.allows_retention_window(30) is True
@@ -96,7 +96,7 @@ def test_enforce_pro_caps_at_ninety(ent, monkeypatch, tmp_path):
 
 
 def test_enforce_enterprise_is_unlimited(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     _write_plan(tmp_path, "enterprise")
     en = ent.get_entitlement(force=True)
     assert en.allows_retention_window(7) is True
@@ -106,7 +106,7 @@ def test_enforce_enterprise_is_unlimited(ent, monkeypatch, tmp_path):
 
 
 def test_enforce_trial_matches_starter_window(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     _write_plan(tmp_path, "trial")
     en = ent.get_entitlement(force=True)
     assert en.allows_retention_window(30) is True
@@ -117,14 +117,14 @@ def test_enforce_trial_matches_starter_window(ent, monkeypatch, tmp_path):
 
 
 def test_zero_or_negative_days_is_allowed_on_oss(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     assert en.allows_retention_window(0) is True
     assert en.allows_retention_window(-5) is True
 
 
 def test_zero_days_is_allowed_even_when_expired(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     _write_plan(tmp_path, "cloud_pro", expiry=time.time() - 3600)
     en = ent.get_entitlement(force=True)
     assert en.expired is True
@@ -132,7 +132,7 @@ def test_zero_days_is_allowed_even_when_expired(ent, monkeypatch, tmp_path):
 
 
 def test_expired_paid_tier_denies_positive_window(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     _write_plan(tmp_path, "cloud_pro", expiry=time.time() - 3600)
     en = ent.get_entitlement(force=True)
     assert en.expired is True
@@ -142,7 +142,7 @@ def test_expired_paid_tier_denies_positive_window(ent, monkeypatch, tmp_path):
 
 
 def test_expired_enterprise_also_denies_positive_window(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     _write_plan(tmp_path, "enterprise", expiry=time.time() - 3600)
     en = ent.get_entitlement(force=True)
     assert en.expired is True
@@ -155,7 +155,7 @@ def test_expired_enterprise_also_denies_positive_window(ent, monkeypatch, tmp_pa
 
 
 def test_window_check_at_cap_matches_event_retention_days(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     for plan in ("cloud_starter", "cloud_pro", "trial"):
         _write_plan(tmp_path, plan)
         en = ent.get_entitlement(force=True)

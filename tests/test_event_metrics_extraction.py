@@ -15,7 +15,7 @@ OpenClaw nested, Anthropic SDK nested, already-extracted top-level
 
 from __future__ import annotations
 
-from clawmetry.local_store import _extract_event_metrics
+from clawscope.local_store import _extract_event_metrics
 
 
 def test_openclaw_shape_extracts_model_and_tokens():
@@ -89,7 +89,7 @@ def test_anthropic_shape_sums_input_and_output_tokens():
     # Provider is now inferred from the model (no explicit provider needed) so
     # the split IS priced — previously this left cost None, which surfaced as
     # $0 for real spend. The provider-required gate was the bug, not a feature.
-    from clawmetry.providers_pricing import estimate_event_cost_usd
+    from clawscope.providers_pricing import estimate_event_cost_usd
     expect = estimate_event_cost_usd(
         "claude-3-5-sonnet-latest", input_tokens=100, output_tokens=50)
     assert expect > 0
@@ -116,7 +116,7 @@ def test_claude_code_extra_split_derives_cost_with_inferred_provider():
     cost, tokens, model = _extract_event_metrics(ev)
     assert tokens == 3212
     assert model == "claude-opus-4-7"
-    from clawmetry.providers_pricing import estimate_event_cost_usd
+    from clawscope.providers_pricing import estimate_event_cost_usd
     expect = estimate_event_cost_usd(
         "claude-opus-4-7", input_tokens=3166, output_tokens=46)
     assert expect > 0, "pricing assumption broke"

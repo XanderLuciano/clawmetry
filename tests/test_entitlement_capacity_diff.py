@@ -27,9 +27,9 @@ def ent(monkeypatch, tmp_path):
     # Grace mode by default -- matches every other entitlement test fixture
     # in the suite. ``capacity_diff`` is a pure-data primitive; ``before``
     # comes off the entitlement, so grace mode does affect the input.
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -39,9 +39,9 @@ def ent(monkeypatch, tmp_path):
 
 @pytest.fixture
 def enforced(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()

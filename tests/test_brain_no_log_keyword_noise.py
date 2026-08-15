@@ -38,9 +38,9 @@ from flask import Flask
 @pytest.fixture
 def fallback_app(tmp_path, monkeypatch):
     # Force the legacy JSONL/log fallback path so the keyword-noise branch is
-    # exercised. With CLAWMETRY_LOCAL_STORE_READ=0 the DuckDB fast path bails
+    # exercised. With CLAWSCOPE_LOCAL_STORE_READ=0 the DuckDB fast path bails
     # out before the log scan runs, which is what we want to inspect.
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")
 
     log_dir = tmp_path / "openclaw-logs"
     log_dir.mkdir()

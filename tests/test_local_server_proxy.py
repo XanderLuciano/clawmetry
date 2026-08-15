@@ -30,9 +30,9 @@ def isolated_store(tmp_path, monkeypatch):
     to share the writer connection (DuckDB rejects mixed RW+RO opens of
     the same file in the same process)."""
     db = tmp_path / "events.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db))
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     ls._reset_singleton_for_tests()
     s = ls.get_store(read_only=False)  # registers singleton
@@ -54,10 +54,10 @@ def isolated_store(tmp_path, monkeypatch):
 def test_discovery_file_round_trip(isolated_store, tmp_path, monkeypatch):
     """local_server.start() writes discovery file with port+token+pid."""
     monkeypatch.setattr(
-        "clawmetry.local_server.DISCOVERY_PATH",
+        "clawscope.local_server.DISCOVERY_PATH",
         tmp_path / "local_query.json",
     )
-    import clawmetry.local_server as srv
+    import clawscope.local_server as srv
     importlib.reload(srv)
     monkeypatch.setattr(
         srv, "DISCOVERY_PATH", tmp_path / "local_query.json", raising=False,
@@ -79,11 +79,11 @@ def test_discovery_file_round_trip(isolated_store, tmp_path, monkeypatch):
 def test_server_rejects_unauthenticated(isolated_store, tmp_path, monkeypatch):
     """Hits without Bearer token → 401."""
     monkeypatch.setattr(
-        "clawmetry.local_server.DISCOVERY_PATH",
+        "clawscope.local_server.DISCOVERY_PATH",
         tmp_path / "local_query.json",
         raising=False,
     )
-    import clawmetry.local_server as srv
+    import clawscope.local_server as srv
     importlib.reload(srv)
     monkeypatch.setattr(srv, "DISCOVERY_PATH", tmp_path / "local_query.json", raising=False)
     port = srv.start()
@@ -123,11 +123,11 @@ def test_proxy_loopbreak_when_running_in_daemon(isolated_store, tmp_path, monkey
     THIS process (the daemon case), _proxy_dispatch must refuse to
     forward — otherwise it'd hit its own handler and recurse."""
     monkeypatch.setattr(
-        "clawmetry.local_server.DISCOVERY_PATH",
+        "clawscope.local_server.DISCOVERY_PATH",
         tmp_path / "local_query.json",
         raising=False,
     )
-    import clawmetry.local_server as srv
+    import clawscope.local_server as srv
     importlib.reload(srv)
     monkeypatch.setattr(srv, "DISCOVERY_PATH", tmp_path / "local_query.json", raising=False)
     srv.start()
@@ -167,7 +167,7 @@ def test_proxy_falls_back_when_daemon_dead(isolated_store, tmp_path, monkeypatch
 def test_start_bootstraps_writer_on_fresh_install(tmp_path, monkeypatch):
     """Regression: keystone CI / fresh user install boots local_server.start()
     in a brand-new process with no DuckDB file present. Before the fix
-    (clawmetry/local_server.py pre-warm), the daemon's request handlers
+    (clawscope/local_server.py pre-warm), the daemon's request handlers
     called ``_store()`` → ``get_store(read_only=True)`` on a non-existent
     file → ``IO Error: Cannot open database … in read-only mode: database
     does not exist`` → every /__local_query__/<method> returned 500. That
@@ -179,20 +179,20 @@ def test_start_bootstraps_writer_on_fresh_install(tmp_path, monkeypatch):
     exists by the time the first request arrives.
     """
     db = tmp_path / "events.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db))
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     ls._reset_singleton_for_tests()
     # CRITICAL: do NOT call get_store() here — the bug only repros when
     # start() runs against a process with no pre-existing writer.
     assert not db.exists(), "pre-condition: DB file must not exist yet"
     monkeypatch.setattr(
-        "clawmetry.local_server.DISCOVERY_PATH",
+        "clawscope.local_server.DISCOVERY_PATH",
         tmp_path / "local_query.json",
         raising=False,
     )
-    import clawmetry.local_server as srv
+    import clawscope.local_server as srv
     importlib.reload(srv)
     monkeypatch.setattr(srv, "DISCOVERY_PATH", tmp_path / "local_query.json", raising=False)
     port = srv.start()
@@ -216,8 +216,8 @@ def test_start_bootstraps_writer_on_fresh_install(tmp_path, monkeypatch):
 
 def test_proxy_falls_back_when_no_discovery(tmp_path, monkeypatch):
     """No discovery file at all → direct fallback."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    import clawscope.local_store as ls
     importlib.reload(ls)
     ls._reset_singleton_for_tests()
     # Bootstrap the file

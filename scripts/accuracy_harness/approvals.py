@@ -312,7 +312,7 @@ def _format_approvals_issue_body(endpoint: str,
         "",
         "### Root-cause hint",
         "If `daemon.query_approvals` drifts for `decision`/`resolver`/`resolved_at`, "
-        "the bug is most likely in `clawmetry/local_store.py:update_approval_decision` "
+        "the bug is most likely in `clawscope/local_store.py:update_approval_decision` "
         "(line ~1860) — that's the single write path. ",
         "If `/api/nemoclaw/pending-approvals` drifts but the daemon-proxy view is correct, "
         "the bug is in `routes/nemoclaw.py:_try_local_store_approvals` (line ~61) — that's "
@@ -320,7 +320,7 @@ def _format_approvals_issue_body(endpoint: str,
         "",
         "### To reproduce",
         "```bash",
-        f"CLAWMETRY_URL={dashboard_url} \\",
+        f"CLAWSCOPE_URL={dashboard_url} \\",
         "  python3 scripts/accuracy_harness/approvals.py",
         "```",
         "",
@@ -406,7 +406,7 @@ def run_harness(args: argparse.Namespace) -> int:
     if not daemon:
         print("[harness] FATAL: daemon not discoverable; "
               "the approvals harness needs a running daemon to ingest + "
-              "decide rows. See ~/.clawmetry/local_query.json.", file=sys.stderr)
+              "decide rows. See ~/.clawscope/local_query.json.", file=sys.stderr)
         return 2
     print(f"[harness] daemon proxy: 127.0.0.1:{daemon['port']}")
 
@@ -469,7 +469,7 @@ def parse_args() -> argparse.Namespace:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dashboard-url", type=str, default=None,
                    help="override dashboard URL (default: auto-detect 8900/8903/8905, "
-                        "or $CLAWMETRY_URL)")
+                        "or $CLAWSCOPE_URL)")
     p.add_argument("--file-issues", action="store_true",
                    help="file GitHub issues for any drift (requires `gh` on PATH)")
     return p.parse_args()

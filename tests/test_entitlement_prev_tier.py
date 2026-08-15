@@ -20,9 +20,9 @@ from flask import Flask
 def ent(monkeypatch, tmp_path):
     # Grace mode by default -- previous_purchasable_tier is grace-independent
     # so this matches every other entitlement test in the suite.
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()

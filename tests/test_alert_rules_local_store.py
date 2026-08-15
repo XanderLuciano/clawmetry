@@ -5,7 +5,7 @@ Three surfaces:
      + ``query_alert_rules`` + ``delete_alert_rule``. Round-trip + filter +
      enabled_only behaviour.
   2. Route fast path — ``/api/alerts/rules`` GET serves from DuckDB tagged
-     ``_source: "local_store"`` when ``CLAWMETRY_LOCAL_STORE_READ=1``. With
+     ``_source: "local_store"`` when ``CLAWSCOPE_LOCAL_STORE_READ=1``. With
      the flag off the legacy fleet-DB helper is used (no ``_source`` tag).
   3. ``_build_alert_rules_cache_pushes`` — heartbeat cache push for
      ``alerts:{owner_hash}:rules`` is emitted iff rules exist and an
@@ -31,16 +31,16 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def fresh_store(tmp_path, monkeypatch):
-    """Reload `clawmetry.local_store` against a fresh DuckDB file. Yields
+    """Reload `clawscope.local_store` against a fresh DuckDB file. Yields
     (module, store); closes on teardown."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
 
     store = ls.get_store()
@@ -148,7 +148,7 @@ def test_delete_alert_rule_removes_row(fresh_store):
 
 
 def test_api_alerts_rules_fast_path_serves_local_store(fresh_store, monkeypatch):
-    """With CLAWMETRY_LOCAL_STORE_READ=1 and a non-empty alert_rules table,
+    """With CLAWSCOPE_LOCAL_STORE_READ=1 and a non-empty alert_rules table,
     GET /api/alerts/rules returns the DuckDB rows tagged _source=local_store."""
     ls, store = fresh_store
     store.ingest_alert_rule({
@@ -159,7 +159,7 @@ def test_api_alerts_rules_fast_path_serves_local_store(fresh_store, monkeypatch)
         "enabled": True,
     })
 
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
     # Reload the routes module so the late-bound _try_local_store_alert_rules
     # picks up the freshly-reloaded local_store.
@@ -184,7 +184,7 @@ def test_api_alerts_rules_fast_path_serves_local_store(fresh_store, monkeypatch)
 
 
 def test_api_alerts_rules_flag_off_uses_legacy(fresh_store, monkeypatch):
-    """With CLAWMETRY_LOCAL_STORE_READ unset, the route falls back to the
+    """With CLAWSCOPE_LOCAL_STORE_READ unset, the route falls back to the
     legacy dashboard helper — even if DuckDB has data."""
     ls, store = fresh_store
     store.ingest_alert_rule({
@@ -194,7 +194,7 @@ def test_api_alerts_rules_flag_off_uses_legacy(fresh_store, monkeypatch):
         "enabled": True,
     })
 
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
     sys.modules.pop("routes.alerts", None)
     import routes.alerts as ra
@@ -229,7 +229,7 @@ def test_alerts_rules_comms_banner_for_stale_rule_cohort(monkeypatch):
     Mirrors the PR #1410 conversion cohort: rules configured pre-fix that
     never triggered because daily_spent was stuck at 0 on no-OTLP installs.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
     sys.modules.pop("routes.alerts", None)
     import routes.alerts as ra
     importlib.reload(ra)
@@ -257,7 +257,7 @@ def test_alerts_rules_comms_banner_for_stale_rule_cohort(monkeypatch):
 
 def test_alerts_rules_comms_no_banner_when_rule_recently_fired(monkeypatch):
     """If any rule has fired, suppress the banner — there's nothing to convert."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")
     sys.modules.pop("routes.alerts", None)
     import routes.alerts as ra
     importlib.reload(ra)
@@ -290,20 +290,20 @@ def test_alerts_rules_comms_no_banner_when_rule_recently_fired(monkeypatch):
 
 @pytest.fixture
 def sync_with_rules(tmp_path, monkeypatch):
-    """Reload `clawmetry.sync` against a fresh DuckDB seeded with alert
+    """Reload `clawscope.sync` against a fresh DuckDB seeded with alert
     rules. Yields (sync_module, local_store_module, config)."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     api_key = "cm_test_alerts_token_xyz"
@@ -351,15 +351,15 @@ def test_build_alert_rules_cache_pushes_returns_one_entry(sync_with_rules):
 
 def test_build_alert_rules_cache_pushes_empty_when_no_rules(tmp_path, monkeypatch):
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     # Boot the store so the DB file exists (no rules ingested).

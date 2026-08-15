@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-LOCALES = REPO / "clawmetry" / "static" / "locales"
+LOCALES = REPO / "clawscope" / "static" / "locales"
 
 
 def _load(name):
@@ -79,7 +79,7 @@ def test_locale_keys_are_clean_and_report_coverage(path):
 
 def test_runtime_and_wiring_present():
     """Guard that the runtime ships and the dashboard loads it before app.js."""
-    js = (REPO / "clawmetry" / "static" / "js" / "i18n.js").read_text(encoding="utf-8")
+    js = (REPO / "clawscope" / "static" / "js" / "i18n.js").read_text(encoding="utf-8")
     assert "window.i18n" in js and "data-i18n" in js, "i18n.js runtime looks incomplete"
 
     html = (REPO / "dashboard.py").read_text(encoding="utf-8")

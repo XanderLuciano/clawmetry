@@ -27,8 +27,8 @@ Why ``multiprocessing.get_context("spawn")`` instead of ``fork``:
     since Python 3.12) and works identically on Linux.
 
 Why drive ``LocalStore.ingest()`` directly instead of the full
-``clawmetry sync`` daemon subprocess:
-  - ``clawmetry.sync`` ultimately calls ``LocalStore.ingest()`` for
+``clawscope sync`` daemon subprocess:
+  - ``clawscope.sync`` ultimately calls ``LocalStore.ingest()`` for
     every event — we exercise the same code path with a simpler harness.
   - Avoids needing a live OpenClaw workspace, JSONL polling cycle, or
     gateway connection.
@@ -76,16 +76,16 @@ def _worker_ingest(db_path: str, events_json: str, project_root: str) -> None:
     import importlib
     import sys
 
-    # Ensure the project root is on sys.path so we can import clawmetry.
+    # Ensure the project root is on sys.path so we can import clawscope.
     if project_root not in sys.path:
         sys.path.insert(0, project_root)
 
     import os as _os
-    _os.environ["CLAWMETRY_LOCAL_STORE_PATH"] = db_path
-    _os.environ["CLAWMETRY_LOCAL_FLUSH_BATCH"] = str(_FLUSH_BATCH)
-    _os.environ["CLAWMETRY_LOCAL_FLUSH_SECS"] = str(_FLUSH_SECS)
+    _os.environ["CLAWSCOPE_LOCAL_STORE_PATH"] = db_path
+    _os.environ["CLAWSCOPE_LOCAL_FLUSH_BATCH"] = str(_FLUSH_BATCH)
+    _os.environ["CLAWSCOPE_LOCAL_FLUSH_SECS"] = str(_FLUSH_SECS)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
 
     store = ls.get_store()

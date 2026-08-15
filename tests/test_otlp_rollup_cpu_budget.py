@@ -8,7 +8,7 @@ table would re-scan on every poll and blow the <=5-10% one-core budget.
 
 This is a STRUCTURAL guard (not a perf measurement): it asserts the only
 invocation of ``LocalStore.query_otlp_app_rollup`` in the package source lives
-in ``clawmetry/sync.py`` (the cached rollup builder), and that no module under
+in ``clawscope/sync.py`` (the cached rollup builder), and that no module under
 ``routes/`` invokes it. ``routes/local_query.py`` may name it in the
 ``_DAEMON_METHODS`` allowlist (a string, not a call) so the local Inventory route
 can read the already-built rollup through the daemon proxy.
@@ -40,7 +40,7 @@ def _call_sites(path: str) -> list[int]:
 
 
 def test_otlp_rollup_called_only_in_sync_not_in_handlers():
-    sync_path = os.path.join(_REPO, "clawmetry", "sync.py")
+    sync_path = os.path.join(_REPO, "clawscope", "sync.py")
     assert _call_sites(sync_path), (
         "expected sync.py to invoke query_otlp_app_rollup in the rollup builder")
 
@@ -62,7 +62,7 @@ def test_otlp_rollup_lives_in_cached_rollup_builder():
     """The call site is inside ``_merge_otlp_apps_into_summary``, which is only
     reached from ``_build_runtime_summary`` (the daemon's cached rollup path),
     not a request handler."""
-    sync_path = os.path.join(_REPO, "clawmetry", "sync.py")
+    sync_path = os.path.join(_REPO, "clawscope", "sync.py")
     with open(sync_path, "r", encoding="utf-8") as fh:
         tree = ast.parse(fh.read(), filename=sync_path)
 

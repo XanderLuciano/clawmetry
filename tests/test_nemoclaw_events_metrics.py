@@ -5,8 +5,8 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
-os.environ["CLAWMETRY_NO_INTERCEPT"] = "1"
-os.environ["CLAWMETRY_DASHBOARD"] = "1"
+os.environ["CLAWSCOPE_NO_INTERCEPT"] = "1"
+os.environ["CLAWSCOPE_DASHBOARD"] = "1"
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
@@ -28,9 +28,9 @@ def _make_app():
     return app
 
 
-# The /api/nemoclaw/events + /metrics endpoints moved to clawmetry-pro;
+# The /api/nemoclaw/events + /metrics endpoints moved to clawscope-pro;
 # vanilla OSS now serves the 402 upgrade stub on both. The real impl
-# (DuckDB-backed events + aggregate metrics) is covered by clawmetry-pro's
+# (DuckDB-backed events + aggregate metrics) is covered by clawscope-pro's
 # own suite. The LocalStore guardrail helpers below stay in OSS and keep
 # their direct unit coverage.
 
@@ -67,7 +67,7 @@ class TestLocalStoreGuardrailMethods(unittest.TestCase):
     """Unit tests for ingest_guardrail_event and query_guardrail_events."""
 
     def _make_store(self):
-        from clawmetry.local_store import LocalStore
+        from clawscope.local_store import LocalStore
         import tempfile, pathlib
         tmp = pathlib.Path(tempfile.mkdtemp()) / "test.duckdb"
         store = LocalStore.__new__(LocalStore)

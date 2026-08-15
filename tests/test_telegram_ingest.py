@@ -3,13 +3,13 @@
 Bug pinned by these tests
 -------------------------
 
-ClawMetry's sync daemon used to watch ONLY
+ClawScope's sync daemon used to watch ONLY
 ``~/.openclaw/agents/main/sessions/*.jsonl``. OpenClaw's chat-channel adapters
 (Telegram, Signal, WhatsApp, Discord, Slack, IRC, iMessage, …) persist their
 inbound + outbound messages to a sibling per-provider directory:
 ``~/.openclaw/<channel>/<chat_id>.jsonl``. None of those rows reached DuckDB,
 so the Brain tab and ``channel_messages`` table missed every chat-channel
-turn — the user reported "I message Diya on Telegram and ClawMetry shows
+turn — the user reported "I message Diya on Telegram and ClawScope shows
 nothing".
 
 What we cover
@@ -45,13 +45,13 @@ def store_env(tmp_path, monkeypatch):
     oc_home = tmp_path / "openclaw"
     oc_home.mkdir()
 
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(duck))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(oc_home))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(duck))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(oc_home))
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as sync_mod
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
 
     store = ls.get_store()
@@ -82,7 +82,7 @@ def _stub_config_state_paths(oc_home: Path) -> tuple[dict, dict, dict]:
     """Minimal config/state/paths a sync_* function needs. ``paths`` is
     only consulted for ``sessions_dir``/``log_dir`` by other helpers — the
     channel sync derives its watch root from ``_get_openclaw_dir()``, which
-    we already pinned via the CLAWMETRY_OPENCLAW_DIR env."""
+    we already pinned via the CLAWSCOPE_OPENCLAW_DIR env."""
     return (
         {"api_key": "test-key", "node_id": "test-node"},
         {},

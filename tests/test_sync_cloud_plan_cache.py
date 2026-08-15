@@ -1,8 +1,8 @@
 """Tests for the daemon -> dashboard cloud-plan bridge.
 
 The Flask dashboard process resolves entitlements via
-``clawmetry.entitlements.get_entitlement`` which reads
-``~/.clawmetry/cloud_plan.json``. Until now the daemon mirrored the heartbeat
+``clawscope.entitlements.get_entitlement`` which reads
+``~/.clawscope/cloud_plan.json``. Until now the daemon mirrored the heartbeat
 ``plan`` only into in-process ``_TRIAL_STATE``, so a cloud Pro plan never made
 it across the process boundary and ``/api/entitlement`` reported ``tier=oss``
 on real Pro installs.
@@ -28,20 +28,20 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def sync(monkeypatch, tmp_path):
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as s
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as s
 
-    cache_path = str(tmp_path / ".clawmetry" / "cloud_plan.json")
+    cache_path = str(tmp_path / ".clawscope" / "cloud_plan.json")
     monkeypatch.setattr(s, "_CLOUD_PLAN_CACHE_PATH", cache_path)
     s._TRIAL_STATE["sync_allowed"] = True
     s._TRIAL_STATE["plan"] = None
     s._TRIAL_STATE["trial_days_left"] = None
     s._TRIAL_STATE["last_log_day"] = ""
 
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     monkeypatch.setattr(e, "_CLOUD_PLAN_CACHE", cache_path)
     monkeypatch.setattr(e, "_LICENSE_PATH", str(tmp_path / "license.key"))
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     e.invalidate()
     return s
 
@@ -155,9 +155,9 @@ def test_update_trial_state_reconciles_persist_each_heartbeat(sync, monkeypatch)
 
 
 def test_entitlements_sees_cloud_pro_after_heartbeat(sync, monkeypatch):
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")  # bypass grace so tier shows
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")  # bypass grace so tier shows
     e.invalidate()
 
     sync._update_trial_state({"sync_allowed": True, "plan": "pro"})
@@ -168,9 +168,9 @@ def test_entitlements_sees_cloud_pro_after_heartbeat(sync, monkeypatch):
 
 
 def test_entitlements_falls_back_to_oss_after_trial_expiry(sync, monkeypatch):
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     e.invalidate()
 
     sync._update_trial_state({"sync_allowed": True, "plan": "pro"})
@@ -187,7 +187,7 @@ def test_entitlements_falls_back_to_oss_after_trial_expiry(sync, monkeypatch):
 def test_persist_is_idempotent_when_tier_unchanged(sync, monkeypatch):
     """Calling _persist with the same tier twice must not re-write the file or
     re-invalidate entitlements (it now runs on every heartbeat)."""
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     calls = {"n": 0}
     monkeypatch.setattr(e, "invalidate", lambda *a, **k: calls.__setitem__("n", calls["n"] + 1))
 
@@ -204,7 +204,7 @@ def test_persist_is_idempotent_when_tier_unchanged(sync, monkeypatch):
 
 
 def test_persist_rewrites_on_tier_change(sync, monkeypatch):
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     calls = {"n": 0}
     monkeypatch.setattr(e, "invalidate", lambda *a, **k: calls.__setitem__("n", calls["n"] + 1))
     sync._persist_cloud_plan_to_disk("free")

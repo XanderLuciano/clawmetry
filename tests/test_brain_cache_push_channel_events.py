@@ -58,17 +58,17 @@ def sync_with_channel_events(tmp_path, monkeypatch):
     """Reload sync + local_store against a fresh DuckDB seeded with a
     realistic mix of channel.in / channel.out / regular session rows."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     store = ls.get_store()
@@ -290,7 +290,7 @@ def test_channel_enrichment_helper_handles_missing_id_gracefully():
     have legitimately partial data and a brain cache push that 500s on
     one bad row would silently kill the cache for every other row in
     the same heartbeat."""
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     # Channel row with no id at all (impossible from sync_channel_messages

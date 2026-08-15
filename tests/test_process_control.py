@@ -1,4 +1,4 @@
-"""Unit tests for clawmetry/process_control.py + the sync.py kill/pause/resume
+"""Unit tests for clawscope/process_control.py + the sync.py kill/pause/resume
 dispatch wiring.
 
 These tests spawn REAL throwaway child processes (``sleep`` subprocesses) and
@@ -26,7 +26,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import clawmetry.process_control as pc  # noqa: E402
+import clawscope.process_control as pc  # noqa: E402
 
 _POSIX = pc._POSIX
 posix_only = pytest.mark.skipif(not _POSIX, reason="POSIX signals required")

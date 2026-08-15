@@ -24,7 +24,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from clawmetry.query_contract import QUERY_CONTRACT, TRUST_E2E, TRUST_PLAINTEXT, STATUS_LIVE
+from clawscope.query_contract import QUERY_CONTRACT, TRUST_E2E, TRUST_PLAINTEXT, STATUS_LIVE
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -49,8 +49,8 @@ def _fake_encrypt(data: dict, key: str) -> str:
 
 
 def _import_sync():
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as s
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as s
     return s
 
 
@@ -74,7 +74,7 @@ def _patch_dispatch(monkeypatch):
 
 def test_e2e_shapes_never_pushed_without_enc_key(monkeypatch):
     """Hard guard: e2e-classed shapes must not appear in push list when no key."""
-    monkeypatch.setenv("CLAWMETRY_QUERY_CACHE_PUSH", "1")
+    monkeypatch.setenv("CLAWSCOPE_QUERY_CACHE_PUSH", "1")
     s = _patch_dispatch(monkeypatch)
     monkeypatch.setattr(s, "_Q1_LAST_PUSH", {})
 
@@ -93,7 +93,7 @@ def test_e2e_shapes_never_pushed_without_enc_key(monkeypatch):
 # ── Feature flag off by default ──────────────────────────────────────────────
 
 def test_flag_off_returns_empty(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_QUERY_CACHE_PUSH", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_QUERY_CACHE_PUSH", raising=False)
     s = _patch_dispatch(monkeypatch)
     monkeypatch.setattr(s, "encrypt_payload", _fake_encrypt)
     monkeypatch.setattr(s, "_Q1_LAST_PUSH", {})
@@ -103,7 +103,7 @@ def test_flag_off_returns_empty(monkeypatch):
 # ── Cache key pattern ────────────────────────────────────────────────────────
 
 def test_cache_key_follows_q1_pattern(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_QUERY_CACHE_PUSH", "1")
+    monkeypatch.setenv("CLAWSCOPE_QUERY_CACHE_PUSH", "1")
     s = _patch_dispatch(monkeypatch)
     monkeypatch.setattr(s, "encrypt_payload", _fake_encrypt)
     monkeypatch.setattr(s, "_Q1_LAST_PUSH", {})
@@ -120,7 +120,7 @@ def test_cache_key_follows_q1_pattern(monkeypatch):
 # ── Plaintext blobs are unencrypted base64url JSON ───────────────────────────
 
 def test_plaintext_shapes_produce_readable_blobs(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_QUERY_CACHE_PUSH", "1")
+    monkeypatch.setenv("CLAWSCOPE_QUERY_CACHE_PUSH", "1")
     s = _patch_dispatch(monkeypatch)
     monkeypatch.setattr(s, "_Q1_LAST_PUSH", {})
 
@@ -147,7 +147,7 @@ def test_plaintext_shapes_produce_readable_blobs(monkeypatch):
 # ── Required-arg methods are skipped ─────────────────────────────────────────
 
 def test_required_arg_methods_are_not_pushed(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_QUERY_CACHE_PUSH", "1")
+    monkeypatch.setenv("CLAWSCOPE_QUERY_CACHE_PUSH", "1")
     s = _patch_dispatch(monkeypatch)
     monkeypatch.setattr(s, "encrypt_payload", _fake_encrypt)
     monkeypatch.setattr(s, "_Q1_LAST_PUSH", {})
@@ -168,7 +168,7 @@ def test_required_arg_methods_are_not_pushed(monkeypatch):
 # ── Debounce: second call within window returns nothing ──────────────────────
 
 def test_debounce_suppresses_second_call(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_QUERY_CACHE_PUSH", "1")
+    monkeypatch.setenv("CLAWSCOPE_QUERY_CACHE_PUSH", "1")
     s = _patch_dispatch(monkeypatch)
     monkeypatch.setattr(s, "encrypt_payload", _fake_encrypt)
     monkeypatch.setattr(s, "_Q1_LAST_PUSH", {})
@@ -183,8 +183,8 @@ def test_debounce_suppresses_second_call(monkeypatch):
 
 def test_pending_shapes_includes_p4_live_shapes():
     """All live q/1 no-required-arg shapes must appear in _PENDING_SHAPES."""
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as s
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as s
     live_no_required = {
         n for n, spec in QUERY_CONTRACT.items()
         if spec["status"] == STATUS_LIVE

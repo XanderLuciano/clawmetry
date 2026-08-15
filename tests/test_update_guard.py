@@ -1,4 +1,4 @@
-"""Crash-loop rollback guard (clawmetry/update_guard.py).
+"""Crash-loop rollback guard (clawscope/update_guard.py).
 
 perform_self_update ARMS the guard; run_daemon CHECKS it each boot. Three
 rapid boots on a freshly-installed version = boot loop -> pip-roll back to
@@ -14,7 +14,7 @@ import time
 
 
 def _ug(tmp_path, monkeypatch):
-    import clawmetry.update_guard as ug
+    import clawscope.update_guard as ug
     ug = importlib.reload(ug)
     monkeypatch.setattr(ug, "STATE_PATH", tmp_path / "update_state.json")
     monkeypatch.setattr(ug, "ROLLBACK_MARKER", tmp_path / "update_rollback.json")
@@ -111,7 +111,7 @@ def test_perform_self_update_arms_guard(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: _Proc())
     monkeypatch.setattr(
         subprocess, "check_output",
-        lambda *a, **k: b"Name: clawmetry\nVersion: 9.9.9\n",
+        lambda *a, **k: b"Name: clawscope\nVersion: 9.9.9\n",
     )
 
     import routes.meta as meta

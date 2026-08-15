@@ -7,7 +7,7 @@ Surface under test:
   3. query_channel_configs returns the blob; query_channel_config_status
      omits it (cache-safe).
   4. /api/channels/<provider>/status route serves from DuckDB when the
-     ``CLAWMETRY_LOCAL_STORE_READ`` flag is on and tags ``_source:
+     ``CLAWSCOPE_LOCAL_STORE_READ`` flag is on and tags ``_source:
      "local_store"``.
   5. pending_queries dispatcher handles ``channel_config_upsert`` and
      ``channel_test`` action types end-to-end.
@@ -38,12 +38,12 @@ if _REPO_ROOT not in sys.path:
 @pytest.fixture
 def fresh_store(tmp_path, monkeypatch):
     """Fresh DuckDB store per test. Yields the (reloaded) local_store module."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
 
     yield ls
@@ -57,13 +57,13 @@ def fresh_store(tmp_path, monkeypatch):
 @pytest.fixture
 def app_with_flag(tmp_path, monkeypatch):
     """Flask app with the channels blueprint and the local-store read flag on."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
+    sys.modules.pop("clawscope.local_store", None)
     sys.modules.pop("routes.channels", None)
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.channels as ch
     importlib.reload(ch)
@@ -79,16 +79,16 @@ def app_with_flag(tmp_path, monkeypatch):
 
 @pytest.fixture
 def sync_mod(tmp_path, monkeypatch):
-    """Reload clawmetry.sync against a fresh DuckDB."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    """Reload clawscope.sync against a fresh DuckDB."""
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.local_store as ls
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     yield s, ls
@@ -218,14 +218,14 @@ def test_status_route_unconfigured_provider(app_with_flag):
 
 
 def test_status_route_fallback_when_flag_off(tmp_path, monkeypatch):
-    """With CLAWMETRY_LOCAL_STORE_READ unset, the route degrades to a
+    """With CLAWSCOPE_LOCAL_STORE_READ unset, the route degrades to a
     "fallback" tagged response (no DuckDB read)."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    sys.modules.pop("clawmetry.local_store", None)
+    sys.modules.pop("clawscope.local_store", None)
     sys.modules.pop("routes.channels", None)
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.channels as ch
     importlib.reload(ch)

@@ -39,7 +39,7 @@ FIXTURES = Path(__file__).parent / "fixtures" / "openclaw"
 # ── Pure-function tests for the parser (no DuckDB needed) ──────────────────
 
 def _import_sync():
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     return sync
 
 
@@ -354,11 +354,11 @@ def test_v3_tool_use_result_becomes_tool_result():
 @pytest.fixture
 def isolated_store(tmp_path, monkeypatch):
     """Reload local_store + sync with an isolated DuckDB per test."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    import clawmetry.local_store as ls
-    import clawmetry.sync as sync
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    import clawscope.local_store as ls
+    import clawscope.sync as sync
     importlib.reload(ls)
     importlib.reload(sync)
     yield sync, ls

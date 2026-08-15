@@ -1,13 +1,13 @@
-"""Regression test for the duplicate ``run_daemon`` shadow in clawmetry/sync.py.
+"""Regression test for the duplicate ``run_daemon`` shadow in clawscope/sync.py.
 
-Audit on 2026-05-13 (P0 #2 + P0 #3) found that ``clawmetry/sync.py`` defined
+Audit on 2026-05-13 (P0 #2 + P0 #3) found that ``clawscope/sync.py`` defined
 ``run_daemon`` twice:
 
-- ~line 4641: the LIVE definition that ``python -m clawmetry.sync`` actually
+- ~line 4641: the LIVE definition that ``python -m clawscope.sync`` actually
   executes via the module-level ``if __name__ == "__main__"`` guard.
 - ~line 5281: a 24-line dead SHADOW that overwrote the live name at import
-  time. ``from clawmetry import sync; sync.run_daemon()`` resolved to this
-  shadow, and ``cli.py`` (``clawmetry sync``) called it -- meaning two of the
+  time. ``from clawscope import sync; sync.run_daemon()`` resolved to this
+  shadow, and ``cli.py`` (``clawscope sync``) called it -- meaning two of the
   three ways to run the daemon executed completely different code paths.
 
 The shadow was deleted in PR ``cleanup/delete-duplicate-run-daemon-2026-05-13``.
@@ -23,7 +23,7 @@ def test_run_daemon_resolves_to_live_definition():
     file (the one that acquires the PID lock, starts the relay thread, etc.),
     not a shadow defined later in the file.
     """
-    from clawmetry import sync
+    from clawscope import sync
 
     line = inspect.getsourcelines(sync.run_daemon)[1]
     # Threshold bumped 2026-05-13 (#1135) when the v3 underscore parser
@@ -35,7 +35,7 @@ def test_run_daemon_resolves_to_live_definition():
         f"sync.run_daemon resolves to line {line}, but the live def lives "
         f"near the top of the file. A duplicate def has likely been "
         f"re-introduced further down -- check `grep -n '^def run_daemon' "
-        f"clawmetry/sync.py` and delete the shadow."
+        f"clawscope/sync.py` and delete the shadow."
     )
 
 
@@ -44,7 +44,7 @@ def test_run_daemon_defined_exactly_once():
     and assert there is exactly one occurrence. Catches the regression even if
     someone manages to add a shadow that happens to be picked up first.
     """
-    from clawmetry import sync
+    from clawscope import sync
 
     src_path = inspect.getsourcefile(sync)
     assert src_path is not None

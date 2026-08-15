@@ -21,11 +21,11 @@ from datetime import datetime
 
 from flask import Blueprint, jsonify, request
 
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 
 bp_channels = Blueprint('channels', __name__)
 
-_log = logging.getLogger("clawmetry.routes.channels")
+_log = logging.getLogger("clawscope.routes.channels")
 
 
 # ── Epic #1032 Phase 5: channel-config fast-path (DuckDB) ──────────────────
@@ -36,11 +36,11 @@ _log = logging.getLogger("clawmetry.routes.channels")
 # plaintext.
 
 def _local_store_read_enabled() -> bool:
-    """Backward-compat shim — delegates to ``clawmetry.config``.
+    """Backward-compat shim — delegates to ``clawscope.config``.
 
     Kept so existing call sites (``_channel_config_status_*`` below) don't
     need to touch the import line. The single source of truth for the
-    feature gate now lives in ``clawmetry/config.py``.
+    feature gate now lives in ``clawscope/config.py``.
     """
     return is_local_store_read_enabled()
 
@@ -64,7 +64,7 @@ def _ls_call(method_name, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:
@@ -90,7 +90,7 @@ def _channel_config_status_from_local_store(provider: str):
     if rows is None:
         # Single-process fallback (tests + dev mode).
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_channel_config_status(provider=provider)
         except Exception as e:
@@ -156,7 +156,7 @@ def api_channels_status_all():
     if not _local_store_read_enabled():
         return jsonify({"channels": [], "_source": "fallback"})
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
     except Exception:
         return jsonify({"channels": [], "_source": "fallback"})
     # Issue #1265 + #1256: route through daemon proxy (DuckDB process lock
@@ -528,7 +528,7 @@ def _try_local_store_channel_events(provider, limit):
         if not isinstance(data, dict):
             continue
         # Provider tag is stamped by ``ingest_channel_event``'s data
-        # projection (see clawmetry/local_store.py:1233-1248). Case-fold
+        # projection (see clawscope/local_store.py:1233-1248). Case-fold
         # to defend against legacy producers that wrote mixed case.
         ev_provider = str(data.get("provider") or "").lower().strip()
         if ev_provider != provider_key:
@@ -915,7 +915,7 @@ def api_channel_delivery_health():
 def api_channel_telegram():
     """Parse logs and session transcripts for Telegram message activity.
 
-    Issue #1088 Phase 5 fast-path: when ``CLAWMETRY_LOCAL_STORE_READ=1`` and
+    Issue #1088 Phase 5 fast-path: when ``CLAWSCOPE_LOCAL_STORE_READ=1`` and
     the DuckDB ``channel_messages`` table has Telegram rows, serve from
     there. Falls through to the legacy log-grep path on miss / read flag
     off so the behaviour is bit-identical for existing users."""
@@ -2317,7 +2317,7 @@ def api_channel_googlechat():
 def api_channel_bluebubbles():
     """BlueBubbles channel: try REST API first, fallback to logs.
 
-    Tier-1 #1565: when ``CLAWMETRY_LOCAL_STORE_READ=1`` and the daemon
+    Tier-1 #1565: when ``CLAWSCOPE_LOCAL_STORE_READ=1`` and the daemon
     has already ingested ``~/.openclaw/bluebubbles/*.jsonl`` turns into
     DuckDB (``bluebubbles`` is in ``sync._CHANNEL_DIRS``), serve from
     the unified ``channel_messages`` table first, then fall back to the

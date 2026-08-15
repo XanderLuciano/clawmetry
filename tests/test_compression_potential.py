@@ -8,7 +8,7 @@ content), and the waste summary rolls per-session metrics into fleet figures.
 Also covers _agg_compression (issue #2837 sub-task #1) — the Usage-tab
 endpoint helper that rolls per-session fields into fleet totals.
 """
-import clawmetry.sync as S
+import clawscope.sync as S
 from routes.sessions import _derive_waste_summary
 from routes.usage import _agg_compression
 

@@ -9,7 +9,7 @@ detects the daemon by the actual process.
 import types
 import pytest
 
-import clawmetry.cli as cli
+import clawscope.cli as cli
 
 
 class _Res:

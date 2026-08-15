@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.eval_regression_replay`` — Phase 3 evals (refs #1619).
+"""Tests for ``clawscope.eval_regression_replay`` — Phase 3 evals (refs #1619).
 
 Eight scenarios per the PRD:
   1. find_failed_sessions — picks outcome IN (failed, escalated) + low-score
@@ -8,7 +8,7 @@ Eight scenarios per the PRD:
   5. compare_outcomes — pure-function rules (outcome > score)
   6. persistence — run_regression writes rows to a fake store
   7. API — /api/evals/regression-summary returns the aggregate shape
-  8. CLI — `clawmetry eval --regression` happy path + cost-guarded limit
+  8. CLI — `clawscope eval --regression` happy path + cost-guarded limit
 
 Honours the bug-class gate from feedback_synthetic_tests_missed_real_
 event_shape.md: real OpenClaw v3 event shapes (prompt.submitted with
@@ -30,8 +30,8 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 
-from clawmetry import eval_regression_replay as err  # noqa: E402
-from clawmetry.eval_regression_replay import (  # noqa: E402
+from clawscope import eval_regression_replay as err  # noqa: E402
+from clawscope.eval_regression_replay import (  # noqa: E402
     FailedSession,
     ReplayResult,
     compare_outcomes,
@@ -40,7 +40,7 @@ from clawmetry.eval_regression_replay import (  # noqa: E402
     replay_session,
     run_regression,
 )
-from clawmetry.eval_suite_runner import AgentResponse  # noqa: E402
+from clawscope.eval_suite_runner import AgentResponse  # noqa: E402
 
 
 # ── Fakes ────────────────────────────────────────────────────────────────────
@@ -365,14 +365,14 @@ def test_api_regression_summary_handles_empty_store(monkeypatch):
     assert body["last_run_at"] is None
 
 
-# ── 8. CLI — `clawmetry eval --regression` ──────────────────────────────────
+# ── 8. CLI — `clawscope eval --regression` ──────────────────────────────────
 
 
 def test_cli_regression_invokes_run_regression(monkeypatch, capsys):
     """Drive _cmd_eval through a synthetic argparse namespace; verify the
     cost-guarded limit is respected and the summary prints. We patch the
     runner module to avoid touching DuckDB or HTTP."""
-    from clawmetry import cli, eval_regression_replay as err_mod
+    from clawscope import cli, eval_regression_replay as err_mod
 
     captured = {}
 
@@ -411,7 +411,7 @@ def test_cli_regression_invokes_run_regression(monkeypatch, capsys):
 def test_cli_regression_exit_code_nonzero_on_regression(monkeypatch):
     """A regressed row in the run should make the CLI exit 1 — that's the
     CI-gate contract that mirrors --suite behavior."""
-    from clawmetry import cli, eval_regression_replay as err_mod
+    from clawscope import cli, eval_regression_replay as err_mod
 
     def fake_run(*, window_days, limit, **kwargs):
         run = err_mod.RegressionRun(ran_at=1, window_days=window_days)
@@ -445,12 +445,12 @@ def test_schema_v10_creates_eval_regression_runs_table(tmp_path, monkeypatch):
     and the persist + query methods must round-trip a row. Catches schema
     drift bugs that synthetic _FakeStore tests would miss."""
     db_file = tmp_path / "store.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_file))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_file))
     # Force fresh import so the env var is honoured + reset singletons.
-    for mod in ("clawmetry.local_store",):
+    for mod in ("clawscope.local_store",):
         if mod in sys.modules:
             del sys.modules[mod]
-    from clawmetry import local_store as ls
+    from clawscope import local_store as ls
     assert ls.SCHEMA_VERSION >= 10
     # Patch DB_PATH on the freshly-loaded module — env-var-via-Path() was
     # evaluated at import time so this belt+suspenders ensures the tmp file.

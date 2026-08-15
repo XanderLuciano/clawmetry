@@ -29,9 +29,9 @@ from flask import Flask
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -100,9 +100,9 @@ def test_grace_runtime_is_unlocked(client):
 
 
 def test_free_feature_never_locks_under_enforce(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -120,9 +120,9 @@ def test_free_feature_never_locks_under_enforce(monkeypatch, tmp_path):
 
 
 def test_free_runtime_never_locks_under_enforce(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -142,9 +142,9 @@ def test_free_runtime_never_locks_under_enforce(monkeypatch, tmp_path):
 
 
 def test_paid_runtime_on_enforced_oss_is_locked(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -165,9 +165,9 @@ def test_paid_runtime_on_enforced_oss_is_locked(monkeypatch, tmp_path):
 
 
 def test_starter_feature_reason_names_starter(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -186,9 +186,9 @@ def test_starter_feature_reason_names_starter(monkeypatch, tmp_path):
 
 
 def test_pro_feature_reason_names_pro(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -209,13 +209,13 @@ def test_pro_feature_reason_names_pro(monkeypatch, tmp_path):
 
 
 def test_starter_install_still_locks_pro_feature(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps({"plan": "cloud_starter", "node_limit": 1, "expiry": None})
@@ -248,9 +248,9 @@ def test_starter_install_still_locks_pro_feature(monkeypatch, tmp_path):
 
 
 def test_unknown_feature_id_returns_unlocked(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -276,9 +276,9 @@ def test_unknown_feature_id_returns_unlocked(monkeypatch, tmp_path):
 
 
 def test_never_raises_on_resolution_failure(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -317,9 +317,9 @@ def test_never_raises_on_resolution_failure(monkeypatch, tmp_path):
 
 
 def test_paid_feature_carries_required_tier_payload(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -342,9 +342,9 @@ def test_paid_feature_carries_required_tier_payload(monkeypatch, tmp_path):
 
 
 def test_paid_runtime_carries_required_tier_payload(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -370,9 +370,9 @@ def test_free_feature_required_tier_is_oss(monkeypatch, tmp_path):
     """Free items still surface their required_tier so a frontend can render
     a uniform "Available in <tier>" badge across the catalogue without a
     special case for the free row."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
@@ -397,13 +397,13 @@ def test_starter_install_paid_pro_feature_payload(monkeypatch, tmp_path):
     """When a Starter install hits a Pro-only feature the required_tier still
     reads Pro and ``upgrade_required`` reflects the rank delta from Starter,
     not from OSS."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps({"plan": "cloud_starter", "node_limit": 1, "expiry": None})
@@ -431,9 +431,9 @@ def test_unknown_feature_required_tier_is_none(monkeypatch, tmp_path):
     """Mirrors the ``required-tier`` endpoint's posture: an unknown id maps
     to ``required_tier: null`` with rank ``-1`` and ``upgrade_required: false``
     so a UI can quietly skip the row without rendering a broken badge."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
 

@@ -1,6 +1,6 @@
 """Tests for epic #964 phase 1b — local-store fast path on /api/brain-history.
 
-The fast path is opt-in via CLAWMETRY_LOCAL_STORE_READ=1 so the legacy
+The fast path is opt-in via CLAWSCOPE_LOCAL_STORE_READ=1 so the legacy
 JSONL parser stays the default until ≥80% adoption (epic's gate).
 """
 
@@ -16,12 +16,12 @@ from flask import Flask
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.brain as br
     importlib.reload(br)
@@ -97,14 +97,14 @@ def test_brain_fast_path_falls_back_when_store_empty(app):
 
 
 def test_brain_fast_path_disabled_without_env_flag(tmp_path, monkeypatch):
-    """No CLAWMETRY_LOCAL_STORE_READ → fast path never runs, even with
+    """No CLAWSCOPE_LOCAL_STORE_READ → fast path never runs, even with
     populated store. Defaults to legacy JSONL behavior so existing
     deploys see zero change without explicit opt-in."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.brain as br
     importlib.reload(br)
@@ -191,7 +191,7 @@ def test_api_brain_history_no_cap_for_pro(app, monkeypatch):
 
 
 def test_api_brain_history_hides_daemon_diagnostics(app, monkeypatch):
-    """ClawMetry's own daemon-error tee (agent_id=clawmetry-daemon /
+    """ClawScope's own daemon-error tee (agent_id=clawscope-daemon /
     event_type=daemon.*) must not appear in the Brain conversation feed, or a
     noisy daemon (or a crash loop) buries the user's real agent activity."""
     a, ls = app
@@ -199,7 +199,7 @@ def test_api_brain_history_hides_daemon_diagnostics(app, monkeypatch):
     import datetime as _dt
     now = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     store.ingest({
-        "id": "ev-daemon", "node_id": "n1", "agent_id": "clawmetry-daemon",
+        "id": "ev-daemon", "node_id": "n1", "agent_id": "clawscope-daemon",
         "session_id": "", "event_type": "daemon.error", "ts": now,
         "data": {"message": "Traceback ..."}, "cost_usd": 0.0, "token_count": 0,
     })
@@ -215,5 +215,5 @@ def test_api_brain_history_hides_daemon_diagnostics(app, monkeypatch):
     body = a.test_client().get("/api/brain-history?limit=20").get_json()
     sids = {ev["sessionId"] for ev in body["events"]}
     assert "sess-real" in sids, "real agent activity must show"
-    assert all(ev.get("agentId") != "clawmetry-daemon" for ev in body["events"])
+    assert all(ev.get("agentId") != "clawscope-daemon" for ev in body["events"])
     assert all(not (ev.get("type") or "").upper().startswith("DAEMON.") for ev in body["events"])

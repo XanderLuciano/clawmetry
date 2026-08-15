@@ -1,4 +1,4 @@
-"""Tests for clawmetry/relay.py — node-side WebSocket relay client.
+"""Tests for clawscope/relay.py — node-side WebSocket relay client.
 
 The relay's networking is mocked end-to-end. We're testing the dispatch +
 chunking logic, not the actual websocket-client library.
@@ -49,7 +49,7 @@ def test_start_relay_thread_is_noop():
     every previously-skipped path in one assertion.
     See ``project_relay_transport_decision``.
     """
-    from clawmetry import relay
+    from clawscope import relay
     importlib.reload(relay)
     # No config — always None.
     assert relay.start_relay_thread({}) is None
@@ -63,14 +63,14 @@ def test_start_relay_thread_is_noop():
 def test_handle_query_dispatches_via_local_query(fake_ws, tmp_path, monkeypatch):
     """End-to-end of the dispatch path: relay calls relay_dispatch(),
     chunks the response, sends it back over the (fake) WS."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
-    from clawmetry import relay
+    from clawscope import relay
     importlib.reload(relay)
 
     # Seed one event so the events shape returns something.
@@ -112,7 +112,7 @@ def test_handle_query_dispatches_via_local_query(fake_ws, tmp_path, monkeypatch)
 
 def test_handle_query_chunks_large_results(fake_ws, monkeypatch):
     """Force >100 rows and confirm we send N chunks with final=True only on the last."""
-    from clawmetry import relay
+    from clawscope import relay
     importlib.reload(relay)
 
     # Stub relay_dispatch to return 250 rows.
@@ -134,7 +134,7 @@ def test_handle_query_chunks_large_results(fake_ws, monkeypatch):
 
 
 def test_handle_query_unknown_shape_returns_error(fake_ws):
-    from clawmetry import relay
+    from clawscope import relay
     importlib.reload(relay)
     relay._handle_query(fake_ws, {"id": "q-3", "shape": "drop_table_users", "args": {}})
     p = _send_payloads(fake_ws)
@@ -145,7 +145,7 @@ def test_handle_query_unknown_shape_returns_error(fake_ws):
 
 
 def test_handle_frame_responds_to_ping(fake_ws):
-    from clawmetry import relay
+    from clawscope import relay
     importlib.reload(relay)
     relay._handle_frame(fake_ws, {"type": "ping"})
     p = _send_payloads(fake_ws)
@@ -153,7 +153,7 @@ def test_handle_frame_responds_to_ping(fake_ws):
 
 
 def test_handle_frame_ignores_unknown_types(fake_ws):
-    from clawmetry import relay
+    from clawscope import relay
     importlib.reload(relay)
     relay._handle_frame(fake_ws, {"type": "weather_report"})
     assert fake_ws.send.call_count == 0
@@ -163,7 +163,7 @@ def test_capabilities_match_local_query_shapes():
     """If a new shape is added to routes/local_query._SHAPES, the relay
     must advertise it too — otherwise the cloud thinks the node can't
     serve it."""
-    from clawmetry import relay
+    from clawscope import relay
     import routes.local_query as lq
     importlib.reload(relay)
     importlib.reload(lq)

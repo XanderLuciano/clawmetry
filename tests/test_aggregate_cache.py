@@ -4,10 +4,10 @@ import importlib
 
 
 def _store(tmp_path, monkeypatch, ttl):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.02")
-    monkeypatch.setenv("CLAWMETRY_AGG_CACHE_TTL", ttl)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.02")
+    monkeypatch.setenv("CLAWSCOPE_AGG_CACHE_TTL", ttl)
+    import clawscope.local_store as ls
     ls = importlib.reload(ls)
     ls.invalidate_aggregate_cache()
     return ls, ls.LocalStore(read_only=False)

@@ -40,11 +40,11 @@ def app_with_many_files(tmp_path, monkeypatch):
     """Seed a tmp sessions dir with N .jsonl files (caller supplies N
     via the fixture's ``setup`` helper) and wire dashboard.SESSIONS_DIR
     at it so the JSONL walker reads from our hermetic tree."""
-    # CLAWMETRY_LOCAL_STORE_READ=0 → fast path skipped entirely so the
+    # CLAWSCOPE_LOCAL_STORE_READ=0 → fast path skipped entirely so the
     # JSONL walker is exercised, which is what this test is about.
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
 
     sessions_dir = tmp_path / "sessions"

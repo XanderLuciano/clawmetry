@@ -10,7 +10,7 @@ Two read-only endpoints, both backed by DuckDB through the daemon proxy
   GET /api/tool-policy      — per-agent effective sandbox mode + tool
                               allow/deny, mirrored from
                               ``openclaw sandbox explain --json``
-                              (``clawmetry/sync.py:sync_tool_policy``).
+                              (``clawscope/sync.py:sync_tool_policy``).
   GET /api/approvals-audit  — exec-approval decisions (approved / denied /
                               pending) from the approvals table, summarised
                               into a decision rollup + recent decisions feed.
@@ -36,7 +36,7 @@ def _ls_call(method_name: str, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:
@@ -224,10 +224,10 @@ def api_policy_replay():
 
     Body: ``{policy: {...}, days: int (default 14, max 30),
              limit: int (default 5000, max 10000)}``
-    ``policy`` uses the same shape as ``~/.clawmetry/policies.yml`` rows or
+    ``policy`` uses the same shape as ``~/.clawscope/policies.yml`` rows or
     cloud-builder rows (``tool`` / ``match.command_regex`` / ...).
 
-    Returns the ``clawmetry.approvals.replay_policy`` payload plus
+    Returns the ``clawscope.approvals.replay_policy`` payload plus
     ``days`` + ``since``. Invalid input returns 400 with ``{ok: False}``;
     an empty store returns an honest all-zeros payload, never a 500.
     """
@@ -253,7 +253,7 @@ def api_policy_replay():
     # that scans different event types than the watcher would "predict"
     # pauses the watcher never fires, or miss ones it does).
     try:
-        from clawmetry.approvals import replay_policy, _TOOL_EVENT_TYPES
+        from clawscope.approvals import replay_policy, _TOOL_EVENT_TYPES
     except Exception as e:
         return jsonify({"ok": False, "error": f"approvals engine unavailable: {e}"}), 500
     rows: list[dict] = []

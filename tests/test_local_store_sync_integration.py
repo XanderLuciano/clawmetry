@@ -18,11 +18,11 @@ import pytest
 @pytest.fixture
 def sync_with_isolated_store(tmp_path, monkeypatch):
     """Reload sync + local_store with an isolated DB per test."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    import clawmetry.local_store as ls
-    import clawmetry.sync as sync
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    import clawscope.local_store as ls
+    import clawscope.sync as sync
     importlib.reload(ls)
     # sync.py grabs local_store via a local import inside the helper, so a
     # plain reload of sync isn't strictly required — but reloading both keeps
@@ -343,7 +343,7 @@ def test_extract_cost_tokens_model_unit():
     """Direct unit test for the extractor — covers the field-name edge cases
     (totalTokens vs total_tokens, cost dict vs scalar, missing message).
     """
-    from clawmetry import sync as _sync
+    from clawscope import sync as _sync
 
     # OpenClaw real shape
     c, t, m = _sync._extract_cost_tokens_model({

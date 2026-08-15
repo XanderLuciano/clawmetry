@@ -24,7 +24,7 @@ Endpoints
                                          queue).
 
 The nightly cron lives in ``sample_yesterday_for_review`` and is invoked
-from a daemon background thread in ``clawmetry/sync.py``.
+from a daemon background thread in ``clawscope/sync.py``.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ _VALID_STATUSES = frozenset({
 # Default sample size per agent per day. Tunable via env so heavy installs
 # can dial it up to 25 without a code change; light installs can drop it
 # to 5 to avoid review fatigue.
-DEFAULT_SAMPLE_SIZE = int(os.environ.get("CLAWMETRY_REVIEW_SAMPLE_SIZE", "10"))
+DEFAULT_SAMPLE_SIZE = int(os.environ.get("CLAWSCOPE_REVIEW_SAMPLE_SIZE", "10"))
 
 
 def _store_call(method_name, **kwargs):
@@ -60,7 +60,7 @@ def _store_call(method_name, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         # read_only=True so a NON-daemon process (the dashboard) never grabs
         # the DuckDB writer lock and starves the sync daemon — that steals the
         # writer during a daemon-restart window and blanks every snapshot read

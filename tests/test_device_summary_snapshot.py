@@ -1,4 +1,4 @@
-"""Tests for the snapshot `deviceSummary` slice (clawmetry/sync.py).
+"""Tests for the snapshot `deviceSummary` slice (clawscope/sync.py).
 
 The WiFi hardware companion decrypts the cloud snapshot and reads this one
 small slice. It must:
@@ -18,15 +18,15 @@ import pytest
 
 @pytest.fixture
 def sync_with_store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     ls.mark_writer_owner()  # own the writer so the tmp store opens in-process
 
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     importlib.reload(sync)
     yield sync, ls
     try:
@@ -119,7 +119,7 @@ def test_session_titles_ride_encrypted_summary_not_uuid(sync_with_store):
         "session_id": "claude_code:e149acae-8789-4f61-b365-3b356bf07f88",
         "agent_type": "claude_code",
         "status": "ended",
-        "title": "read flywheel.md && ../clawmetry-cloud/flywheel.md",
+        "title": "read flywheel.md && ../clawscope-cloud/flywheel.md",
         "started_at": "2026-06-08T09:00:00+00:00",
         "last_active_at": "2026-06-08T11:00:00+00:00",
     })
@@ -140,7 +140,7 @@ def test_session_titles_ride_encrypted_summary_not_uuid(sync_with_store):
     assert isinstance(titles, dict) and titles, s
     # keyed by the BARE id (post-':'), value is the human title, never the uuid
     assert titles.get("e149acae-8789-4f61-b365-3b356bf07f88") == \
-        "read flywheel.md && ../clawmetry-cloud/flywheel.md"
+        "read flywheel.md && ../clawscope-cloud/flywheel.md"
     assert titles.get("e0dbf7e3-2301-4abc-9def-000000000000") == \
         "what does github sponsoring mean??"
     # the prefixed form is NOT a key (firmware looks up the bare device-agent id)

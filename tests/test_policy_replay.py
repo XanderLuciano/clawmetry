@@ -3,7 +3,7 @@
 Two features adopted from the agent-guardrail tools' playbook (CrabTrap's
 "replay the audit log against a candidate policy" eval loop):
 
-  1. ``clawmetry.approvals.replay_policy`` — a PURE function that replays a
+  1. ``clawscope.approvals.replay_policy`` — a PURE function that replays a
      candidate policy over historical events-table rows and reports what it
      WOULD have paused (counts, per-runtime / per-tool buckets, samples).
      Exposed at ``POST /api/policy/replay`` (routes/policy.py).
@@ -34,7 +34,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from clawmetry import approvals
+from clawscope import approvals
 
 
 # ── helpers ───────────────────────────────────────────────────────────────
@@ -223,7 +223,7 @@ def test_watcher_queries_tool_call_event_type(monkeypatch):
             seen.append(event_type)
             return []
 
-    import clawmetry.local_store as _ls
+    import clawscope.local_store as _ls
     monkeypatch.setattr(_ls, "get_store", lambda *a, **k: _QStub())
     approvals._query_new_events(None, 10)
     assert set(seen) == {"message", "assistant", "tool_call"}
@@ -254,7 +254,7 @@ def monitor_env(monkeypatch):
     monkeypatch.setattr(
         approvals, "_kill_session",
         lambda *a, **k: pytest.fail("monitor mode must never kill a session"))
-    import clawmetry.local_store as _ls
+    import clawscope.local_store as _ls
     monkeypatch.setattr(_ls, "get_store", lambda *a, **k: store)
     return store
 

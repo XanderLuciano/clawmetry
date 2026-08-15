@@ -38,13 +38,13 @@ from flask import Flask
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir so no
-    real ~/.clawmetry/license.key or cloud_plan.json leaks in. Enforcement off
+    real ~/.clawscope/license.key or cloud_plan.json leaks in. Enforcement off
     by default (grace mode) -- ``feature_catalog_at`` is independent of either
     knob, so the fixture only needs to make sure the live resolver does not
     surprise the test."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -229,7 +229,7 @@ def test_helper_ignores_grace_mode(ent, monkeypatch):
     surface must still report locked rows for tiers below the feature's
     minimum (otherwise the helper would be useless when the resolver is
     in grace -- which is the default state today)."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     ent.invalidate()
     rows = {r["id"]: r for r in ent.feature_catalog_at(ent.TIER_OSS)}
     enterprise_fid = next(iter(ent.ENTERPRISE_FEATURES))
@@ -241,8 +241,8 @@ def test_helper_ignores_cloud_plan_cache(ent, monkeypatch, tmp_path):
     """The what-if rows must not be coloured by a cached cloud plan: a
     Pro license in the cache must not flip the OSS catalogue's locked
     set."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro"}))
     ent.invalidate()

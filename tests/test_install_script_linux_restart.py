@@ -5,7 +5,7 @@ stale-venv-after-upgrade bug for macOS but left ~half the install base
 (Linux + WSL) silently broken. This test pins the three added code paths so
 they don't regress:
 
-1. Linux systemd --user restart of `clawmetry-sync.service`.
+1. Linux systemd --user restart of `clawscope-sync.service`.
 2. WSL detection via `/proc/version` + manual-restart hint.
 3. Generic Linux fallback hint when no systemd unit is registered.
 
@@ -42,25 +42,25 @@ def test_install_sh_syntax_is_valid() -> None:
 
 
 def test_linux_branch_restarts_systemd_unit() -> None:
-    """The Linux branch must attempt to restart the clawmetry-sync unit, in the
+    """The Linux branch must attempt to restart the clawscope-sync unit, in the
     right scope: a SYSTEM service for root (no --user D-Bus session over SSH),
     the --user service otherwise. Both use --no-block so install.sh doesn't
     stall on daemon startup (#1215)."""
     body = _read_install_sh()
     assert 'if [ "$OS" = "Linux" ]; then' in body, "Linux branch missing"
-    # The systemd unit name is fixed by clawmetry/cli.py::_register_systemd
-    # ("clawmetry-sync"). Don't let install.sh drift from that.
-    assert "clawmetry-sync.service" in body, (
-        "install.sh must reference clawmetry-sync.service "
-        "(see clawmetry/cli.py::_register_systemd)"
+    # The systemd unit name is fixed by clawscope/cli.py::_register_systemd
+    # ("clawscope-sync"). Don't let install.sh drift from that.
+    assert "clawscope-sync.service" in body, (
+        "install.sh must reference clawscope-sync.service "
+        "(see clawscope/cli.py::_register_systemd)"
     )
     assert "systemctl --user" in body, "must handle the --user service (non-root)"
     assert "list-unit-files" in body, (
         "must check the unit is installed before restart"
     )
     # --user service restart (non-root) and a root/system branch, both non-blocking.
-    assert "systemctl --user restart --no-block clawmetry-sync.service" in body
-    assert 'id -u' in body and "systemctl restart --no-block clawmetry-sync.service" in body, (
+    assert "systemctl --user restart --no-block clawscope-sync.service" in body
+    assert 'id -u' in body and "systemctl restart --no-block clawscope-sync.service" in body, (
         "must restart the SYSTEM service for root (see _register_systemd root branch)"
     )
 
@@ -78,7 +78,7 @@ def test_generic_linux_fallback_hint() -> None:
     """When no systemd unit is found, print a manual-restart hint."""
     body = _read_install_sh()
     # Both WSL and generic-Linux fall through to the same pkill hint.
-    assert "pkill -f clawmetry" in body, "manual restart hint missing"
+    assert "pkill -f clawscope" in body, "manual restart hint missing"
     assert "no systemd user unit found" in body, (
         "generic Linux fallback hint missing"
     )
@@ -100,4 +100,4 @@ def test_darwin_no_plist_prints_manual_hint() -> None:
     assert "_DARWIN_PLIST_FOUND" in body
     # Hint text should match the Linux branch so users see one consistent
     # instruction across platforms.
-    assert "pkill -f clawmetry && nohup clawmetry &" in body
+    assert "pkill -f clawscope && nohup clawscope &" in body

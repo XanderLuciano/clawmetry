@@ -34,9 +34,9 @@ def isolated(tmp_path, monkeypatch):
     isolated tmp DuckDB and a tmp OpenClaw home. Yields a bundle with
     the freshly-loaded modules + the runs dir for fixture writes."""
     db_path = tmp_path / "clawmetry.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     # Pin OPENCLAW_HOME so _cron_run_dirs (in sync.py) + _resolve_cron_runs_jsonl
     # (in routes.crons) discover OUR fake tree, not the developer laptop's
     # real ~/.openclaw.
@@ -44,16 +44,16 @@ def isolated(tmp_path, monkeypatch):
     runs_dir = fake_home / "cron" / "runs"
     runs_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("OPENCLAW_HOME", str(fake_home))
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(fake_home))
-    # The legacy CLAWMETRY_LOCAL_STORE_READ gate doesn't apply to the new
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(fake_home))
+    # The legacy CLAWSCOPE_LOCAL_STORE_READ gate doesn't apply to the new
     # endpoint (it always reads from DuckDB first), but the unrelated
     # ``_try_local_store_cron_runs`` fast path consults it — set 0 so we
     # don't accidentally serve old data from the events table.
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     importlib.reload(sync)
     import routes.crons as cr
     importlib.reload(cr)
@@ -221,14 +221,14 @@ class TestSyncCronRunsIngest:
         assert sorted(r["id"] for r in rows) == ["ok-1", "ok-2", "ok-3"]
 
     def test_missing_runs_dir_returns_zero(self, tmp_path, monkeypatch):
-        """No JSONLs → zero rows, no exception. ClawMetry must work on
+        """No JSONLs → zero rows, no exception. ClawScope must work on
         a fresh install where the OpenClaw cron writer hasn't run yet."""
-        monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH",
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH",
                            str(tmp_path / "clawmetry.duckdb"))
         monkeypatch.setenv("OPENCLAW_HOME", str(tmp_path / "nothing-here"))
-        monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(tmp_path / "nothing-here"))
-        import clawmetry.local_store as ls
-        import clawmetry.sync as sync
+        monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(tmp_path / "nothing-here"))
+        import clawscope.local_store as ls
+        import clawscope.sync as sync
         importlib.reload(ls)
         importlib.reload(sync)
         try:

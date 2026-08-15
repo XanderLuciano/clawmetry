@@ -5,7 +5,7 @@ Mirrors the pattern used by ``test_crons_local_store.py`` and
 ``test_brain_cache_push.py``:
 
   * Schema + ingest/query/update helpers live on ``LocalStore``.
-  * ``CLAWMETRY_LOCAL_STORE_READ=1`` + populated ``approvals`` table →
+  * ``CLAWSCOPE_LOCAL_STORE_READ=1`` + populated ``approvals`` table →
     ``/api/nemoclaw/pending-approvals`` serves from DuckDB and tags
     ``_source: local_store``. Flag unset → fast path skipped, legacy
     ``openshell draft get`` CLI path runs (here: returns the
@@ -43,15 +43,15 @@ def _build_app(tmp_path, monkeypatch, *, enable_fast_path: bool):
     constants pick up the env var), then ``routes.nemoclaw`` so its lazy
     imports resolve against the freshly-loaded store.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     if enable_fast_path:
-        monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     else:
-        monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.nemoclaw as nm
     importlib.reload(nm)
@@ -73,7 +73,7 @@ def fast_path_app(tmp_path, monkeypatch):
 
 @pytest.fixture
 def no_flag_app(tmp_path, monkeypatch):
-    """Same shape as fast_path_app but with CLAWMETRY_LOCAL_STORE_READ unset.
+    """Same shape as fast_path_app but with CLAWSCOPE_LOCAL_STORE_READ unset.
     Used by the negative test that asserts the env gate is honoured."""
     app, ls, nm = _build_app(tmp_path, monkeypatch, enable_fast_path=False)
     yield app, ls, nm
@@ -134,7 +134,7 @@ def test_query_approvals_returns_seeded_rows(fast_path_app):
 
 # ── 2. route: pending-approvals is now a Pro 402 stub ──────────────────────
 #
-# The HTTP endpoint moved to clawmetry-pro; vanilla OSS serves the 402
+# The HTTP endpoint moved to clawscope-pro; vanilla OSS serves the 402
 # upgrade stub regardless of the local-store fast-path flag or seeded rows.
 # The LocalStore + sync helpers that fed the old route (query_approvals,
 # update_approval_decision, _build_approvals_cache_pushes,
@@ -166,7 +166,7 @@ def test_pending_approvals_returns_402_with_rows(fast_path_app):
 
 
 def test_pending_approvals_returns_402_flag_off(no_flag_app):
-    """CLAWMETRY_LOCAL_STORE_READ unset: the route is a Pro stub either way."""
+    """CLAWSCOPE_LOCAL_STORE_READ unset: the route is a Pro stub either way."""
     _app, ls, _nm = no_flag_app
     _seed_two_pending(ls.get_store())
 
@@ -222,7 +222,7 @@ def test_build_approvals_cache_pushes_round_trip(fast_path_app):
     keyed by ``approvals:{owner_hash}:queue`` with a ttl_s of 60 (acceptance:
     cloud inbox within 2s, so short TTL keeps it fresh)."""
     _app, ls, _nm = fast_path_app
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     api_key = "cm_test_token_approvals"
@@ -262,7 +262,7 @@ def test_build_approvals_cache_pushes_round_trip(fast_path_app):
 def test_build_approvals_cache_pushes_empty_store_returns_empty(fast_path_app):
     """No pending approvals → no push (empty inbox renders empty in cloud)."""
     _app, _ls, _nm = fast_path_app
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
     config = {
         "node_id":        "node-empty",
@@ -276,7 +276,7 @@ def test_build_approvals_cache_pushes_empty_store_returns_empty(fast_path_app):
 def test_build_approvals_cache_pushes_no_encryption_key_no_push(fast_path_app):
     """No encryption key → never push (we'd leak plaintext otherwise)."""
     _app, ls, _nm = fast_path_app
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
     api_key = "cm_test_token_nokey"
     _seed_two_pending(ls.get_store(), owner_hash=s._owner_hash_for_token(api_key))
@@ -297,7 +297,7 @@ def test_dispatch_pending_queries_applies_approval_decision(fast_path_app):
     local DuckDB row through ``update_approval_decision`` — and crucially,
     NOT trigger the read-query dispatch path (no /ingest/cache POST)."""
     _app, ls, _nm = fast_path_app
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
     api_key = "cm_test_token_relay"
     owner_hash = s._owner_hash_for_token(api_key)
@@ -317,7 +317,7 @@ def test_dispatch_pending_queries_applies_approval_decision(fast_path_app):
         cache_post_calls.append(path)
         return None
 
-    import clawmetry.sync as sync_mod
+    import clawscope.sync as sync_mod
     orig_post = sync_mod._post
     sync_mod._post = fake_post
     try:
@@ -349,10 +349,10 @@ def test_dispatch_pending_queries_applies_approval_decision(fast_path_app):
 # ── 9. issue #1328: Cloud-Pro upsell CTA flag on the queue response ────────
 #
 # The ``pro_gated_upsell`` / ``pending_count`` CTA annotation lived on the
-# ``/api/nemoclaw/pending-approvals`` HTTP route, which moved to clawmetry-pro
+# ``/api/nemoclaw/pending-approvals`` HTTP route, which moved to clawscope-pro
 # alongside the rest of NeMo governance. In vanilla OSS the route is a 402
 # stub (covered by sections 2-4 above), so the route-level upsell assertions
-# no longer apply here — they live in clawmetry-pro's test suite. The
+# no longer apply here — they live in clawscope-pro's test suite. The
 # LocalStore + sync queue-relay coverage (sections 1, 5-8) is unaffected.
 
 
@@ -360,7 +360,7 @@ def test_dispatch_pending_queries_approval_decision_missing_id_is_noop(fast_path
     """A malformed approval_decision entry (no id) must NOT crash dispatch
     and must NOT touch the store."""
     _app, ls, _nm = fast_path_app
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
     api_key = "cm_test_token_bad"
     owner_hash = s._owner_hash_for_token(api_key)

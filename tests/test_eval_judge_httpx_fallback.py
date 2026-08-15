@@ -1,7 +1,7 @@
 """The evals judge must work without httpx (a non-dependency).
 
 Burned 2026-06-06: `_call_judge` hard-imported `httpx` to route through the
-cost interceptor, but httpx is NOT a clawmetry dependency, so on the daemon's
+cost interceptor, but httpx is NOT a clawscope dependency, so on the daemon's
 own venv every judge call died with "No module named 'httpx'" and no session
 was ever scored. The judge now prefers httpx (cost tracking) and falls back to
 stdlib urllib.
@@ -9,7 +9,7 @@ stdlib urllib.
 import json
 import sys
 
-import clawmetry.eval_runner as er
+import clawscope.eval_runner as er
 
 
 class _Resp:

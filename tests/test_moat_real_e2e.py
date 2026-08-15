@@ -25,7 +25,7 @@ Pipeline (everything real except the cloud POST, mocked):
 
     openclaw gateway (subprocess, hermetic OPENCLAW_HOME)
       + openclaw agent --local --message …       -> <sid>.jsonl
-        -> clawmetry.sync.sync_sessions_recent   -> DuckDB events table
+        -> clawscope.sync.sync_sessions_recent   -> DuckDB events table
           -> /api/overview /api/channels /api/crons /api/system-health
              /api/sessions /api/transcript /api/usage /api/brain-history
              /api/flow
@@ -80,7 +80,7 @@ OPENCLAW_BIN = _find_openclaw_binary()
 # so external-contributor PRs cannot satisfy this. Skip the whole module
 # with a clear reason so contributor CI stays green.
 REQUIRED_LLM_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_API_KEY")
-_FAKE_LLM_KEY_MARKERS = ("fake-clawmetry", "sk-ant-fake", "sk-fake")
+_FAKE_LLM_KEY_MARKERS = ("fake-clawscope", "sk-ant-fake", "sk-fake")
 
 
 def _have_real_llm_key() -> bool:
@@ -212,9 +212,9 @@ def _send_message(home: str, message: str) -> subprocess.CompletedProcess:
     os.makedirs(state_dir, exist_ok=True)
     env = {**os.environ}
     for k, fake in (
-        ("OPENAI_API_KEY", "sk-fake-clawmetry-moat-real-e2e"),
-        ("ANTHROPIC_API_KEY", "sk-ant-fake-clawmetry-moat-real-e2e"),
-        ("GEMINI_API_KEY", "fake-clawmetry-moat-real-e2e"),
+        ("OPENAI_API_KEY", "sk-fake-clawscope-moat-real-e2e"),
+        ("ANTHROPIC_API_KEY", "sk-ant-fake-clawscope-moat-real-e2e"),
+        ("GEMINI_API_KEY", "fake-clawscope-moat-real-e2e"),
     ):
         env.setdefault(k, fake)
     env["OPENCLAW_HOME"] = home
@@ -339,16 +339,16 @@ def live(tmp_path, monkeypatch):
 
     # 3) Daemon + Flask
     db_path = tmp_path / "clawmetry.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     monkeypatch.setenv("OPENCLAW_HOME", str(home))
     monkeypatch.setenv("OPENCLAW_SESSIONS_DIR", sessions_dir)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as sync_mod
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     import routes.local_query as lq
     importlib.reload(lq)

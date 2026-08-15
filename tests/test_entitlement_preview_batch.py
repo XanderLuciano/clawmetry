@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.entitlements.preview_batch`` +
+"""Tests for ``clawscope.entitlements.preview_batch`` +
 ``GET /api/entitlement/preview-batch``.
 
 Plural sibling of :func:`preview`. Where the singular helper answers
@@ -39,9 +39,9 @@ def ent(monkeypatch, tmp_path):
     # preview_batch() is grace-independent -- every row renders enforced
     # limits -- but match every other entitlement fixture in the suite so
     # the test env stays identical.
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -170,7 +170,7 @@ def test_every_row_is_not_grace(ent, monkeypatch):
     # purpose of a preview ("show concrete numbers"). Force grace ON in
     # the environment and verify every batch row still renders enforced
     # limits.
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     for row in ent.preview_batch():
         assert row["grace"] is False
         assert row["enforced"] is True
@@ -342,7 +342,7 @@ def test_api_resolver_failure_returns_grace_envelope(monkeypatch, client):
     # Mirror the never-5xx posture: if the resolver raises the wrapper
     # short-circuits to the grace envelope with an empty tiers list so
     # the pricing-page UI keeps rendering instead of breaking.
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     def boom(*_, **__):
         raise RuntimeError("synthetic resolver failure")

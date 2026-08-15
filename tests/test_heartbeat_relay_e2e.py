@@ -22,7 +22,7 @@ Pipeline under test (5 steps from the issue):
 This test is **fully self-contained**: no live daemon, no real network, no
 cloud Flask app required. Strategy:
 
-* Engineer 11 (cloud) is shipping ``clawmetry-cloud/routes/heartbeat_relay.py``
+* Engineer 11 (cloud) is shipping ``clawscope-cloud/routes/heartbeat_relay.py``
   with the wire contract above — it is not yet in the cloud repo as of
   2026-05-12. To unblock our E2E test we re-implement a **minimal,
   contract-faithful** mock cloud blueprint inline (`_make_mock_cloud_bp`).
@@ -56,7 +56,7 @@ PR body so Engineer 11 / 12 can converge with us):
 * The ``/ingest/cache`` 204-on-success contract is followed.
 * Auth (``cm_xxx`` Bearer + ``node_id`` ownership) is *not* exercised by
   this test — we set tokens in headers but the mock skips validation. The
-  cloud-side auth tests will live in clawmetry-cloud's own suite.
+  cloud-side auth tests will live in clawscope-cloud's own suite.
 
 Run:
     python3 -m pytest tests/test_heartbeat_relay_e2e.py -q
@@ -297,7 +297,7 @@ def _daemon_drain_pending(client, *, node_id: str, api_key: str,
     ``send_heartbeat`` extension is expected to do this same orchestration —
     keep this in lock-step when their PR lands.
     """
-    from clawmetry.sync import encrypt_payload
+    from clawscope.sync import encrypt_payload
 
     headers = {"Authorization": f"Bearer {api_key}"}
     hb_body = {
@@ -356,17 +356,17 @@ def relay_env(tmp_path, monkeypatch):
       * ``api_key``   — API_KEY
     """
     db_path = tmp_path / "relay_e2e.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     # Make sure the daemon-proxy fast path doesn't try to reach a real
-    # local_server (no `~/.clawmetry/local_query.json`); _proxy_dispatch
+    # local_server (no `~/.clawscope/local_query.json`); _proxy_dispatch
     # falls through cleanly to direct DuckDB.
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     importlib.reload(sync)
     import routes.local_query as lq
     importlib.reload(lq)

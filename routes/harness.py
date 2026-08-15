@@ -3,7 +3,7 @@
 Two read-only endpoints back the "Harness" tab:
 
 * ``GET /api/harness/templates`` — the registered harness templates
-  (``{runtime: template}``). OSS ships openclaw + nemoclaw; clawmetry-pro
+  (``{runtime: template}``). OSS ships openclaw + nemoclaw; clawscope-pro
   registers its 10 closed templates through the plugin seam, so this endpoint
   returns exactly what the running node is entitled to render.
 * ``GET /api/harness/data?runtime=<rt>`` — the per-runtime data blob the
@@ -18,12 +18,12 @@ import logging
 
 from flask import Blueprint, jsonify, request
 
-logger = logging.getLogger("clawmetry.routes.harness")
+logger = logging.getLogger("clawscope.routes.harness")
 
 bp_harness = Blueprint("harness", __name__)
 
 # Session-id prefix → runtime. Mirrors ``_NON_OPENCLAW_RUNTIME_PREFIXES`` in
-# clawmetry/local_store.py (agent_type is always "openclaw"; the runtime is the
+# clawscope/local_store.py (agent_type is always "openclaw"; the runtime is the
 # session_id prefix). nemoclaw is a free OpenClaw wrapper that tags its sessions
 # with a ``nemoclaw:`` prefix; everything without a known prefix is OpenClaw.
 _NON_OPENCLAW_PREFIXES = frozenset({
@@ -56,7 +56,7 @@ def _num(v) -> float:
 def http_harness_templates():
     """Registered harness templates the node is entitled to render."""
     try:
-        from clawmetry import harness_templates as _ht
+        from clawscope import harness_templates as _ht
         tmpls = _ht.all_templates()
         return jsonify({"templates": tmpls, "runtimes": sorted(tmpls.keys())})
     except Exception as exc:  # never crash the tab

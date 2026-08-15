@@ -23,9 +23,9 @@ import pytest
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -149,7 +149,7 @@ def test_grace_locks_nothing(ent):
 
 
 def test_enforce_oss_locks_every_paid_feature(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     catalog = ent.feature_catalog()
     by_id = {row["id"]: row for row in catalog}
@@ -163,8 +163,8 @@ def test_enforce_oss_locks_every_paid_feature(ent, monkeypatch):
 
 
 def test_enforce_cloud_pro_unlocks_paid_but_not_enterprise(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro"}))
     ent.invalidate()
@@ -209,13 +209,13 @@ def test_catalog_alias_flag_false_for_canonical_keys(ent):
 def test_catalog_alias_keys_live_inside_pro_only(ent):
     """Every alias key must exist in PRO_ONLY_FEATURES — otherwise the flag
     advertises a row that ``allows_feature`` won't actually unlock."""
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
     assert e._ALIAS_FEATURES.issubset(e.PRO_ONLY_FEATURES)
 
 
 def test_enforce_enterprise_unlocks_everything_paid(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "enterprise"}))
     ent.invalidate()

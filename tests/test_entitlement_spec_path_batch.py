@@ -62,9 +62,9 @@ _ENVELOPE_KEYS = {
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -223,7 +223,7 @@ def test_feature_helper_grace_and_enforce_yield_identical_output(
     grace = ent.feature_spec_path_batch(
         ent.TIER_OSS, ent.TIER_ENTERPRISE, feats
     )
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     enforced = ent.feature_spec_path_batch(
         ent.TIER_OSS, ent.TIER_ENTERPRISE, feats
@@ -362,7 +362,7 @@ def test_runtime_helper_grace_and_enforce_yield_identical_output(
     grace = ent.runtime_spec_path_batch(
         ent.TIER_OSS, ent.TIER_ENTERPRISE, rts
     )
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     enforced = ent.runtime_spec_path_batch(
         ent.TIER_OSS, ent.TIER_ENTERPRISE, rts

@@ -1,6 +1,6 @@
-"""Tests for the `clawmetry runtimes` CLI subcommand.
+"""Tests for the `clawscope runtimes` CLI subcommand.
 
-The subcommand is a thin read of clawmetry.entitlements.runtime_catalog() and
+The subcommand is a thin read of clawscope.entitlements.runtime_catalog() and
 must never crash — even when the entitlement read itself fails. These tests
 cover the human table, --json, the locked-row CTA, and the OSS-free fallback.
 """
@@ -19,15 +19,15 @@ def cli_mod(monkeypatch, tmp_path):
     that happens to live on the host."""
     import importlib
 
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
 
-    import clawmetry.entitlements as ent
+    import clawscope.entitlements as ent
 
     importlib.reload(ent)
     ent.invalidate()
 
-    import clawmetry.cli as cli  # imported after entitlements is rebuilt
+    import clawscope.cli as cli  # imported after entitlements is rebuilt
 
     yield cli
     ent.invalidate()
@@ -38,11 +38,11 @@ def _ns(**kw) -> argparse.Namespace:
 
 
 def test_runtimes_table_lists_every_known_runtime(cli_mod, capsys):
-    import clawmetry.entitlements as ent
+    import clawscope.entitlements as ent
 
     cli_mod._cmd_runtimes(_ns(as_json=False))
     out = capsys.readouterr().out
-    assert "ClawMetry Runtimes" in out
+    assert "ClawScope Runtimes" in out
     # Every runtime in the catalogue surfaces — no silent drops.
     for rt in ent.ALL_RUNTIMES:
         assert rt in out, rt
@@ -52,7 +52,7 @@ def test_runtimes_table_lists_every_known_runtime(cli_mod, capsys):
 
 
 def test_runtimes_json_is_machine_readable(cli_mod, capsys):
-    import clawmetry.entitlements as ent
+    import clawscope.entitlements as ent
 
     cli_mod._cmd_runtimes(_ns(as_json=True))
     out = capsys.readouterr().out.strip()
@@ -67,15 +67,15 @@ def test_runtimes_json_is_machine_readable(cli_mod, capsys):
 
 
 def test_runtimes_enforced_oss_shows_paid_runtimes_locked(cli_mod, capsys, monkeypatch):
-    import clawmetry.entitlements as ent
+    import clawscope.entitlements as ent
 
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     cli_mod._cmd_runtimes(_ns(as_json=False))
     out = capsys.readouterr().out
     assert "Enforcement: on" in out
     # The CTA fires only when at least one row is locked.
-    assert "clawmetry license activate <KEY>" in out
+    assert "clawscope license activate <KEY>" in out
     # Free runtimes never lock.
     for rt in ent.FREE_RUNTIMES:
         # Find the line for this id and confirm it is marked available.
@@ -85,7 +85,7 @@ def test_runtimes_enforced_oss_shows_paid_runtimes_locked(cli_mod, capsys, monke
 
 def test_runtimes_falls_back_when_catalog_errors(cli_mod, capsys, monkeypatch):
     """A poisoned runtime_catalog() must not crash the CLI."""
-    import clawmetry.entitlements as ent
+    import clawscope.entitlements as ent
 
     def _boom():
         raise RuntimeError("synthetic catalog failure")
@@ -107,7 +107,7 @@ def test_runtimes_subcommand_is_registered():
     from the CLI entry point."""
     import inspect
 
-    import clawmetry.cli as cli
+    import clawscope.cli as cli
 
     src = inspect.getsource(cli.main)
     assert '"runtimes"' in src

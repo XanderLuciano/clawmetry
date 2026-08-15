@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.entitlements.upgrade_path`` +
+"""Tests for ``clawscope.entitlements.upgrade_path`` +
 ``GET /api/entitlement/upgrade-path``.
 
 Where :func:`tier_unlocks` answers "what does tier X unlock vs the tier
@@ -20,9 +20,9 @@ from flask import Flask
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()

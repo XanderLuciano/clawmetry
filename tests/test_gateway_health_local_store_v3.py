@@ -2,7 +2,7 @@
 
 ``routes/health.py:_try_local_store_gateway_health`` reads the most-recent
 ``gateway.metric`` event the sync daemon has already captured to DuckDB
-(see ``clawmetry/sync.py::capture_gateway_metric`` — runs every 30s when
+(see ``clawscope/sync.py::capture_gateway_metric`` — runs every 30s when
 the daemon is up) instead of re-running the psutil/ps live probe on every
 poll.
 
@@ -32,7 +32,7 @@ This file seeds DuckDB ``gateway.metric`` events via ``LocalStore.ingest``
 4. Empty events table → helper returns ``None`` (NOT a populated zero
    shell) so the route falls back to the live probe which can still
    correctly report ``not_running`` from the missing PID file.
-5. Env gate honoured — with ``CLAWMETRY_LOCAL_STORE_READ=0`` the route
+5. Env gate honoured — with ``CLAWSCOPE_LOCAL_STORE_READ=0`` the route
    handler MUST NOT take the fast path even if a fresh DuckDB sample
    exists.
 """
@@ -67,7 +67,7 @@ def _ingest_gateway_metric(
     ts: str | None = None,
 ):
     """Helper: ingest one ``gateway.metric`` event in the shape
-    ``clawmetry/sync.py::capture_gateway_metric`` writes."""
+    ``clawscope/sync.py::capture_gateway_metric`` writes."""
     store.ingest({
         "id":         f"gm-{uuid.uuid4().hex[:12]}",
         "node_id":    "node-test",
@@ -86,11 +86,11 @@ def _ingest_gateway_metric(
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -98,7 +98,7 @@ def app(tmp_path, monkeypatch):
     importlib.reload(health_mod)
 
     # Isolate from a contributor's running daemon: without this, ``_ls_call``
-    # proxies through ``~/.clawmetry/local_query.json`` and the daemon
+    # proxies through ``~/.clawscope/local_query.json`` and the daemon
     # queries its OWN production DuckDB instead of our tmp_path fixture.
     monkeypatch.setattr(lq, "_read_discovery", lambda: None)
 
@@ -203,16 +203,16 @@ def test_gateway_health_local_store_empty_returns_none(app):
 
 
 def test_gateway_health_env_gate_off_bypasses_fast_path(tmp_path, monkeypatch):
-    """With ``CLAWMETRY_LOCAL_STORE_READ=0`` the route MUST NOT call the
+    """With ``CLAWSCOPE_LOCAL_STORE_READ=0`` the route MUST NOT call the
     fast path even when a fresh DuckDB sample exists. Guards against
     accidental default-ON regressions
     (feedback_local_store_default_off_killed_moat.md, inverse: opt-OUT
     must work too)."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)

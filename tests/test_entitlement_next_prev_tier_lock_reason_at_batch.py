@@ -1,5 +1,5 @@
 """Tests for the two directional batch what-if helpers projecting
-:func:`clawmetry.entitlements.lock_reasons_at_batch` onto the rung
+:func:`clawscope.entitlements.lock_reasons_at_batch` onto the rung
 above / below a caller-supplied source tier, and the two companion
 ``/api/entitlement/{next,previous}-tier-lock-reason-at-batch``
 endpoints.
@@ -101,9 +101,9 @@ _API_EXTRA_KEYS = {
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -369,9 +369,9 @@ def test_next_helper_whitespace_and_case_insensitive(ent):
 
 def test_next_helper_grace_and_enforce_match(ent, monkeypatch):
     fid = next(iter(ent.PRO_ONLY_FEATURES))
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     grace = ent.next_tier_lock_reason_at_batch(ent.TIER_OSS, features=[fid])
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     enforced = ent.next_tier_lock_reason_at_batch(
         ent.TIER_OSS, features=[fid]
@@ -500,11 +500,11 @@ def test_previous_helper_trial_source_resolves_below_pro(ent):
 
 def test_previous_helper_grace_and_enforce_match(ent, monkeypatch):
     fid = next(iter(ent.PRO_ONLY_FEATURES))
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     grace = ent.previous_tier_lock_reason_at_batch(
         ent.TIER_CLOUD_PRO, features=[fid]
     )
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     enforced = ent.previous_tier_lock_reason_at_batch(
         ent.TIER_CLOUD_PRO, features=[fid]

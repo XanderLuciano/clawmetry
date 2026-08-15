@@ -1,7 +1,7 @@
 """Tests for the /api/sessions local-store fast path (epic #964 PR 3 of 3).
 
 Same opt-in pattern as test_brain_local_fastpath.py:
-- CLAWMETRY_LOCAL_STORE_READ=1 + populated store → returns from DuckDB
+- CLAWSCOPE_LOCAL_STORE_READ=1 + populated store → returns from DuckDB
 - Flag unset → falls through to legacy gateway/JSONL path
 - Empty store → falls through (so fresh installs see normal data)
 """
@@ -16,9 +16,9 @@ from flask import Flask
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     # Isolate the on-disk sessions dir so the unregistered-JSONL merge
     # (added 2026-05-13) doesn't surface random files from the dev's
     # ~/.openclaw workspace into these unit tests.
@@ -28,7 +28,7 @@ def app(tmp_path, monkeypatch):
     import dashboard as _d
     monkeypatch.setattr(_d, "SESSIONS_DIR", str(empty_sessions), raising=False)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.sessions as sessions_mod
     importlib.reload(sessions_mod)
@@ -104,13 +104,13 @@ def test_sessions_fast_path_falls_back_when_store_empty(app):
 
 
 def test_sessions_fast_path_disabled_without_flag(tmp_path, monkeypatch):
-    """No CLAWMETRY_LOCAL_STORE_READ → fast path never runs even with
+    """No CLAWSCOPE_LOCAL_STORE_READ → fast path never runs even with
     a populated store. Default = zero behavior change for existing deploys."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.sessions as sessions_mod
     importlib.reload(sessions_mod)
@@ -149,7 +149,7 @@ def test_sessions_api_discovers_unregistered(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENCLAW_SESSIONS_DIR", str(sessions_dir))
 
     # Disable both fast paths so the test exercises the JSONL-merge branch.
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
     # Import dashboard FIRST so module-level SESSIONS_DIR sees our env var.
     import dashboard as _d
@@ -205,7 +205,7 @@ def test_sessions_api_does_not_duplicate_registered(tmp_path, monkeypatch):
     sessions_dir = tmp_path / "sessions"
     sessions_dir.mkdir()
     monkeypatch.setenv("OPENCLAW_SESSIONS_DIR", str(sessions_dir))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
     import dashboard as _d
     _d.SESSIONS_DIR = str(sessions_dir)
@@ -270,9 +270,9 @@ def test_sessions_envelope_source_mixed_when_unregistered_present(tmp_path, monk
     hard-code ``"local_store"`` even though appended rows carried
     ``"filesystem_unregistered"``, masking ingest outages.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
     # Sessions dir with one orphan JSONL — simulates a session that wrote
     # to disk but daemon ingest never registered it.
@@ -286,7 +286,7 @@ def test_sessions_envelope_source_mixed_when_unregistered_present(tmp_path, monk
     monkeypatch.setattr(_d, "SESSIONS_DIR", str(sessions_dir), raising=False)
     monkeypatch.setattr(_d, "_is_pro_user", lambda: True)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Neutralise any real local-query daemon on the dev machine so the
     # fast path opens our hermetic DuckDB instead of the real one. Reload

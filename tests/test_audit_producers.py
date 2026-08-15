@@ -1,6 +1,6 @@
 """Regression guard: the audit log is REAL (producers actually write).
 
-Before 2026-06-08 ``clawmetry/audit.py`` was a hollow pipe — ``record_audit``
+Before 2026-06-08 ``clawscope/audit.py`` was a hollow pipe — ``record_audit``
 had ZERO callers outside the module itself, so the Enterprise audit-log query
 endpoint rendered nothing. This suite asserts that each governance-relevant
 state-change path actually lands an audit row, mechanically, so the hollow-pipe
@@ -32,13 +32,13 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def audit(monkeypatch, tmp_path):
-    """Reload clawmetry.audit against a throwaway SQLite file so producers
-    write there and the real ~/.clawmetry/audit.db is never touched. Producers
-    do a late ``from clawmetry import audit`` so they pick up this same module
+    """Reload clawscope.audit against a throwaway SQLite file so producers
+    write there and the real ~/.clawscope/audit.db is never touched. Producers
+    do a late ``from clawscope import audit`` so they pick up this same module
     object out of sys.modules."""
-    monkeypatch.setenv("CLAWMETRY_AUDIT_DB", str(tmp_path / "audit.db"))
-    sys.modules.pop("clawmetry.audit", None)
-    import clawmetry.audit as A
+    monkeypatch.setenv("CLAWSCOPE_AUDIT_DB", str(tmp_path / "audit.db"))
+    sys.modules.pop("clawscope.audit", None)
+    import clawscope.audit as A
     importlib.reload(A)
     return A
 
@@ -87,7 +87,7 @@ def _hitl_client(tmp_path, monkeypatch):
     import routes.hitl as rh
     importlib.reload(rh)
     # _HITL_DIR was bound at import; repoint it at the temp HOME.
-    rh._HITL_DIR = tmp_path / ".clawmetry" / "hitl"
+    rh._HITL_DIR = tmp_path / ".clawscope" / "hitl"
     # Don't let the DuckDB mirror touch a real store.
     monkeypatch.setattr(rh, "_try_store_call", lambda *a, **k: None)
     app = Flask(__name__)
@@ -120,12 +120,12 @@ def test_hitl_decide_records_audit(audit, tmp_path, monkeypatch):
                and r["target"] == "sess-2" for r in rows)
 
 
-# ── Producer: cloud-mediated approval outcome (clawmetry/approvals.py) ───────
+# ── Producer: cloud-mediated approval outcome (clawscope/approvals.py) ───────
 
 
 def test_process_tool_call_records_decision(audit, monkeypatch):
-    sys.modules.pop("clawmetry.approvals", None)
-    import clawmetry.approvals as ap
+    sys.modules.pop("clawscope.approvals", None)
+    import clawscope.approvals as ap
     importlib.reload(ap)
 
     policy = {
@@ -146,7 +146,7 @@ def test_process_tool_call_records_decision(audit, monkeypatch):
             update_approval_decision=lambda *a, **k: None,
         )
     )
-    monkeypatch.setitem(sys.modules, "clawmetry.local_store", fake_ls)
+    monkeypatch.setitem(sys.modules, "clawscope.local_store", fake_ls)
 
     out = ap.process_tool_call(
         api_key="k", node_id="n", session_id="sess-9",
@@ -162,17 +162,17 @@ def test_process_tool_call_records_decision(audit, monkeypatch):
     assert hit["target"] == "Bash"
 
 
-# ── Producer: cloud-relayed approval decision (clawmetry/sync.py) ────────────
+# ── Producer: cloud-relayed approval decision (clawscope/sync.py) ────────────
 
 
 def test_apply_approval_decision_records_audit(audit, monkeypatch):
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
 
     # update_approval_decision returns 1 (a row flipped) so the producer fires.
     fake_store = types.SimpleNamespace(
         update_approval_decision=lambda *a, **k: 1)
     fake_ls = types.SimpleNamespace(get_store=lambda: fake_store)
-    monkeypatch.setitem(sys.modules, "clawmetry.local_store", fake_ls)
+    monkeypatch.setitem(sys.modules, "clawscope.local_store", fake_ls)
 
     sync._apply_approval_decision({
         "type": "approval_decision", "id": "appr-1",
@@ -186,12 +186,12 @@ def test_apply_approval_decision_records_audit(audit, monkeypatch):
 
 
 def test_apply_approval_decision_noop_does_not_audit(audit, monkeypatch):
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     # returns 0 (already decided / unknown) -> must NOT log a duplicate.
     fake_store = types.SimpleNamespace(
         update_approval_decision=lambda *a, **k: 0)
     fake_ls = types.SimpleNamespace(get_store=lambda: fake_store)
-    monkeypatch.setitem(sys.modules, "clawmetry.local_store", fake_ls)
+    monkeypatch.setitem(sys.modules, "clawscope.local_store", fake_ls)
 
     sync._apply_approval_decision({
         "type": "approval_decision", "id": "appr-2", "decision": "approved",
@@ -205,11 +205,11 @@ def test_apply_approval_decision_noop_does_not_audit(audit, monkeypatch):
 @pytest.fixture
 def alerts_env(tmp_path, monkeypatch):
     """A dashboard + routes.alerts slate wired to throwaway DBs."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     ls.get_store()
 

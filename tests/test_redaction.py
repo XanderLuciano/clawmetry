@@ -1,4 +1,4 @@
-"""Tests for clawmetry/redaction.py — defense-in-depth secret scrubbing
+"""Tests for clawscope/redaction.py — defense-in-depth secret scrubbing
 applied at the daemon ingest chokepoint. Issue #2197.
 """
 from __future__ import annotations
@@ -7,13 +7,13 @@ import importlib
 
 import pytest
 
-from clawmetry import redaction
+from clawscope import redaction
 
 
 @pytest.fixture(autouse=True)
 def _enabled(monkeypatch):
     # Redaction reads the env var at call time; make sure it's on for tests.
-    monkeypatch.delenv("CLAWMETRY_REDACT", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_REDACT", raising=False)
     yield
 
 
@@ -84,7 +84,7 @@ def test_structural_and_count_fields_untouched():
 
 
 def test_disabled_via_env(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_REDACT", "0")
+    monkeypatch.setenv("CLAWSCOPE_REDACT", "0")
     raw = "sk-ABCDEFGHIJKLMNOP01"
     assert redaction.redact_text(raw) == raw
     ev = {"id": "e", "node_id": "n", "event_type": "t", "ts": "x",
@@ -105,13 +105,13 @@ def test_ingest_redacts_at_chokepoint(tmp_path, monkeypatch):
     assertion holds regardless of whether a real sync daemon is running and
     serving query_events from its own store."""
     import sys
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
     # High batch so ingest() does NOT auto-flush — the event stays in the ring.
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "100000")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "3600")
-    monkeypatch.delenv("CLAWMETRY_REDACT", raising=False)
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "100000")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "3600")
+    monkeypatch.delenv("CLAWSCOPE_REDACT", raising=False)
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Raw class (not get_store(), which may return a daemon proxy) so we can
     # inspect the in-memory ring directly.

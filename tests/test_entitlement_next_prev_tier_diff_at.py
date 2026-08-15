@@ -54,14 +54,14 @@ from flask import Flask
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir
-    so no real ~/.clawmetry/license.key or cloud_plan.json leaks in.
+    so no real ~/.clawscope/license.key or cloud_plan.json leaks in.
     Enforcement off by default (grace mode) -- both helpers are
     catalogue-derived and independent of the resolver, so the fixture
     only needs to make sure the live resolver does not surprise the
     test."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -217,7 +217,7 @@ def test_next_tier_diff_at_grace_and_enforce_match(ent, monkeypatch):
     # Catalogue-derived (off the static per-tier grants) -- flipping
     # enforcement on must not change the body.
     grace = ent.next_tier_diff_at(ent.TIER_CLOUD_STARTER)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     importlib.reload(ent)
     ent.invalidate()
     enforce = ent.next_tier_diff_at(ent.TIER_CLOUD_STARTER)
@@ -346,7 +346,7 @@ def test_previous_tier_diff_at_trial_source_resolves_to_cloud_starter(ent):
 
 def test_previous_tier_diff_at_grace_and_enforce_match(ent, monkeypatch):
     grace = ent.previous_tier_diff_at(ent.TIER_CLOUD_PRO)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     importlib.reload(ent)
     ent.invalidate()
     enforce = ent.previous_tier_diff_at(ent.TIER_CLOUD_PRO)

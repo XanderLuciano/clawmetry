@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.dives_prompt``.
+"""Tests for ``clawscope.dives_prompt``.
 
 Covers the Dives prompt template and schema descriptor (issue #1001).  All
 tests run without a live DuckDB connection or Anthropic API key.
@@ -20,7 +20,7 @@ import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from clawmetry.dives_prompt import (  # noqa: E402
+from clawscope.dives_prompt import (  # noqa: E402
     PROMPT_VERSION,
     SUGGESTED_QUESTIONS,
     SUPPORTED_CHART_TYPES,
@@ -29,7 +29,7 @@ from clawmetry.dives_prompt import (  # noqa: E402
     build_dives_prompt,
     build_schema_descriptor,
 )
-from clawmetry.dives_sql_safety import ALLOWED_TABLES, validate_sql  # noqa: E402
+from clawscope.dives_sql_safety import ALLOWED_TABLES, validate_sql  # noqa: E402
 
 
 # ---------------------------------------------------------------------------

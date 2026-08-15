@@ -1,9 +1,9 @@
 """Tests for the entry-point plugin loader's introspection surface.
 
-Pins the diagnostic API operators read to confirm ``clawmetry-pro`` (or any
-other ``clawmetry.extensions`` entry point) has actually loaded on a node:
+Pins the diagnostic API operators read to confirm ``clawscope-pro`` (or any
+other ``clawscope.extensions`` entry point) has actually loaded on a node:
 
-- ``clawmetry.extensions.loaded_plugins()`` — names of plugins that loaded
+- ``clawscope.extensions.loaded_plugins()`` — names of plugins that loaded
   successfully in this process.
 - ``GET /api/extensions`` — wire shape carrying those names plus the
   registered-event hooks, never-raising on any introspection failure.
@@ -15,7 +15,7 @@ import json
 import pytest
 from flask import Flask
 
-import clawmetry.extensions as ext
+import clawscope.extensions as ext
 
 
 class _FakeEntryPoint:
@@ -146,12 +146,12 @@ def test_api_extensions_shape_empty(client):
 def test_api_extensions_reports_loaded_plugins(client, monkeypatch):
     monkeypatch.setattr(
         ext, "_select_entry_points",
-        lambda group: _fake_eps((lambda: None, "clawmetry-pro")),
+        lambda group: _fake_eps((lambda: None, "clawscope-pro")),
     )
     ext.load_plugins()
 
     body = json.loads(client.get("/api/extensions").data)
-    assert body["plugins"] == ["clawmetry-pro"]
+    assert body["plugins"] == ["clawscope-pro"]
     assert body["plugin_count"] == 1
 
 

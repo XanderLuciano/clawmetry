@@ -1,9 +1,9 @@
-"""Tests for clawmetry/efficiency.py (efficiency grade + measured savings)
+"""Tests for clawscope/efficiency.py (efficiency grade + measured savings)
 and the GET /api/efficiency endpoint (routes/usage.py).
 
 Pure-math unit tests with synthetic rows (acceptable for unit tests per
 FLYWHEEL — these don't claim a user-facing feature works E2E). All expected
-dollar values are recomputed IN the tests from clawmetry.providers_pricing
+dollar values are recomputed IN the tests from clawscope.providers_pricing
 (``_get_rates`` / the cache multipliers / ``default_auto_downgrade_map``) so
 the tests can't drift from the pricing table.
 """
@@ -12,8 +12,8 @@ from __future__ import annotations
 import pytest
 from flask import Flask
 
-from clawmetry.efficiency import _grade_for_score, build_efficiency_slice
-from clawmetry.providers_pricing import (
+from clawscope.efficiency import _grade_for_score, build_efficiency_slice
+from clawscope.providers_pricing import (
     _CACHE_READ_MULT,
     _CACHE_WRITE_MULT,
     _get_rates,

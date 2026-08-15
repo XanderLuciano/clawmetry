@@ -87,7 +87,7 @@ def test_long_stall_keeps_status_unknown_so_banner_can_swap_to_error(monkeypatch
 
     The banner JS tracks wall-clock since the first 'unknown' response
     and after 90s swaps copy from "Setting up your node..." to an
-    actionable "still waiting — try 'clawmetry status'..." error. The
+    actionable "still waiting — try 'clawscope status'..." error. The
     backend's job is just to keep returning 'unknown' so the JS can
     own the timeout policy without races between cron + render.
     """
@@ -112,14 +112,14 @@ def test_long_stall_keeps_status_unknown_so_banner_can_swap_to_error(monkeypatch
 # ── Banner partial: user-facing copy + memory respects ────────────────────
 def _read_banners_html():
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    path = os.path.join(here, "clawmetry", "templates", "partials", "banners.html")
+    path = os.path.join(here, "clawscope", "templates", "partials", "banners.html")
     with open(path, "r", encoding="utf-8") as fh:
         return fh.read()
 
 
 def _read_app_js():
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    path = os.path.join(here, "clawmetry", "static", "js", "app.js")
+    path = os.path.join(here, "clawscope", "static", "js", "app.js")
     with open(path, "r", encoding="utf-8") as fh:
         return fh.read()
 

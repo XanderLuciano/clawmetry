@@ -1,6 +1,6 @@
-# ClawMetry Architecture — How It Works
+# ClawScope Architecture — How It Works
 
-> A human-friendly guide to how ClawMetry sees everything your AI agents do.
+> A human-friendly guide to how ClawScope sees everything your AI agents do.
 
 ## The Big Picture
 
@@ -10,7 +10,7 @@
 │                                                          │
 │  ┌──────────────┐     reads      ┌──────────────────┐   │
 │  │              │ ──────────────► │                  │   │
-│  │   OpenClaw   │   filesystem   │    ClawMetry     │   │
+│  │   OpenClaw   │   filesystem   │    ClawScope     │   │
 │  │   Gateway    │ ◄──────────────│    Dashboard     │   │
 │  │              │   WebSocket    │   (Flask app)    │   │
 │  │  port 18789  │    JSON-RPC    │   port 8900      │   │
@@ -26,54 +26,54 @@
 └─────────────────────────────────────────────────────────┘
 ```
 
-ClawMetry is a **read-only observer** that sits alongside your OpenClaw gateway. It never modifies your agents or their data. It reads what OpenClaw already writes to disk and connects to the gateway's WebSocket API for real-time updates.
+ClawScope is a **read-only observer** that sits alongside your OpenClaw gateway. It never modifies your agents or their data. It reads what OpenClaw already writes to disk and connects to the gateway's WebSocket API for real-time updates.
 
 ## Architecture diagrams (C4 model)
 
-Two views of the open-source app. (Mermaid renders on GitHub.) The optional ClawMetry Cloud is shown as a single opaque box: the daemon only ever sends it an end-to-end-encrypted snapshot, which your browser decrypts locally.
+Two views of the open-source app. (Mermaid renders on GitHub.) The optional ClawScope Cloud is shown as a single opaque box: the daemon only ever sends it an end-to-end-encrypted snapshot, which your browser decrypts locally.
 
 ### C1: System context
 
 ```mermaid
 C4Context
-title C1: ClawMetry (open source) system context
+title C1: ClawScope (open source) system context
 
 Person(dev, "Developer / Operator", "Runs AI agents; wants to see what they do and what they cost")
-System(clawmetry, "ClawMetry", "Local-first, real-time observability for 12 agent runtimes. Reads what your agents already write; never modifies them.")
+System(clawscope, "ClawScope", "Local-first, real-time observability for 12 agent runtimes. Reads what your agents already write; never modifies them.")
 
 System_Ext(runtimes, "AI Agent Runtimes", "OpenClaw + NVIDIA NemoClaw (free in OSS) and, with the optional Pro plugin, Claude Code, Codex, Cursor, Goose, Hermes, Aider, NanoClaw, opencode, PicoClaw, Qwen Code")
 System_Ext(gateway, "OpenClaw Gateway", "WebSocket control plane (JSON-RPC, :18789) for live data + cron RPC")
-System_Ext(llm, "LLM Provider APIs", "Anthropic / OpenAI / Google / OpenRouter ... (the spend ClawMetry meters)")
-System_Ext(cloud, "ClawMetry Cloud (optional)", "Receives an E2E-encrypted snapshot for remote viewing; decrypted in your browser")
+System_Ext(llm, "LLM Provider APIs", "Anthropic / OpenAI / Google / OpenRouter ... (the spend ClawScope meters)")
+System_Ext(cloud, "ClawScope Cloud (optional)", "Receives an E2E-encrypted snapshot for remote viewing; decrypted in your browser")
 
-Rel(dev, clawmetry, "Installs (pip), watches the local dashboard :8900")
-Rel(clawmetry, runtimes, "Observes (read-only): session files, gateway, OTLP")
-Rel(clawmetry, gateway, "Taps live events + cron RPC", "WebSocket :18789")
-Rel(clawmetry, llm, "Meters cost (interceptor) / optional enforcement proxy")
-Rel(clawmetry, cloud, "Optional: pushes E2E-encrypted snapshot", "HTTPS")
+Rel(dev, clawscope, "Installs (pip), watches the local dashboard :8900")
+Rel(clawscope, runtimes, "Observes (read-only): session files, gateway, OTLP")
+Rel(clawscope, gateway, "Taps live events + cron RPC", "WebSocket :18789")
+Rel(clawscope, llm, "Meters cost (interceptor) / optional enforcement proxy")
+Rel(clawscope, cloud, "Optional: pushes E2E-encrypted snapshot", "HTTPS")
 ```
 
 ### C2: Containers (open source)
 
 ```mermaid
 C4Container
-title C2: ClawMetry (open source) containers
+title C2: ClawScope (open source) containers
 
 Person(dev, "Developer / Operator", "")
 System_Ext(runtimes, "AI Agent Runtimes", "session files / OTLP")
 System_Ext(gateway, "OpenClaw Gateway", "WS :18789")
 System_Ext(llm, "LLM Provider APIs", "")
-System_Ext(cloud, "ClawMetry Cloud (optional)", "E2E snapshot target; browser decrypts")
+System_Ext(cloud, "ClawScope Cloud (optional)", "E2E snapshot target; browser decrypts")
 
 System_Boundary(machine, "Your machine") {
-    Container(cli, "clawmetry CLI", "Python (cli.py)", "Entry point: clawmetry / connect / sync / status")
+    Container(cli, "clawscope CLI", "Python (cli.py)", "Entry point: clawscope / connect / sync / status")
     Container(daemon, "Sync Daemon", "Python (sync.py)", "Ingests filesystem + gateway + OTLP into DuckDB; owns the writer lock; builds the E2E-encrypted snapshot")
     ContainerDb(duck, "Local Store", "DuckDB (local_store.py)", "Single data layer; capped threads + TTL-cached rollups (light CPU)")
     Container(lqs, "Local Query Server", "Python (local_server.py)", "Localhost /__local_query__/* so the dashboard reads DuckDB without the writer lock")
     Container(dash, "Dashboard", "Flask + waitress :8900", "UI + REST API; per-feature route blueprints; embedded frontend (static/ + templates/)")
     Container(proxy, "Enforcement Proxy", "Python :4100 (proxy.py)", "Optional: budget limits, loop detection, model routing")
     Container(intercept, "Cost Interceptor", "Python (interceptor.py)", "Zero-config httpx/requests patch for LLM token/cost")
-    Container(pro, "Pro Adapters", "Optional plugin (clawmetry-pro)", "Closed-source; adds the paid runtime adapters via the clawmetry.extensions entry point")
+    Container(pro, "Pro Adapters", "Optional plugin (clawscope-pro)", "Closed-source; adds the paid runtime adapters via the clawscope.extensions entry point")
 }
 
 Rel(dev, cli, "runs")
@@ -92,7 +92,7 @@ Rel(daemon, cloud, "E2E snapshot push", "HTTPS")
 
 ## Claude Code as a Second Data Source
 
-ClawMetry also supports **Claude Code** (`~/.claude/projects/`) as a data source via a dedicated dashboard (`dashboard_claudecode.py`). Claude Code stores session transcripts as JSONL files with a similar schema to OpenClaw sessions.
+ClawScope also supports **Claude Code** (`~/.claude/projects/`) as a data source via a dedicated dashboard (`dashboard_claudecode.py`). Claude Code stores session transcripts as JSONL files with a similar schema to OpenClaw sessions.
 
 ```
 ~/.claude/
@@ -107,7 +107,7 @@ ClawMetry also supports **Claude Code** (`~/.claude/projects/`) as a data source
 The Claude Code dashboard is a standalone Flask app that can be:
 - Run independently: `python dashboard_claudecode.py --port 8901`
 - Mounted as a Blueprint: `app.register_blueprint(bp_claudecode, url_prefix='/claudecode')`
-- Deployed at `clawmetry.com/claudecode`
+- Deployed at `clawscope.com/claudecode`
 
 Key differences from the OpenClaw data source:
 | Aspect | OpenClaw | Claude Code |
@@ -117,13 +117,13 @@ Key differences from the OpenClaw data source:
 | Tool names | OpenClaw tools | `Bash`, `Read`, `Write`, `Glob`, etc. |
 | Pricing | Gateway-managed | Estimated from model pricing table |
 
-## How ClawMetry Gets Its Data
+## How ClawScope Gets Its Data
 
-ClawMetry has **three data sources**, all local to your machine:
+ClawScope has **three data sources**, all local to your machine:
 
 ### 1. Filesystem Reading (Primary)
 
-OpenClaw stores everything as files. ClawMetry reads them directly:
+OpenClaw stores everything as files. ClawScope reads them directly:
 
 | What | Where | Format |
 |------|-------|--------|
@@ -133,30 +133,30 @@ OpenClaw stores everything as files. ClawMetry reads them directly:
 | Memory files | `{workspace}/memory/*.md` | Markdown — agent's daily notes |
 | Cron state | Internal gateway state | Via WebSocket RPC |
 
-**Session transcripts** are the richest data source. Each `.jsonl` file contains every message, tool call, tool result, thinking block, and token count for a session. ClawMetry parses these to build timelines, calculate costs, and show what each agent decided.
+**Session transcripts** are the richest data source. Each `.jsonl` file contains every message, tool call, tool result, thinking block, and token count for a session. ClawScope parses these to build timelines, calculate costs, and show what each agent decided.
 
 ### 2. Gateway WebSocket (Real-time)
 
-ClawMetry connects to the OpenClaw gateway via WebSocket (`ws://localhost:18789`) using JSON-RPC:
+ClawScope connects to the OpenClaw gateway via WebSocket (`ws://localhost:18789`) using JSON-RPC:
 
 - **Session list** — which sessions are active right now
 - **Cron jobs** — scheduled tasks, their status, run history
 - **Gateway config** — model settings, channel config
-- **Tool invocations** — ClawMetry can invoke gateway tools (e.g., restart crons)
+- **Tool invocations** — ClawScope can invoke gateway tools (e.g., restart crons)
 
 This is how the dashboard updates in real-time without polling.
 
 ### 3. OpenTelemetry Receiver (Optional)
 
-ClawMetry can receive OTLP metrics and traces on:
+ClawScope can receive OTLP metrics and traces on:
 - `POST /v1/metrics` — Prometheus-style metrics in protobuf
 - `POST /v1/traces` — Distributed traces in protobuf
 
-This allows external tools or custom instrumentation to feed data into ClawMetry.
+This allows external tools or custom instrumentation to feed data into ClawScope.
 
 ## Auto-Detection — Zero Config
 
-When you run `clawmetry`, it automatically finds everything:
+When you run `clawscope`, it automatically finds everything:
 
 1. **Workspace** — Checks `OPENCLAW_HOME`, then `~/.openclaw`, then common paths
 2. **Gateway port** — Reads `openclaw.json` for the bind port (default 18789)
@@ -164,11 +164,11 @@ When you run `clawmetry`, it automatically finds everything:
 4. **Log directory** — Checks `/tmp/moltbot/` for gateway logs
 5. **Sessions directory** — Finds `~/.openclaw/agents/main/sessions/`
 
-No environment variables, no config files, no database setup. If OpenClaw is running, ClawMetry finds it.
+No environment variables, no config files, no database setup. If OpenClaw is running, ClawScope finds it.
 
 ## The Dashboard — What You See
 
-ClawMetry serves a single-page web app (embedded HTML/CSS/JS in the Python file) with these views:
+ClawScope serves a single-page web app (embedded HTML/CSS/JS in the Python file) with these views:
 
 ### Overview (`/api/overview`)
 The main dashboard. Aggregates:
@@ -229,7 +229,7 @@ Infrastructure monitoring:
 
 ## Budget & Alerts System
 
-ClawMetry includes a built-in budget monitor:
+ClawScope includes a built-in budget monitor:
 
 ```
 Budget Config → Monitor Loop (every 60s) → Check Spend
@@ -258,7 +258,7 @@ For users running multiple OpenClaw instances:
      └───────────────┼───────────────┘
                      ▼
             ┌────────────────┐
-            │   ClawMetry    │
+            │   ClawScope    │
             │  Fleet View    │
             │  (central)     │
             └────────────────┘
@@ -266,15 +266,15 @@ For users running multiple OpenClaw instances:
 
 Nodes register via `POST /api/nodes/register` and send periodic metrics. The fleet view shows all nodes, their health, sessions, and aggregated costs.
 
-Secured with `CLAWMETRY_FLEET_KEY` — nodes must provide the API key to register.
+Secured with `CLAWSCOPE_FLEET_KEY` — nodes must provide the API key to register.
 
 ## Technical Details
 
 ### Modular Blueprint Architecture
-ClawMetry is a Flask app organised as a small core (`dashboard.py`, ~15,000 lines) plus a `routes/` package of feature-scoped Blueprints (sessions, channels, components, usage, health, brain, infra, overview, crons, meta, alerts, fleet_history, nemoclaw). Shared helpers and the embedded HTML/CSS/JS templates still live in `dashboard.py`; route handlers reach them via a late `import dashboard as _d`.
+ClawScope is a Flask app organised as a small core (`dashboard.py`, ~15,000 lines) plus a `routes/` package of feature-scoped Blueprints (sessions, channels, components, usage, health, brain, infra, overview, crons, meta, alerts, fleet_history, nemoclaw). Shared helpers and the embedded HTML/CSS/JS templates still live in `dashboard.py`; route handlers reach them via a late `import dashboard as _d`.
 
 This layout keeps the install story simple while letting each feature evolve in its own module:
-- Easy to install (`pip install clawmetry`)
+- Easy to install (`pip install clawscope`)
 - Easy to audit (one Blueprint per feature, see `CLAUDE.md` for the full table)
 - Easy to deploy (pure-Python, no build step)
 - Portable (runs on a Raspberry Pi)
@@ -313,7 +313,7 @@ An optional companion that adds persistent time-series:
 
 ### LocalStore Durability Contract
 
-`clawmetry/local_store.py` provides the write-side durability guarantee for the sync daemon.
+`clawscope/local_store.py` provides the write-side durability guarantee for the sync daemon.
 
 **Ring-buffer → flush → WAL model**:
 1. `LocalStore.ingest(event)` appends the event to an in-memory `deque` (ring buffer, max 10 000 slots).
@@ -341,18 +341,18 @@ An optional companion that adds persistent time-series:
 
 ## Data Flow Example
 
-Here's what happens when you open ClawMetry and look at a running sub-agent:
+Here's what happens when you open ClawScope and look at a running sub-agent:
 
 1. **Browser** requests `/api/subagents`
-2. **ClawMetry** reads `~/.openclaw/agents/main/sessions/sessions.json` (session index)
-3. **ClawMetry** identifies sub-agent sessions, reads each `.jsonl` transcript
+2. **ClawScope** reads `~/.openclaw/agents/main/sessions/sessions.json` (session index)
+3. **ClawScope** identifies sub-agent sessions, reads each `.jsonl` transcript
 4. For each session, it parses events to extract:
    - Task description (from the spawn message)
    - Current status (running if no completion event)
    - Token counts (summed from all assistant turns)
    - Tools used (from tool_use events)
    - Runtime (first event timestamp to last)
-5. **ClawMetry** also queries the gateway via WebSocket for live session state
+5. **ClawScope** also queries the gateway via WebSocket for live session state
 6. **Response** sent to browser as JSON
 7. **Browser** renders the sub-agent cards with live-updating metrics
 
@@ -360,4 +360,4 @@ All of this happens in <100ms for typical setups.
 
 ---
 
-*ClawMetry is open source under MIT License. See [github.com/vivekchand/clawmetry](https://github.com/vivekchand/clawmetry)*
+*ClawScope is open source under the MIT License, forked from [clawmetry](https://github.com/vivekchand/clawmetry).*

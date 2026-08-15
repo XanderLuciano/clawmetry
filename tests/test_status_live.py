@@ -1,7 +1,7 @@
-"""Unit tests for the `clawmetry status --live` line builder (pure part)."""
+"""Unit tests for the `clawscope status --live` line builder (pure part)."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from clawmetry.cli import _status_live_line
+from clawscope.cli import _status_live_line
 
 
 def test_aggregates_sessions_tokens_cost_and_recent_model():

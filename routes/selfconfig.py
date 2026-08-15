@@ -11,8 +11,8 @@ history of edits. Files monitored:
   IDENTITY.md — agent identity
   MEMORY.md   — memory index
 
-Snapshots are stored in ~/.clawmetry/selfconfig_history/<filename>/v<timestamp>.md.
-A small index file ~/.clawmetry/selfconfig_history/index.json tracks hashes and
+Snapshots are stored in ~/.clawscope/selfconfig_history/<filename>/v<timestamp>.md.
+A small index file ~/.clawscope/selfconfig_history/index.json tracks hashes and
 metadata so we can detect changes cheaply without reading every stored file.
 
 Endpoints:
@@ -63,7 +63,7 @@ _MAX_FILE_BYTES = 500 * 1024
 
 def _history_root() -> str:
     """Return (and create) the selfconfig history storage directory."""
-    path = os.path.expanduser("~/.clawmetry/selfconfig_history")
+    path = os.path.expanduser("~/.clawscope/selfconfig_history")
     os.makedirs(path, exist_ok=True)
     return path
 
@@ -470,7 +470,7 @@ def api_selfconfig_list():
 
     return jsonify({
         "files": files,
-        "storage_path": "~/.clawmetry/selfconfig_history",
+        "storage_path": "~/.clawscope/selfconfig_history",
     })
 
 

@@ -1,13 +1,13 @@
 """Regression: OpenClaw "installed" must require a REAL artifact, not the bare
-~/.openclaw dir that ClawMetry itself creates.
+~/.openclaw dir that ClawScope itself creates.
 
 Bug (verified live 2026-05-30): on a machine where OpenClaw was uninstalled,
 `agent_install.openclaw_detected` was `true` because the heartbeat detector
-fell back to "~/.openclaw exists and is non-empty" — but ClawMetry drops its own
+fell back to "~/.openclaw exists and is non-empty" — but ClawScope drops its own
 `.clawmetry-fleet.db` / `.clawmetry-metrics.json` into `~/.openclaw/workspace`,
 so the dir is never actually empty. These tests pin the tightened rule.
 
-Pure OSS (no clawmetry_pro needed), so this runs in OSS CI.
+Pure OSS (no clawscope_pro needed), so this runs in OSS CI.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import os
 
 import pytest
 
-import clawmetry.sync as sync
+import clawscope.sync as sync
 
 
 @pytest.fixture(autouse=True)
@@ -39,8 +39,8 @@ def test_bare_openclaw_dir_is_not_detected(monkeypatch, tmp_path):
     assert sync._detect_openclaw_install_for_heartbeat() is False
 
 
-def test_clawmetry_own_workspace_files_are_not_a_signal(monkeypatch, tmp_path):
-    # The exact false-positive scenario: only ClawMetry's scratch files exist.
+def test_clawscope_own_workspace_files_are_not_a_signal(monkeypatch, tmp_path):
+    # The exact false-positive scenario: only ClawScope's scratch files exist.
     home = tmp_path / ".openclaw"
     ws = home / "workspace"
     ws.mkdir(parents=True)

@@ -32,9 +32,9 @@ from typing import Any, Iterable
 # ─── Constants ──────────────────────────────────────────────────────────────
 
 DEFAULT_DASHBOARD_PORTS = (8900, 8903, 8905)
-GH_REPO = "vivekchand/clawmetry"
+GH_REPO = "vivekchand/clawscope"
 OPENCLAW_BIN = shutil.which("openclaw") or "openclaw"
-LOCAL_QUERY_DISCOVERY = Path.home() / ".clawmetry" / "local_query.json"
+LOCAL_QUERY_DISCOVERY = Path.home() / ".clawscope" / "local_query.json"
 
 
 # ─── HTTP shims ─────────────────────────────────────────────────────────────
@@ -122,11 +122,11 @@ def discover_dashboard_url(override: str | None,
                             probe_keys: Iterable[str] = ("days",)) -> str:
     """Return the first dashboard base URL that responds with JSON containing
     any of ``probe_keys`` at ``probe_path``. Honours ``--dashboard-url`` >
-    ``$CLAWMETRY_URL`` > auto-scan ``DEFAULT_DASHBOARD_PORTS``.
+    ``$CLAWSCOPE_URL`` > auto-scan ``DEFAULT_DASHBOARD_PORTS``.
     """
     if override:
         return override.rstrip("/")
-    env = os.environ.get("CLAWMETRY_URL")
+    env = os.environ.get("CLAWSCOPE_URL")
     if env:
         return env.rstrip("/")
     for port in DEFAULT_DASHBOARD_PORTS:
@@ -140,8 +140,8 @@ def discover_dashboard_url(override: str | None,
         except (urllib.error.URLError, urllib.error.HTTPError, ValueError, TimeoutError):
             continue
     raise RuntimeError(
-        f"could not find a ClawMetry dashboard on any of {DEFAULT_DASHBOARD_PORTS}. "
-        f"Set CLAWMETRY_URL or pass --dashboard-url."
+        f"could not find a ClawScope dashboard on any of {DEFAULT_DASHBOARD_PORTS}. "
+        f"Set CLAWSCOPE_URL or pass --dashboard-url."
     )
 
 
@@ -353,7 +353,7 @@ CONSOLIDATED_TITLE_PREFIX = "[accuracy-audit"  # full prefix: f"[accuracy-audit 
 REPRODUCER_COMMANDS = {
     "tokens":    "python3 scripts/accuracy_harness/tokens.py",
     "approvals": "python3 scripts/accuracy_harness/approvals.py",
-    "alerts":    "CLAWMETRY_HARNESS_HOOKS=1 python3 scripts/accuracy_harness/alerts.py",
+    "alerts":    "CLAWSCOPE_HARNESS_HOOKS=1 python3 scripts/accuracy_harness/alerts.py",
 }
 
 

@@ -15,7 +15,7 @@ populated -> "Embodied" tab empty, ``/api/cloud/node/<id>/sessions``
 returned ``_source: relay_pending, eta_sec: 60`` indefinitely.
 
 Fix: both transport entry points (``routes.local_query._dispatch`` and the
-daemon-only ``clawmetry.sync._local_dispatch_fallback``) now filter args to
+daemon-only ``clawscope.sync._local_dispatch_fallback``) now filter args to
 the per-shape allowlist before calling the underlying ``LocalStore``
 method. These tests pin that behaviour so a future signature change can't
 regress us.
@@ -42,18 +42,18 @@ def fresh_modules(tmp_path, monkeypatch):
     so the per-shape kwarg filter is exercised against the same on-disk
     schema the daemon would see in production."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
     sys.modules.pop("routes.local_query", None)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -180,7 +180,7 @@ def test_pending_query_with_node_id_completes_without_warning(
         "encryption_key": s.generate_encryption_key(),
     }
 
-    caplog.set_level(logging.WARNING, logger="clawmetry-sync")
+    caplog.set_level(logging.WARNING, logger="clawscope-sync")
     ok = s.send_heartbeat(config)
 
     assert ok is True

@@ -73,13 +73,13 @@ _ENVELOPE_KEYS = {
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir so no
-    real ~/.clawmetry/license.key or cloud_plan.json leaks in. Enforcement
+    real ~/.clawscope/license.key or cloud_plan.json leaks in. Enforcement
     off by default (grace mode); the helpers still synthesise a non-grace
     hypothetical entitlement under the perspective tier so the ``locked``
     flags actually reflect the per-tier grant."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()

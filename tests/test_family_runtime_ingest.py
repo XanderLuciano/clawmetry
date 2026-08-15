@@ -17,9 +17,9 @@ from unittest.mock import patch
 import pytest
 
 # Phase 4 open-core move (#2335): PicoClaw + NanoClaw adapters live in
-# clawmetry-pro. Ingest paths exercised here go through the real
+# clawscope-pro. Ingest paths exercised here go through the real
 # adapters; skip cleanly in OSS-only CI.
-pytest.importorskip("clawmetry_pro", reason="paid runtime adapters live in clawmetry-pro")
+pytest.importorskip("clawscope_pro", reason="paid runtime adapters live in clawscope-pro")
 
 _FIX = os.path.join(os.path.dirname(__file__), "fixtures", "runtimes")
 _PICO_HOME = os.path.join(_FIX, "picoclaw")          # <home>/workspace/sessions/*.jsonl
@@ -29,22 +29,22 @@ _NANO_DIR = os.path.join(_FIX, "nanoclaw", "REAL")   # <group>/<session>/{inboun
 @pytest.fixture
 def sync_with_isolated_store(tmp_path, monkeypatch):
     """Reload sync + local_store with an isolated DB, pointed at the fixtures."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     # Point the family adapters at the committed real-capture fixtures.
     monkeypatch.setenv("PICOCLAW_HOME", _PICO_HOME)
-    monkeypatch.setenv("CLAWMETRY_NANOCLAW_DIR", _NANO_DIR)
-    import clawmetry.local_store as ls
-    import clawmetry.sync as sync
+    monkeypatch.setenv("CLAWSCOPE_NANOCLAW_DIR", _NANO_DIR)
+    import clawscope.local_store as ls
+    import clawscope.sync as sync
     importlib.reload(ls)
     importlib.reload(sync)
     # Force the in-process writer on the isolated tmp DB. Without this, when a
-    # real ClawMetry daemon happens to be running on the dev box, get_store()
+    # real ClawScope daemon happens to be running on the dev box, get_store()
     # returns a proxy to that daemon's PROD store and the test would read/write
     # the wrong database. In CI no daemon runs, so this is a harmless no-op.
     monkeypatch.setattr(ls, "_daemon_registered", lambda: False)
-    monkeypatch.delenv("CLAWMETRY_ROLE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ROLE", raising=False)
     yield sync, ls
     try:
         ls.get_store().stop(flush=True)
@@ -146,12 +146,12 @@ def test_family_runtimes_gated_by_sync_allowed(sync_with_isolated_store):
 
 def test_family_runtimes_noop_when_absent(tmp_path, monkeypatch):
     """No PicoClaw/NanoClaw on the host -> zero events, never raises."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
     monkeypatch.setenv("PICOCLAW_HOME", str(tmp_path / "nope-pico"))
-    monkeypatch.setenv("CLAWMETRY_NANOCLAW_DIR", str(tmp_path / "nope-nano"))
+    monkeypatch.setenv("CLAWSCOPE_NANOCLAW_DIR", str(tmp_path / "nope-nano"))
     monkeypatch.setenv("HOME", str(tmp_path))  # keep nano discovery from finding a real checkout
-    import clawmetry.local_store as ls
-    import clawmetry.sync as sync
+    import clawscope.local_store as ls
+    import clawscope.sync as sync
     importlib.reload(ls)
     importlib.reload(sync)
     monkeypatch.setattr(ls, "_daemon_registered", lambda: False)
@@ -173,8 +173,8 @@ def test_openclaw_spawned_claude_skipped(tmp_path, monkeypatch):
     """A Claude session OpenClaw spawned (in sessions.json cliSessionIds) is NOT
     re-ingested as a claude_code:<id> session (OpenClaw already owns it)."""
     import importlib, json as _json, time
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
     # Build a fake OpenClaw home whose index marks one claude id as spawned.
     oc = tmp_path / ".openclaw" / "agents" / "main" / "sessions"
     oc.mkdir(parents=True)
@@ -182,16 +182,16 @@ def test_openclaw_spawned_claude_skipped(tmp_path, monkeypatch):
     (oc / "sessions.json").write_text(_json.dumps({
         "agent:main:explicit:x": {"cliSessionIds": {"claude-cli": spawned_id}}
     }))
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(tmp_path / ".openclaw"))
-    import clawmetry.local_store as ls
-    import clawmetry.sync as sync
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(tmp_path / ".openclaw"))
+    import clawscope.local_store as ls
+    import clawscope.sync as sync
     importlib.reload(ls); importlib.reload(sync)
     monkeypatch.setattr(ls, "_daemon_registered", lambda: False)
     # The index helper must see the spawned id.
     assert spawned_id in sync._openclaw_spawned_claude_ids()
 
     # Stub a ClaudeCode adapter that returns one spawned + one standalone session.
-    from clawmetry.adapters.base import AgentAdapter, DetectResult, Session, Event, Capability
+    from clawscope.adapters.base import AgentAdapter, DetectResult, Session, Event, Capability
     class _FakeCC(AgentAdapter):
         name = "claude_code"; display_name = "Claude Code"
         def detect(self): return DetectResult(name=self.name, display_name=self.display_name, detected=True, session_count=2)

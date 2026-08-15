@@ -1,13 +1,13 @@
 """Device snapshot — a compact, screen-sized JSON for hardware companions.
 
-ClawMetry already ingests every supported runtime (OpenClaw, NVIDIA NemoClaw,
+ClawScope already ingests every supported runtime (OpenClaw, NVIDIA NemoClaw,
 and the 10 Pro adapters) into DuckDB. A small desk device (e.g. an ESP32 with a
 tiny display) can't render the full dashboard, so this Blueprint exposes one
 tiny, all-runtime payload it can poll over the local network and a ``/device-
 preview`` page that renders that payload like the physical gauge would, so the
 whole data path can be proven with zero hardware.
 
-The endpoint is read-only and DuckDB-first like the rest of ClawMetry: it reads
+The endpoint is read-only and DuckDB-first like the rest of ClawScope: it reads
 through the daemon proxy (``_ls_call``) and reuses the same aggregate helpers
 the dashboard uses, so it stays correct in cloud (no raw filesystem reads). A
 short TTL cache keeps a chatty device from storming the daemon.
@@ -44,7 +44,7 @@ def _ls_call(method_name, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
 
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
@@ -62,9 +62,9 @@ def _coerce_rows(rows):
 
 def _runtime_for(session_id):
     """Map a session id to its runtime label. OSS-Free always resolves to
-    ``openclaw``; the clawmetry-pro plugin resolves the real runtime."""
+    ``openclaw``; the clawscope-pro plugin resolves the real runtime."""
     try:
-        from clawmetry import waste_flags as _wf
+        from clawscope import waste_flags as _wf
 
         return _wf.runtime_from_session_id(session_id) or "openclaw"
     except Exception:
@@ -91,7 +91,7 @@ def _active_sessions():
     Derived from the typed ``sessions`` table — the same source the Overview
     helper counts from (status == "active"). Runtime is the session-id prefix
     (``agent_type`` is always "openclaw"), so distinct runtimes light up across
-    all 12 once clawmetry-pro is installed.
+    all 12 once clawscope-pro is installed.
     """
     rows = _coerce_rows(_ls_call("query_sessions_table", limit=300))
     active = [s for s in rows if isinstance(s, dict) and s.get("status") == "active"]
@@ -261,7 +261,7 @@ _DEVICE_PREVIEW_HTML = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClawMetry Device Preview</title>
+<title>ClawScope Device Preview</title>
 <style>
   :root { color-scheme: dark; }
   body { margin:0; min-height:100vh; display:flex; align-items:center;
@@ -316,7 +316,7 @@ _DEVICE_PREVIEW_HTML = """<!doctype html>
 <body>
   <div class="device">
     <div class="top">
-      <div class="brand">ClawMetry</div>
+      <div class="brand">ClawScope</div>
       <div id="led" class="led"></div>
     </div>
     <div id="mascot" class="mascot">😴</div>

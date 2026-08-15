@@ -17,11 +17,11 @@ import pytest
 
 @pytest.fixture
 def isolated_store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.local_store as _ls
+    import clawscope.local_store as _ls
     importlib.reload(_ls)
     s = _ls.LocalStore()
     s.start()
@@ -58,7 +58,7 @@ def test_list_events_returns_unified_shape(isolated_store):
     _seed(isolated_store, "sess-A", "model.completed", model="claude-3.5", tokens=42)
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-A")
     assert len(events) == 2
     types = [e.type for e in events]
@@ -77,7 +77,7 @@ def test_list_events_filters_by_session_id(isolated_store):
     _seed(isolated_store, "sess-B", "model.completed")
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-A")
     assert len(events) == 1
     assert events[0].session_id == "sess-A"
@@ -98,7 +98,7 @@ def test_list_events_filters_by_agent_type(isolated_store):
     })
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-C")
     assert len(events) == 1  # only the openclaw one
 
@@ -108,13 +108,13 @@ def test_list_events_respects_limit(isolated_store):
         _seed(isolated_store, "sess-D", "tool.call")
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-D", limit=3)
     assert len(events) == 3
 
 
 def test_list_events_unknown_session_returns_empty(isolated_store):
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     assert OpenClawAdapter().list_events("no-such-session") == []
 
 
@@ -151,7 +151,7 @@ def test_list_events_surfaces_cache_token_split(isolated_store):
     })
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-E")
     assert len(events) == 1
     ex = events[0].extra
@@ -189,7 +189,7 @@ def test_list_events_populates_content_from_log_message_text(isolated_store):
     })
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-LOG")
     assert len(events) == 1
     e = events[0]
@@ -228,7 +228,7 @@ def test_list_events_surfaces_log_level_and_subsystem(isolated_store):
     })
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-LVL")
     assert len(events) == 1
     ex = events[0].extra
@@ -268,7 +268,7 @@ def test_list_events_surfaces_voice_lifecycle_fields(isolated_store):
     })
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-VOICE")
     assert len(events) == 1
     e = events[0]
@@ -305,7 +305,7 @@ def test_list_events_dict_message_does_not_set_content(isolated_store):
     })
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-DICT")
     assert len(events) == 1
     assert events[0].content == ""
@@ -344,7 +344,7 @@ def test_list_events_surfaces_reasoning_tokens(isolated_store):
     })
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-THINK")
     assert len(events) == 1
     ex = events[0].extra
@@ -356,7 +356,7 @@ def test_list_events_surfaces_reasoning_tokens(isolated_store):
 def test_reasoning_tokens_helper_key_variants():
     """_reasoning_tokens accepts the known key spellings and is robust to
     missing/garbage values (#2876)."""
-    from clawmetry.adapters.openclaw import _reasoning_tokens
+    from clawscope.adapters.openclaw import _reasoning_tokens
     assert _reasoning_tokens({"reasoning_tokens": 12}) == 12
     assert _reasoning_tokens({"reasoningTokens": 7}) == 7
     assert _reasoning_tokens({"thinking_tokens": 5}) == 5
@@ -407,7 +407,7 @@ def test_list_events_surfaces_cache_token_split_sdk_keys(isolated_store):
     })
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-SDK")
     assert len(events) == 1
     ex = events[0].extra
@@ -445,7 +445,7 @@ def test_list_events_surfaces_total_tokens_for_reasoning_model(isolated_store):
     })
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-TOTAL")
     assert len(events) == 1
     ex = events[0].extra
@@ -457,7 +457,7 @@ def test_list_events_surfaces_total_tokens_for_reasoning_model(isolated_store):
 def test_build_spans_prefers_total_tokens_for_reasoning_model():
     """_build_spans_from_events must use totalTokens as token_count when it
     exceeds tok_in+tok_out — the extra comes from reasoning. Fixes #2794."""
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = [
         {
             "type": "message",
@@ -485,7 +485,7 @@ def test_build_spans_prefers_total_tokens_for_reasoning_model():
 def test_first_event_latency_computed_from_session_timestamp():
     """_build_spans_from_events records llm.first_event_latency_s on the first
     assistant span when a session event precedes it. Fixes #3016."""
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = [
         {"type": "session", "version": "1.0", "timestamp": "1700000000"},
         {
@@ -515,7 +515,7 @@ def test_first_event_latency_computed_from_session_timestamp():
 def test_first_event_latency_from_harness_field():
     """Harness-emitted firstEventLatencyMs and slowReply are captured on the
     first llm.call span (#3016)."""
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = [
         {
             "type": "message",
@@ -577,7 +577,7 @@ def test_list_events_tags_catalog_tools_in_tool_metas(isolated_store):
     })
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-CATALOG")
     assert len(events) == 1
     ex = events[0].extra
@@ -607,7 +607,7 @@ def test_list_events_no_catalog_flag_for_real_tools(isolated_store):
     })
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-REAL")
     assert len(events) == 1
     ex = events[0].extra
@@ -635,7 +635,7 @@ def test_list_events_tags_top_level_catalog_tool_call(isolated_store):
     })
     _wait_flush(isolated_store)
 
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters.openclaw import OpenClawAdapter
     events = OpenClawAdapter().list_events("sess-TOP")
     assert len(events) == 1
     ex = events[0].extra

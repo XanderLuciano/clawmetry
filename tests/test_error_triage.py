@@ -8,11 +8,11 @@ import pytest
 
 
 def _store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "ev.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "2")
-    monkeypatch.delenv("CLAWMETRY_ROLE", raising=False)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "ev.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "2")
+    monkeypatch.delenv("CLAWSCOPE_ROLE", raising=False)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     monkeypatch.setattr(ls, "_daemon_registered", lambda: False)
     return ls, ls.get_store()
@@ -139,7 +139,7 @@ def test_snapshot_inclusion_via_build_resolved_errors(tmp_path, monkeypatch):
     ls, store = _store(tmp_path, monkeypatch)
     try:
         store.mark_error_resolved("ev:snap-1", note="snapshot test")
-        from clawmetry import sync as syncmod
+        from clawscope import sync as syncmod
         out = syncmod._build_resolved_errors()
         assert isinstance(out, dict)
         assert "ev:snap-1" in out

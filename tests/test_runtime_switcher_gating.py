@@ -4,7 +4,7 @@ The runtime switcher in the dashboard header is the visible enforcement
 surface for harness gating: under enforce, paid runtimes must render with a
 🔒 affordance, clicking one must open the upgrade paywall, and the runtime
 filter must NOT switch. These tests pin the load-bearing code paths in
-``clawmetry/static/js/app.js`` so a refactor that removes the lock rendering
+``clawscope/static/js/app.js`` so a refactor that removes the lock rendering
 or the click interception is caught loudly.
 
 Pure-Python snapshot tests rather than Playwright/jsdom because the test
@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-APP_JS = Path(__file__).resolve().parents[1] / "clawmetry" / "static" / "js" / "app.js"
+APP_JS = Path(__file__).resolve().parents[1] / "clawscope" / "static" / "js" / "app.js"
 
 
 @pytest.fixture(scope="module")

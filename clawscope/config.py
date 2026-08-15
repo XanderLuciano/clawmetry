@@ -1,0 +1,176 @@
+"""
+ClawScope configuration dataclass.
+Phase 2: defines the Config structure that will replace global variables in Phase 3.
+Currently used for type hints and documentation. dashboard.py globals remain unchanged.
+"""
+
+from __future__ import annotations
+import logging as _logging
+import os
+from dataclasses import dataclass, field
+
+
+# ── One-time legacy data-dir migration (ClawMetry → ClawScope) ─────────────
+# On first boot under the new identity, if the legacy ``~/.clawmetry`` dir
+# still exists but ``~/.clawscope`` does not, rename it in place so existing
+# local state (DuckDB store, config.json, sync state, logs) is preserved.
+# Idempotent and safe: it only renames, never deletes. Any failure logs a
+# warning and we continue with a fresh ``~/.clawscope``.
+def _migrate_legacy_data_dir() -> None:
+    try:
+        _old = os.path.expanduser("~/.clawmetry")
+        _new = os.path.expanduser("~/.clawscope")
+        if os.path.isdir(_old) and not os.path.exists(_new):
+            os.rename(_old, _new)
+    except Exception as _e:  # noqa: BLE001
+        try:
+            _logging.getLogger(__name__).warning(
+                "ClawScope legacy data-dir migration failed (%s); "
+                "continuing with a fresh ~/.clawscope",
+                _e,
+            )
+        except Exception:  # noqa: BLE001
+            pass
+
+
+_migrate_legacy_data_dir()
+
+
+# ── DuckDB local-store fast-path feature gate ──────────────────────────────
+# Default flipped to ON in 0.12.174 (see PR feat/duckdb-default-on-2026-05-13).
+# Prior to that release every route's DuckDB fast path was opt-in via
+# CLAWSCOPE_LOCAL_STORE_READ=1, which no installer/plist set, so 100% of users
+# silently fell through to the legacy gateway/JSONL paths. Default-on is safe
+# because every fast path is wrapped in try/except and falls through to the
+# legacy code path on any miss (daemon down, query fails, no rows, etc).
+
+# Disable values are checked case-insensitively after .strip(). Empty string
+# is treated as disable so ``CLAWSCOPE_LOCAL_STORE_READ=`` behaves the same
+# as explicitly setting it to 0 (matches the task spec for the flip PR).
+_LOCAL_STORE_DISABLE_VALUES = frozenset({"0", "false", "no", "off", ""})
+
+
+def is_local_store_read_enabled() -> bool:
+    """Return True unless explicitly disabled via CLAWSCOPE_LOCAL_STORE_READ=0.
+
+    Defaults to ON since 0.12.174. Set ``CLAWSCOPE_LOCAL_STORE_READ=0`` (or
+    ``false`` / ``no`` / ``off``) to force the legacy gateway/JSONL path —
+    useful for A/B comparisons or to bypass a corrupt local store.
+
+    Fast paths fall through to the legacy path on any miss, so default-on is
+    safe even when the daemon isn't running. See routes/*.py — every caller
+    of this helper wraps its DuckDB read in try/except + None-on-failure.
+    """
+    # Default "1" so unset env → enabled. Pre-flip behaviour (default OFF)
+    # required CLAWSCOPE_LOCAL_STORE_READ=1, which no installer set.
+    return os.environ.get("CLAWSCOPE_LOCAL_STORE_READ", "1").strip().lower() \
+        not in _LOCAL_STORE_DISABLE_VALUES
+
+
+# ── ClawScope-internal session filter ──────────────────────────────────────
+# Sessions ClawScope itself spawns to drive OpenClaw (Self-Evolve, Fix-with-AI,
+# memory probes, …) all use a "clawscope-" session-id prefix. They are our own
+# plumbing, not the user's agent activity, so user-facing views (transcripts,
+# brain feed, stuck-session alerts) hide them by default. Set
+# CLAWSCOPE_SHOW_INTERNAL_SESSIONS=1 to surface them (debugging ClawScope itself).
+CLAWSCOPE_INTERNAL_SESSION_PREFIX = "clawscope-"
+_SHOW_INTERNAL_ENABLE_VALUES = frozenset({"1", "true", "yes", "on"})
+
+
+def is_clawscope_internal_session(session_id) -> bool:
+    """True for sessions ClawScope spawns to invoke OpenClaw (clawscope-fix,
+    clawscope-selfevolve, clawscope-mem-probe, …).
+
+    Matches both the bare id (``clawscope-fix``) and the full OpenClaw
+    session-id form (``agent:main:explicit:clawscope-fix``), where the base id
+    is the last ``:``-delimited segment. Without the segment check the full
+    form leaked into user-facing views: the cloud Embodied list showed it as a
+    ghost session with an empty transcript (cloud-side fix landed in #1063),
+    and ``_check_stuck_sessions`` fired nuisance stuck-session alerts for the
+    helpers themselves (#1954).
+    """
+    if not session_id:
+        return False
+    sid = str(session_id)
+    return sid.startswith(CLAWSCOPE_INTERNAL_SESSION_PREFIX) or (
+        ":" + CLAWSCOPE_INTERNAL_SESSION_PREFIX
+    ) in sid
+
+
+def hide_clawscope_session(session_id) -> bool:
+    """Whether to hide ``session_id`` from user-facing views because it's
+    ClawScope's own plumbing. Override with CLAWSCOPE_SHOW_INTERNAL_SESSIONS=1."""
+    if not is_clawscope_internal_session(session_id):
+        return False
+    return os.environ.get("CLAWSCOPE_SHOW_INTERNAL_SESSIONS", "").strip().lower() \
+        not in _SHOW_INTERNAL_ENABLE_VALUES
+
+
+@dataclass
+class ClawScopeConfig:
+    """
+    Unified configuration for ClawScope.
+
+    In Phase 3, this will replace the module-level globals in dashboard.py:
+    WORKSPACE, SESSIONS_DIR, LOG_DIR, MEMORY_DIR, METRICS_FILE, etc.
+    """
+
+    # Paths
+    workspace: str = ""
+    sessions_dir: str = ""
+    log_dir: str = ""
+    memory_dir: str = ""
+    metrics_file: str = ""
+    fleet_db: str = ""
+
+    # Gateway
+    gateway_url: str = ""
+    gateway_token: str = ""
+    gateway_port: int = 18789
+
+    # Runtime
+    model: str = ""
+    provider: str = ""
+    channels: list[str] = field(default_factory=list)
+    host: str = "127.0.0.1"
+    port: int = 8900
+    debug: bool = False
+
+    # Auth
+    auth_token: str | None = None
+
+    def from_globals(self, _dashboard_module=None) -> "ClawScopeConfig":
+        """
+        Populate from dashboard.py module-level globals (migration bridge).
+
+        Args:
+            _dashboard_module: Optional dashboard module to use instead of importing.
+                             If None, will attempt to import dashboard dynamically.
+
+        This method uses a lazy import pattern to avoid circular dependencies.
+        The dashboard module is only imported when this method is called, not at
+        module load time.
+        """
+        try:
+            if _dashboard_module is not None:
+                d = _dashboard_module
+            else:
+                import importlib
+                import sys
+
+                for mod in list(sys.modules.keys()):
+                    if mod == "dashboard" or mod.startswith("dashboard."):
+                        d = sys.modules[mod]
+                        break
+                else:
+                    d = importlib.import_module("dashboard")
+
+            self.workspace = getattr(d, "WORKSPACE", "") or ""
+            self.sessions_dir = getattr(d, "SESSIONS_DIR", "") or ""
+            self.log_dir = getattr(d, "LOG_DIR", "") or ""
+            self.memory_dir = getattr(d, "MEMORY_DIR", "") or ""
+            self.metrics_file = getattr(d, "METRICS_FILE", "") or ""
+            self.gateway_token = getattr(d, "_AUTH_TOKEN", "") or ""
+        except (ImportError, AttributeError):
+            pass
+        return self

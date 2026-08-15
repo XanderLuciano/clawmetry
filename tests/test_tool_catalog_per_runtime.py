@@ -7,7 +7,7 @@ aggregate. Fix: `_build_tool_catalog_slice` emits a `byRuntime` map (runtime ->
 so the cloud interceptor can serve the selected runtime's catalog (and an
 empty one for a runtime that never invoked a tool).
 """
-import clawmetry.sync as sync
+import clawscope.sync as sync
 
 
 class _FakeStore:
@@ -41,7 +41,7 @@ def test_by_runtime_splits_tools(monkeypatch):
     monkeypatch.setattr(sync, "_runtime_of_session", lambda sid: (
         sid.split(":")[0] if ":" in sid else "openclaw"))
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     monkeypatch.setattr(ls, "get_store", lambda *a, **k: _FakeStore(events))
 
     slice_ = sync._build_tool_catalog_slice()

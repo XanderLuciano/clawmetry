@@ -32,10 +32,10 @@ import pytest
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     """Fresh isolated DuckDB store per test."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     ls._reset_singleton_for_tests()
     s = ls.get_store()
@@ -86,7 +86,7 @@ def test_schema_version_stamped_and_idempotent(store):
     #1232/#1234/#1626 each bumped the constant without test updates
     (#1627). Read from the module constant so this assertion auto-
     tracks future bumps."""
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     expected = ls.SCHEMA_VERSION
     # And exactly one row stamped — re-running _migrate is idempotent.
     rows = store._fetch(
@@ -281,7 +281,7 @@ def _build_export_request(spans_spec):
 
 
 @pytest.mark.skipif(not _HAS_OTEL_PROTO,
-                    reason="opentelemetry-proto not installed (pip install clawmetry[otel])")
+                    reason="opentelemetry-proto not installed (pip install clawscope[otel])")
 def test_otlp_traces_write_through_persists_span(store, monkeypatch):
     """A protobuf POST to /v1/traces lands the span in DuckDB.
 
@@ -291,7 +291,7 @@ def test_otlp_traces_write_through_persists_span(store, monkeypatch):
     import dashboard as _d
     # Force the dashboard's local-store-import path to resolve to the same
     # process-wide singleton our fixture set up.
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     monkeypatch.setattr(_d, "_HAS_OTEL_PROTO", True, raising=False)
     monkeypatch.setattr(_d, "trace_service_pb2", trace_service_pb2, raising=False)
 
@@ -339,7 +339,7 @@ def test_otlp_traces_write_through_persists_span(store, monkeypatch):
 
 
 @pytest.mark.skipif(not _HAS_OTEL_PROTO,
-                    reason="opentelemetry-proto not installed (pip install clawmetry[otel])")
+                    reason="opentelemetry-proto not installed (pip install clawscope[otel])")
 def test_otlp_genai_semconv_v137_mlflow_shape(store, monkeypatch):
     """Spans in the current OTel GenAI semantic conventions (v1.37) — the shape
     MLflow's @mlflow/mlflow-openclaw plugin emits — must populate the typed
@@ -347,7 +347,7 @@ def test_otlp_genai_semconv_v137_mlflow_shape(store, monkeypatch):
     gen_ai.agent.id, gen_ai.provider.name) were NOT mapped before, so an
     MLflow/OTel tool or sub-agent span landed with empty session/tool/agent."""
     import dashboard as _d
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     monkeypatch.setattr(_d, "_HAS_OTEL_PROTO", True, raising=False)
     monkeypatch.setattr(_d, "trace_service_pb2", trace_service_pb2, raising=False)
 
@@ -397,7 +397,7 @@ def test_otlp_genai_semconv_v137_mlflow_shape(store, monkeypatch):
     assert chat["tokens_input"] == 1000
     assert chat["tokens_output"] == 200
     # Cost is NOT an OTel-standard attribute — must be derived from tokens.
-    from clawmetry.providers_pricing import estimate_event_cost_usd
+    from clawscope.providers_pricing import estimate_event_cost_usd
     expected = estimate_event_cost_usd("claude-opus-4-7", input_tokens=1000,
                                        output_tokens=200, provider="anthropic")
     assert expected > 0, "fixture pricing assumption broke"
@@ -410,12 +410,12 @@ def test_otlp_genai_semconv_v137_mlflow_shape(store, monkeypatch):
 
 
 @pytest.mark.skipif(not _HAS_OTEL_PROTO,
-                    reason="opentelemetry-proto not installed (pip install clawmetry[otel])")
+                    reason="opentelemetry-proto not installed (pip install clawscope[otel])")
 def test_otlp_explicit_cost_is_not_overridden(store, monkeypatch):
     """When the exporter DID ship a cost, we keep it verbatim and never
     re-derive (an explicit 0 for a local model must survive)."""
     import dashboard as _d
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     monkeypatch.setattr(_d, "_HAS_OTEL_PROTO", True, raising=False)
     monkeypatch.setattr(_d, "trace_service_pb2", trace_service_pb2, raising=False)
 
@@ -439,11 +439,11 @@ def test_otlp_explicit_cost_is_not_overridden(store, monkeypatch):
 
 
 @pytest.mark.skipif(not _HAS_OTEL_PROTO,
-                    reason="opentelemetry-proto not installed (pip install clawmetry[otel])")
+                    reason="opentelemetry-proto not installed (pip install clawscope[otel])")
 def test_otlp_retry_does_not_duplicate(store, monkeypatch):
     """OTel exporters retry on 5xx — same span_id must NOT duplicate in DuckDB."""
     import dashboard as _d
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     monkeypatch.setattr(_d, "_HAS_OTEL_PROTO", True, raising=False)
     monkeypatch.setattr(_d, "trace_service_pb2", trace_service_pb2, raising=False)
 

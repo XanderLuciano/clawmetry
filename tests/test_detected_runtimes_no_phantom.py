@@ -12,7 +12,7 @@ Runtimes with real sessions (even one) ARE reported.
 """
 from __future__ import annotations
 
-import clawmetry.sync as sync
+import clawscope.sync as sync
 
 
 def test_zero_session_runtime_is_dropped(monkeypatch):

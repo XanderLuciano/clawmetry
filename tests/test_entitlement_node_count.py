@@ -19,11 +19,11 @@ import pytest
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir so no
-    real ``~/.clawmetry/license.key`` or ``cloud_plan.json`` leaks in.
+    real ``~/.clawscope/license.key`` or ``cloud_plan.json`` leaks in.
     Enforcement off by default -- matches the project rollout posture."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -59,7 +59,7 @@ def test_grace_allows_count_above_explicit_node_limit(ent):
 def test_enforce_oss_caps_at_one_node(ent, monkeypatch):
     """OSS free in enforce mode is a single-node grant -- extra registered
     nodes fail the check."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     assert en.grace is False
     assert en.node_limit == 1
@@ -70,8 +70,8 @@ def test_enforce_oss_caps_at_one_node(ent, monkeypatch):
 
 def test_enforce_cloud_pro_respects_payload_node_limit(ent, monkeypatch, tmp_path):
     """A cloud_pro plan with ``node_limit=10`` allows up to 10 and blocks 11."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro", "node_limit": 10}))
     en = ent.get_entitlement(force=True)
@@ -87,7 +87,7 @@ def test_enforce_enterprise_unlimited_when_node_limit_is_zero(ent, monkeypatch):
     keeps the wire format unchanged (license payloads use ``nodes=0`` /
     omit ``nodes`` for unlimited). Negative values are treated the same way
     as a defensive measure."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent._build(ent.TIER_ENTERPRISE, "license", node_limit=0)
     assert en.grace is False
     assert en.allows_node_count(1) is True
@@ -103,8 +103,8 @@ def test_enforce_expired_paid_plan_collapses_to_single_node(ent, monkeypatch, tm
     """An expired paid plan should behave like OSS-free for node-count checks
     too -- same posture as :meth:`allows_runtime`, which drops back to
     free-runtimes-only on expiry."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({
         "plan": "cloud_pro",
@@ -124,7 +124,7 @@ def test_enforce_zero_and_negative_current_always_allowed(ent, monkeypatch):
     """``current=0`` (no nodes registered yet) and stray negative values
     should never be the thing that blocks a request -- this matches the
     never-crash posture of the rest of the entitlements module."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     assert en.allows_node_count(0) is True
     assert en.allows_node_count(-1) is True
@@ -135,7 +135,7 @@ def test_enforce_non_int_current_is_swallowed(ent, monkeypatch):
     """A non-int ``current`` (e.g. a stray ``None`` / string from a fleet
     table read) must not crash the check -- falls through to allowed so a
     flaky read never blocks a request path."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     assert en.allows_node_count(None) is True
     assert en.allows_node_count("not-a-number") is True
@@ -145,7 +145,7 @@ def test_enforce_non_int_current_is_swallowed(ent, monkeypatch):
 def test_enforce_string_int_current_is_accepted(ent, monkeypatch):
     """A numeric string (``"3"``) coerces cleanly. Defensive convenience --
     a fleet count read from a query string parameter is already a str."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     en = ent.get_entitlement(force=True)
     assert en.allows_node_count("1") is True
     assert en.allows_node_count("2") is False  # OSS caps at 1

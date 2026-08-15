@@ -13,7 +13,7 @@ Why this matters for BlueBubbles specifically:
 
   * BlueBubbles is in ``sync._CHANNEL_DIRS`` so the daemon ingests
     ``~/.openclaw/bluebubbles/*.jsonl`` into both tables via the
-    ``LocalStore.ingest_channel_event`` chokepoint (clawmetry/
+    ``LocalStore.ingest_channel_event`` chokepoint (clawscope/
     local_store.py:1177-1265).
   * The legacy route hits a third-party BlueBubbles REST API with a 3s
     timeout — on a misconfigured / unreachable BB server every dashboard
@@ -74,7 +74,7 @@ def _ingest_channel_event(
 ):
     """Seed one channel event row in the exact shape
     ``LocalStore.ingest_channel_event`` would write (see
-    clawmetry/local_store.py:1250-1264).
+    clawscope/local_store.py:1250-1264).
 
     We bypass the chokepoint here and call ``ingest`` directly so the
     test actually exercises the silent-zero contract: events-table
@@ -104,11 +104,11 @@ def _ingest_channel_event(
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -116,7 +116,7 @@ def app(tmp_path, monkeypatch):
     importlib.reload(channels_mod)
 
     # Isolate from a contributor's running daemon: without this,
-    # ``_ls_call`` proxies through ``~/.clawmetry/local_query.json`` and
+    # ``_ls_call`` proxies through ``~/.clawscope/local_query.json`` and
     # the daemon queries its OWN production DuckDB instead of our
     # tmp_path fixture.
     monkeypatch.setattr(lq, "_read_discovery", lambda: None)

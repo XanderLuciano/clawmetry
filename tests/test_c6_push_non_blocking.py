@@ -29,7 +29,7 @@ def test_readonly_push_path_exits_zero_when_unconfigured(monkeypatch):
     # Simulate the Actions push context: GITHUB_TOKEN (ghs_ = read-only), this repo,
     # and NOT a manual confirm=APPLY dispatch.
     monkeypatch.setenv("GITHUB_TOKEN", "ghs_readonlytoken")
-    monkeypatch.setenv("GITHUB_REPOSITORY", "vivekchand/clawmetry")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "vivekchand/clawscope")
     monkeypatch.delenv("CONFIRM_INPUT", raising=False)
 
     # Branch protection is NOT configured (the exact state that reddened main).
@@ -49,7 +49,7 @@ def test_confirm_apply_with_readonly_token_still_errors(monkeypatch):
     that is a real misconfiguration, distinct from the informational push path."""
     mod = _load_module()
     monkeypatch.setenv("GITHUB_TOKEN", "ghs_readonlytoken")
-    monkeypatch.setenv("GITHUB_REPOSITORY", "vivekchand/clawmetry")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "vivekchand/clawscope")
     monkeypatch.setenv("CONFIRM_INPUT", "APPLY")
 
     with pytest.raises(SystemExit) as exc:

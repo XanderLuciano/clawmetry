@@ -5,7 +5,7 @@ Tier split (#1420 P0a):
   Cloud-Free / OSS-only: 1 weekly digest, dashboard view only, no dispatch.
   Cloud-Pro            : daily/scheduled cron + Slack/Telegram/email dispatch.
 
-Both tiers also honour the legacy ``CLAWMETRY_INSIGHTS=1`` env-var as an
+Both tiers also honour the legacy ``CLAWSCOPE_INSIGHTS=1`` env-var as an
 explicit-on override (kept as an emergency kill switch for CI/tests). When
 the env-var is set every gate opens, matching pre-tier-split behaviour.
 
@@ -15,7 +15,7 @@ the env-var is set every gate opens, matching pre-tier-split behaviour.
   GET/POST /api/insights/config      — insights_config.json        — GET all, POST Pro
   GET  /insights                     — HTML preview page           — ALL tiers
 
-Heavy lifting in ``clawmetry/insights.py``. Per
+Heavy lifting in ``clawscope/insights.py``. Per
 ``project_alerts_pro_feature.md`` dispatch is Cloud-Pro; Free sees an
 upsell CTA in the JSON response instead of a silent paywall.
 """
@@ -29,14 +29,14 @@ from pathlib import Path
 
 from flask import Blueprint, jsonify, request, Response
 
-log = logging.getLogger("clawmetry.routes.insights")
+log = logging.getLogger("clawscope.routes.insights")
 
 bp_insights = Blueprint("insights", __name__)
 
 # Past digests live next to the config so a single chmod 700 protects both.
 _HISTORY_DIR = Path(
     os.environ.get("OPENCLAW_HOME") or os.path.expanduser("~/.openclaw")
-) / ".clawmetry" / "insights_history"
+) / ".clawscope" / "insights_history"
 
 # In-process cache so ``/api/insights/preview`` doesn't pay the LLM cost on
 # every page-load. Manual ``send-now`` always re-generates.
@@ -62,7 +62,7 @@ def _feature_enabled() -> bool:
     """Legacy explicit-on env-var override. When set, all gates open
     (used by CI / tests / emergency kill switch). When unset, tier check
     decides."""
-    return os.environ.get("CLAWMETRY_INSIGHTS", "").strip() == "1"
+    return os.environ.get("CLAWSCOPE_INSIGHTS", "").strip() == "1"
 
 
 def _is_pro() -> bool:
@@ -89,7 +89,7 @@ def _is_paired() -> bool:
 
 def _can_view() -> bool:
     """View tier = Free + Pro + OSS. Always True today because the
-    weekly dashboard digest is ClawMetry-subsidised (~$0.05/user fits CAC).
+    weekly dashboard digest is ClawScope-subsidised (~$0.05/user fits CAC).
     Kept as a function so a future quota check has one place to land."""
     return True
 
@@ -163,7 +163,7 @@ def _load_history(weeks: int = 4) -> list[dict]:
 @bp_insights.route("/api/insights/preview", methods=["GET"])
 def api_preview():
     # ALL tiers can view. Free / OSS pay zero — the synthesis cost
-    # (~$0.05/user/week) fits inside CAC and is ClawMetry-subsidised.
+    # (~$0.05/user/week) fits inside CAC and is ClawScope-subsidised.
     # TODO #1420 P0b: cloud-relayed Anthropic key for Pro users (separate
     # PR). For now, callers without ANTHROPIC_API_KEY get the "no data"
     # fallback digest produced by WeeklyDigestGenerator (the same path
@@ -182,7 +182,7 @@ def api_preview():
             out.update(_upgrade_payload())
         return jsonify(out)
 
-    from clawmetry.insights import WeeklyDigestGenerator
+    from clawscope.insights import WeeklyDigestGenerator
     digest = WeeklyDigestGenerator().generate()
     out = digest.to_dict()
     _PREVIEW_CACHE["digest"] = out
@@ -219,7 +219,7 @@ def api_send_now():
             "error": "pro_required",
             **_upgrade_payload(),
         }), 402
-    from clawmetry.insights import WeeklyDigestGenerator, deliver, load_config
+    from clawscope.insights import WeeklyDigestGenerator, deliver, load_config
     cfg = load_config()
     digest = WeeklyDigestGenerator(cfg).generate()
     out = digest.to_dict()
@@ -238,7 +238,7 @@ def api_config():
     #
     # Fixes #1431 (Pro-locked vs invisible-when-off) AND removes the need
     # for the cloud-contract 404 allowlist entry from PR #1435.
-    from clawmetry.insights import load_config, save_config
+    from clawscope.insights import load_config, save_config
     if request.method == "POST":
         # Writes touch dispatch config — Pro-gated.
         if not _can_dispatch():
@@ -269,7 +269,7 @@ def api_config():
 _INSIGHTS_HTML = """<!doctype html>
 <html><head>
 <meta charset="utf-8">
-<title>ClawMetry — Weekly Insights</title>
+<title>ClawScope — Weekly Insights</title>
 <style>
   body{font:14px -apple-system,BlinkMacSystemFont,sans-serif;
        background:#0d1117;color:#e6edf3;margin:0;padding:24px;max-width:880px;

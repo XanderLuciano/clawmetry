@@ -40,7 +40,7 @@ def _capture_handshake(monkeypatch):
     fake_ws.recv.side_effect = [
         json.dumps({"type": "event", "event": "connect.challenge",
                     "payload": {"nonce": "n", "ts": 0}}),
-        json.dumps({"type": "res", "id": "clawmetry-connect", "ok": True,
+        json.dumps({"type": "res", "id": "clawscope-connect", "ok": True,
                     "payload": {"auth": {"role": "operator",
                                           "scopes": ["operator.admin",
                                                      "operator.read"]}}}),

@@ -46,23 +46,23 @@ except Exception:  # pragma: no cover
 
 pytestmark = pytest.mark.skipif(
     not _HAS_OTEL_PROTO,
-    reason="opentelemetry-proto not installed (pip install clawmetry[otel])",
+    reason="opentelemetry-proto not installed (pip install clawscope[otel])",
 )
 
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Hermetic: force the in-process direct store past any host daemon proxy
     # (CI has no daemon; this makes the suite pass on a dev box too).
     monkeypatch.setattr(ls, "_daemon_registered", lambda *a, **k: False)
-    monkeypatch.delenv("CLAWMETRY_ROLE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ROLE", raising=False)
     import routes.local_query as lq
     importlib.reload(lq)
     monkeypatch.setattr(lq, "_read_discovery", lambda: None)
@@ -289,7 +289,7 @@ def test_malformed_protobuf_is_400_not_500(app):
 # OpenLLMetry ("bring your own agent") ingest — OTLP/JSON + gzip, indexed
 # prompts, service.name runtime identity, gen_ai.* live tiles + metrics.
 # OpenLLMetry / traceloop-sdk is the neutral standard most third-party apps use;
-# these pin that ClawMetry is a first-class OTLP backend for them.
+# these pin that ClawScope is a first-class OTLP backend for them.
 # ════════════════════════════════════════════════════════════════════════════
 
 
@@ -491,7 +491,7 @@ def test_openclaw_service_name_preserved(app):
 
 
 def test_explicit_agent_type_wins_over_service_name(app):
-    """An explicit agent.type span attr (clawmetry-pro adapters set it) wins
+    """An explicit agent.type span attr (clawscope-pro adapters set it) wins
     over the service.name derivation."""
     a, ls = app
     c = a.test_client()
@@ -704,7 +704,7 @@ def test_otlp_span_write_forwards_through_daemon_proxy(monkeypatch):
     force single-process (`_daemon_registered` -> False), which is exactly why
     they missed this; here we force the proxy path."""
     import importlib
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     rec = _RecordingProxy()
     monkeypatch.setattr(ls, "get_store", lambda *a, **k: rec)

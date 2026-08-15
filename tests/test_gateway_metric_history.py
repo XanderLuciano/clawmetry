@@ -76,14 +76,14 @@ def _seed_metric_event(store, *, ts_iso, rss_mb, cpu_pct=1.0, pid=4242):
 
 @pytest.fixture
 def fresh_store(tmp_path, monkeypatch):
-    """Reload ``clawmetry.local_store`` against a fresh DuckDB file."""
+    """Reload ``clawscope.local_store`` against a fresh DuckDB file."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     store = ls.get_store()
     yield ls, store
@@ -99,7 +99,7 @@ def health_app(fresh_store, tmp_path, monkeypatch):
     # Force daemon-discovery path to a non-existent file so
     # ``local_store_via_daemon`` always punts to the in-process store
     # instead of crossing the wire to a developer's locally-running
-    # ClawMetry daemon (which would have different data). Mirrors the
+    # ClawScope daemon (which would have different data). Mirrors the
     # pattern documented in tests/test_moat_send_message_e2e.py.
     sys.modules.pop("routes.local_query", None)
     import routes.local_query as lq
@@ -125,8 +125,8 @@ def health_app(fresh_store, tmp_path, monkeypatch):
 
 def test_capture_gateway_metric_writes_row_when_gateway_running(fresh_store, monkeypatch):
     ls, store = fresh_store
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as sync_mod
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     # Reset module-level rate-cap state for a clean run.
     sync_mod._LAST_GATEWAY_METRIC_TS = None
@@ -155,8 +155,8 @@ def test_capture_gateway_metric_writes_row_when_gateway_running(fresh_store, mon
 
 def test_capture_gateway_metric_skips_when_not_running(fresh_store, monkeypatch):
     ls, store = fresh_store
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as sync_mod
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     sync_mod._LAST_GATEWAY_METRIC_TS = None
     sync_mod._LAST_GATEWAY_METRIC = None
@@ -177,8 +177,8 @@ def test_capture_gateway_metric_skips_when_not_running(fresh_store, monkeypatch)
 
 def test_capture_gateway_metric_rate_cap_skips_second_call(fresh_store, monkeypatch):
     ls, store = fresh_store
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as sync_mod
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     sync_mod._LAST_GATEWAY_METRIC_TS = None
     sync_mod._LAST_GATEWAY_METRIC = None
@@ -197,8 +197,8 @@ def test_capture_gateway_metric_rate_cap_skips_second_call(fresh_store, monkeypa
 
 
 def test_should_dedupe_returns_true_for_near_identical_sample():
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as sync_mod
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     prev = {"pid": 1, "rss_mb": 200.0, "cpu_pct": 1.0, "uptime_seconds": 60}
     curr = {"pid": 1, "rss_mb": 202.0, "cpu_pct": 2.5, "uptime_seconds": 90}
@@ -207,8 +207,8 @@ def test_should_dedupe_returns_true_for_near_identical_sample():
 
 
 def test_should_dedupe_returns_false_for_large_rss_swing():
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as sync_mod
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     prev = {"pid": 1, "rss_mb": 200.0, "cpu_pct": 1.0}
     curr = {"pid": 1, "rss_mb": 250.0, "cpu_pct": 1.0}
@@ -217,8 +217,8 @@ def test_should_dedupe_returns_false_for_large_rss_swing():
 
 
 def test_should_dedupe_returns_false_on_pid_change():
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as sync_mod
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     prev = {"pid": 100, "rss_mb": 200.0, "cpu_pct": 1.0}
     curr = {"pid": 200, "rss_mb": 200.0, "cpu_pct": 1.0}
@@ -227,8 +227,8 @@ def test_should_dedupe_returns_false_on_pid_change():
 
 
 def test_should_dedupe_first_sample_writes():
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as sync_mod
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     # No prior sample → never dedupe.
     assert sync_mod._should_dedupe_gateway_metric(

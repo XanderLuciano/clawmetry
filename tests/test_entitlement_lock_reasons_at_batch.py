@@ -63,13 +63,13 @@ _API_EXTRA_KEYS = {
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir
-    so no real ~/.clawmetry/license.key or cloud_plan.json leaks in.
+    so no real ~/.clawscope/license.key or cloud_plan.json leaks in.
     Enforcement off by default (grace mode) -- the helper is
     independent of either knob, so the fixture only needs to make sure
     the live resolver does not surprise the test."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -279,9 +279,9 @@ def test_helper_independent_of_grace_mode(ent, monkeypatch):
     """The helper synthesises its own Entitlement so toggling enforcement
     on or off should NOT change the answer at a given perspective."""
     fid = next(iter(ent.PRO_ONLY_FEATURES))
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     grace = ent.lock_reasons_at_batch(ent.TIER_OSS, features=[fid])
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     enforced = ent.lock_reasons_at_batch(ent.TIER_OSS, features=[fid])
     assert grace["features"][0]["locked"] == enforced["features"][0]["locked"]
     assert grace["features"][0]["reason"] == enforced["features"][0]["reason"]

@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.entitlements.tier_unlocks_path(from, to)`` + the
+"""Tests for ``clawscope.entitlements.tier_unlocks_path(from, to)`` + the
 ``GET /api/entitlement/tier-unlocks-path`` endpoint.
 
 Unlocks-focused analogue of :func:`tier_path` (full ``tier_diff`` per
@@ -55,9 +55,9 @@ from flask import Flask
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -336,7 +336,7 @@ def test_grace_and_enforce_yield_identical_rows(ent, monkeypatch):
     row. Pins the resolver-independence property the whole ``_path``
     family shares."""
     grace_rows = ent.tier_unlocks_path(ent.TIER_OSS, ent.TIER_ENTERPRISE)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     enforced_rows = ent.tier_unlocks_path(ent.TIER_OSS, ent.TIER_ENTERPRISE)
     assert grace_rows == enforced_rows

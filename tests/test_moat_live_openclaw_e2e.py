@@ -14,7 +14,7 @@ because CI does not reach ingest.clawmetry.com):
 
     openclaw gateway (subprocess, hermetic OPENCLAW_HOME)
         + openclaw agent --local --message ...   (writes session JSONL)
-            -> clawmetry.sync.sync_sessions_recent  (real daemon entry)
+            -> clawscope.sync.sync_sessions_recent  (real daemon entry)
                 -> DuckDB events table
                     -> /api/sessions, /api/transcript/<sid>,
                        /api/local/transcript, /api/session-tools,
@@ -71,7 +71,7 @@ OPENCLAW_BIN = _find_openclaw_binary()
 # external contributor's PR cannot reach this code path. Skip the whole
 # module with a clear reason instead of failing the run.
 REQUIRED_LLM_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_API_KEY")
-_FAKE_LLM_KEY_MARKERS = ("fake-clawmetry", "sk-ant-fake", "sk-fake")
+_FAKE_LLM_KEY_MARKERS = ("fake-clawscope", "sk-ant-fake", "sk-fake")
 
 
 def _have_real_llm_key() -> bool:
@@ -134,7 +134,7 @@ TOOL_CALL_MESSAGE = (
 # Fake-key marker injected by ``_send_message`` when caller hasn't set a
 # real ANTHROPIC_API_KEY. The tool-call test must skip when this is the
 # only credential available (the auth-error path doesn't reach tool_use).
-_FAKE_ANTHROPIC_KEY = "sk-ant-fake-clawmetry-moat-e2e"
+_FAKE_ANTHROPIC_KEY = "sk-ant-fake-clawscope-moat-e2e"
 
 
 # ── Gateway + agent subprocess helpers ────────────────────────────────────
@@ -235,9 +235,9 @@ def _send_message(home: str, message: str) -> subprocess.CompletedProcess:
     # key for. CI sets ANTHROPIC_API_KEY via secret, devs run with their
     # own creds — both paths reach the canonical <sid>.jsonl write.
     for k, fake in (
-        ("OPENAI_API_KEY", "sk-fake-clawmetry-moat-e2e"),
-        ("ANTHROPIC_API_KEY", "sk-ant-fake-clawmetry-moat-e2e"),
-        ("GEMINI_API_KEY", "fake-clawmetry-moat-e2e"),
+        ("OPENAI_API_KEY", "sk-fake-clawscope-moat-e2e"),
+        ("ANTHROPIC_API_KEY", "sk-ant-fake-clawscope-moat-e2e"),
+        ("GEMINI_API_KEY", "fake-clawscope-moat-e2e"),
     ):
         env.setdefault(k, fake)
     env["OPENCLAW_HOME"] = home
@@ -405,16 +405,16 @@ def live(tmp_path, monkeypatch):
 
     # 3) Daemon stack + Flask app
     db_path = tmp_path / "clawmetry.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     monkeypatch.setenv("OPENCLAW_HOME", str(home))
     monkeypatch.setenv("OPENCLAW_SESSIONS_DIR", sessions_dir)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as sync_mod
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -867,18 +867,18 @@ def test_live_tool_call_lands_in_duckdb(tmp_path, monkeypatch):
 
         # Stand up daemon + Flask inline (mirrors `live` fixture).
         for k, v in (
-            ("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "tools.duckdb")),
-            ("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05"),
-            ("CLAWMETRY_LOCAL_FLUSH_BATCH", "5"),
-            ("CLAWMETRY_LOCAL_STORE_READ", "1"),
+            ("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "tools.duckdb")),
+            ("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05"),
+            ("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5"),
+            ("CLAWSCOPE_LOCAL_STORE_READ", "1"),
             ("OPENCLAW_HOME", str(home)),
             ("OPENCLAW_SESSIONS_DIR", sessions_dir),
         ):
             monkeypatch.setenv(k, v)
 
-        import clawmetry.local_store as ls
+        import clawscope.local_store as ls
         importlib.reload(ls)
-        import clawmetry.sync as sync_mod
+        import clawscope.sync as sync_mod
         importlib.reload(sync_mod)
         import routes.local_query as lq
         importlib.reload(lq)
@@ -1018,7 +1018,7 @@ def test_live_tool_call_lands_in_duckdb(tmp_path, monkeypatch):
     finally:
         _stop_gateway(gateway_proc)
         try:
-            import clawmetry.local_store as _ls2
+            import clawscope.local_store as _ls2
             _ls2.get_store().stop(flush=True)
             _ls2._reset_singleton_for_tests()
         except Exception:

@@ -17,9 +17,9 @@ def test_envelope_shape_and_scope():
     assert "resourceLogs" in env and isinstance(env["resourceLogs"], list)
     rl = env["resourceLogs"][0]
     res_attrs = {a["key"]: a["value"]["stringValue"] for a in rl["resource"]["attributes"]}
-    assert res_attrs["service.name"] == "clawmetry"
+    assert res_attrs["service.name"] == "clawscope"
     scope = rl["scopeLogs"][0]["scope"]
-    assert scope["name"] == "clawmetry.events"
+    assert scope["name"] == "clawscope.events"
 
 
 def test_event_to_log_record_basic():
@@ -51,8 +51,8 @@ def test_missing_fields_dont_raise():
 
 
 def test_entitlement_allows_in_grace(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
-    import clawmetry.entitlements as e
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
     allowed, ent = O._entitlement_allows()
@@ -61,14 +61,14 @@ def test_entitlement_allows_in_grace(monkeypatch):
 
 
 def test_entitlement_blocks_otel_for_oss_when_enforced(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    import clawmetry.entitlements as e
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    import clawscope.entitlements as e
     importlib.reload(e)
     e.invalidate()
     allowed, ent = O._entitlement_allows()
     assert allowed is False
     assert ent["grace"] is False
     # cleanup so other tests aren't poisoned
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     importlib.reload(e)
     e.invalidate()

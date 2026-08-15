@@ -31,11 +31,11 @@ from flask import Flask
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     s = ls.get_store()
     yield s
@@ -81,7 +81,7 @@ def _telegram_inbound_channel_msg() -> dict:
             "ts": "2026-05-14T09:00:00+00:00",
             "text": "hello from diya",
             "from": {"id": 42, "username": "diya", "first_name": "Diya"},
-            "_clawmetry_source": "gateway.ws",
+            "_clawscope_source": "gateway.ws",
         },
     }
 
@@ -179,13 +179,13 @@ def test_brain_history_surfaces_chokepoint_row(tmp_path, monkeypatch):
     channel_messages but NOT events, so /api/brain-history was blank.
     This test pins the full chokepoint → Brain feed path."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     s = ls.get_store()
     try:

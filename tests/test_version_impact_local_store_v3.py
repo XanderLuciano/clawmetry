@@ -10,7 +10,7 @@ or has bounced between several OpenClaw releases.
 
 This file seeds DuckDB with the SAME daemon-normalised event shapes the
 OSS sync daemon writes for real OpenClaw v3 sessions (see
-``clawmetry/sync.py::_parse_v3_event`` + reference_openclaw_v3_event_types.md)
+``clawscope/sync.py::_parse_v3_event`` + reference_openclaw_v3_event_types.md)
 and asserts:
 
 1. An empty local store falls through to the legacy SQLite path.
@@ -20,7 +20,7 @@ and asserts:
 3. Sessions are correctly partitioned into the version window they
    started in.
 4. The env-gate is honoured — fast path stays dormant when
-   CLAWMETRY_LOCAL_STORE_READ is off.
+   CLAWSCOPE_LOCAL_STORE_READ is off.
 5. ``session.started`` rows missing the version field are skipped
    gracefully (older installs / partial data).
 """
@@ -38,15 +38,15 @@ from flask import Flask
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     # Point the legacy SQLite version_events table at the tmp dir so a
-    # contributor's real ``~/.clawmetry/history.db`` doesn't leak version
+    # contributor's real ``~/.clawscope/history.db`` doesn't leak version
     # rows into the test fixture.
     monkeypatch.setenv("HOME", str(tmp_path))
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -54,8 +54,8 @@ def app(tmp_path, monkeypatch):
     importlib.reload(meta_mod)
 
     # Issue #1538 pattern: isolate fixture from a developer's locally-
-    # running clawmetry daemon (otherwise ``_ls_call`` proxies through
-    # ``~/.clawmetry/local_query.json`` and queries the daemon's
+    # running clawscope daemon (otherwise ``_ls_call`` proxies through
+    # ``~/.clawscope/local_query.json`` and queries the daemon's
     # production DuckDB instead of our tmp_path fixture — seeded rows
     # become invisible to the fast path).
     monkeypatch.setattr(lq, "_read_discovery", lambda: None)
@@ -79,7 +79,7 @@ def _drain(store):
 
 def _started_event(sid, ts, version):
     """A ``session.started`` row matching what
-    ``clawmetry/sync.py::_parse_v3_event`` produces for v3 sessions."""
+    ``clawscope/sync.py::_parse_v3_event`` produces for v3 sessions."""
     return {
         "id":          str(uuid.uuid4()),
         "node_id":     "node-test",
@@ -225,14 +225,14 @@ def test_populated_store_tags_local_store_source(app, monkeypatch):
 
 
 def test_env_gate_skips_fast_path(app, monkeypatch):
-    """With ``CLAWMETRY_LOCAL_STORE_READ`` off the fast path must NOT
+    """With ``CLAWSCOPE_LOCAL_STORE_READ`` off the fast path must NOT
     fire even when DuckDB has rows — preserves the opt-out for users
     who hit a regression."""
     a, ls, meta_mod = app
     import dashboard as _d
     monkeypatch.setattr(_d, "_get_openclaw_version", lambda: None)
     monkeypatch.setattr(_d, "_record_version_if_changed", lambda v: None)
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")
 
     store = ls.get_store()
     store.ingest(_started_event("sess-x", "2026-05-15T10:00:00Z", "2026.5.12"))

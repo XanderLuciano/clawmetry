@@ -11,7 +11,7 @@ English source changed. Retries on transient CLI rate limits with backoff.
 
 Usage:
   python3 scripts/i18n_translate_docs.py [--readme README.md]
-      [--locales-dir clawmetry/static/locales] [--out-dir docs/i18n]
+      [--locales-dir clawscope/static/locales] [--out-dir docs/i18n]
       [--only zh-CN,ja,ar] [--dry-run]
 """
 import argparse
@@ -24,8 +24,8 @@ import sys
 import time
 
 GLOSSARY = [
-    "ClawMetry", "OpenClaw", "NVIDIA NemoClaw", "NemoClaw", "DuckDB",
-    "pip install clawmetry", "cron", "OTLP", "OpenTelemetry", "PyPI", "Docker", "Pro",
+    "ClawScope", "OpenClaw", "NVIDIA NemoClaw", "NemoClaw", "DuckDB",
+    "pip install clawscope", "cron", "OTLP", "OpenTelemetry", "PyPI", "Docker", "Pro",
 ]
 
 
@@ -71,7 +71,7 @@ def _translate(model, lang_name, md):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--readme", default="README.md")
-    ap.add_argument("--locales-dir", default="clawmetry/static/locales")
+    ap.add_argument("--locales-dir", default="clawscope/static/locales")
     ap.add_argument("--out-dir", default="docs/i18n")
     ap.add_argument("--only", default=None)
     ap.add_argument("--model", default=os.environ.get("I18N_MODEL"))

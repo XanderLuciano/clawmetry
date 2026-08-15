@@ -6,7 +6,7 @@ for fleet view. Prevents future regressions that re-introduce the old
 
 We assert on raw source strings (no Flask boot required) because the
 switcher markup is embedded directly in dashboard.py template strings
-and the dropdown rendering happens in clawmetry/static/js/app.js.
+and the dropdown rendering happens in clawscope/static/js/app.js.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ def test_switcher_button_tooltip_disambiguates_from_fleet():
 
 
 def test_switcher_dropdown_items_have_local_suffix():
-    js = _read("clawmetry/static/js/app.js")
+    js = _read("clawscope/static/js/app.js")
     # Renderer must append "(local)" to each workspace name so the
     # local-only scoping survives even after the dropdown is opened.
     assert "+ ' (local)'" in js, (

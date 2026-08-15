@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probe key dashboard endpoints; fail on p50/p95 budget breach (issue #1241).
 Runs each endpoint N times and asserts p50<500ms / p95<1500ms by default.
-Tunable via CLAWMETRY_SMOKE_{RUNS,P50_MS,P95_MS,TIMEOUT,SKIP} env vars."""
+Tunable via CLAWSCOPE_SMOKE_{RUNS,P50_MS,P95_MS,TIMEOUT,SKIP} env vars."""
 
 from __future__ import annotations
 
@@ -13,13 +13,13 @@ from typing import Iterable
 
 import requests
 
-BASE_URL = os.environ.get("CLAWMETRY_URL", "http://localhost:8900").rstrip("/")
-TOKEN = os.environ.get("CLAWMETRY_TOKEN", "")
-RUNS = int(os.environ.get("CLAWMETRY_SMOKE_RUNS", "5"))
-P50_BUDGET_MS = float(os.environ.get("CLAWMETRY_SMOKE_P50_MS", "500"))
-P95_BUDGET_MS = float(os.environ.get("CLAWMETRY_SMOKE_P95_MS", "1500"))
-TIMEOUT_S = float(os.environ.get("CLAWMETRY_SMOKE_TIMEOUT", "10"))
-SKIP = {p.strip() for p in os.environ.get("CLAWMETRY_SMOKE_SKIP", "").split(",") if p.strip()}
+BASE_URL = os.environ.get("CLAWSCOPE_URL", "http://localhost:8900").rstrip("/")
+TOKEN = os.environ.get("CLAWSCOPE_TOKEN", "")
+RUNS = int(os.environ.get("CLAWSCOPE_SMOKE_RUNS", "5"))
+P50_BUDGET_MS = float(os.environ.get("CLAWSCOPE_SMOKE_P50_MS", "500"))
+P95_BUDGET_MS = float(os.environ.get("CLAWSCOPE_SMOKE_P95_MS", "1500"))
+TIMEOUT_S = float(os.environ.get("CLAWSCOPE_SMOKE_TIMEOUT", "10"))
+SKIP = {p.strip() for p in os.environ.get("CLAWSCOPE_SMOKE_SKIP", "").split(",") if p.strip()}
 
 # Mirrors CLAUDE.md "Key API Endpoints". transcript id matches the seeded
 # session in scripts/seed_smoke_duckdb.py.

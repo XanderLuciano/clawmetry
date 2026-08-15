@@ -43,7 +43,7 @@ import uuid
 from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify, make_response, render_template_string, request
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 
 bp_version = Blueprint('version', __name__)
 bp_gateway = Blueprint('gateway', __name__)
@@ -177,11 +177,11 @@ def _rows_to_otlp(rows: list, version: str) -> dict:
     """Convert LocalStore span rows to OTLP JSON resourceSpans."""
     by_svc: dict = {}
     for r in rows:
-        svc = r.get("service_name") or "clawmetry"
+        svc = r.get("service_name") or "clawscope"
         by_svc.setdefault(svc, []).append(_span_row_to_otlp(r))
 
     res_attrs = _kv_attrs({
-        "telemetry.sdk.name": "clawmetry",
+        "telemetry.sdk.name": "clawscope",
         "telemetry.sdk.version": version,
     })
     return {
@@ -191,7 +191,7 @@ def _rows_to_otlp(rows: list, version: str) -> dict:
                     "attributes": res_attrs + _kv_attrs({"service.name": svc}),
                 },
                 "scopeSpans": [{
-                    "scope": {"name": "clawmetry.exporter", "version": version},
+                    "scope": {"name": "clawscope.exporter", "version": version},
                     "spans": spans,
                 }],
             }
@@ -234,15 +234,15 @@ def _sessions_to_otlp_fallback(sessions: list, version: str) -> dict:
     if not spans:
         return {"resourceSpans": []}
     res_attrs = _kv_attrs({
-        "service.name": "clawmetry",
-        "telemetry.sdk.name": "clawmetry",
+        "service.name": "clawscope",
+        "telemetry.sdk.name": "clawscope",
         "telemetry.sdk.version": version,
     })
     return {
         "resourceSpans": [{
             "resource": {"attributes": res_attrs},
             "scopeSpans": [{
-                "scope": {"name": "clawmetry.session_synthesizer", "version": version},
+                "scope": {"name": "clawscope.session_synthesizer", "version": version},
                 "spans": spans,
             }],
         }]
@@ -329,8 +329,8 @@ def api_version():
             import urllib.request as _ur
 
             req = _ur.Request(
-                "https://pypi.org/pypi/clawmetry/json",
-                headers={"User-Agent": "clawmetry/" + current},
+                "https://pypi.org/pypi/clawscope/json",
+                headers={"User-Agent": "clawscope/" + current},
             )
             with _ur.urlopen(req, timeout=10) as resp:
                 data = _json.loads(resp.read().decode())
@@ -352,17 +352,17 @@ def api_version():
 
 @bp_version.route("/api/install-age")
 def api_install_age():
-    """Return the ctime of ``~/.clawmetry/config.json`` as a Unix epoch.
+    """Return the ctime of ``~/.clawscope/config.json`` as a Unix epoch.
 
     Used by the Brain restoration toast (issue #1195) to distinguish
     fresh installs from upgrades across the 0.12.182 empty-detail
     regression window. Returns ``{exists: false, ctime: null}`` when the
     config file is missing (fresh install with no prior daemon).
     """
-    cfg_path = os.path.expanduser("~/.clawmetry/config.json")
+    cfg_path = os.path.expanduser("~/.clawscope/config.json")
     try:
         st = os.stat(cfg_path)
-        # Prefer ctime (inode creation) over mtime, since `clawmetry connect`
+        # Prefer ctime (inode creation) over mtime, since `clawscope connect`
         # rewrites the file on every key change. ctime is closer to "first
         # ever install" than mtime.
         return {"exists": True, "ctime": int(st.st_ctime), "mtime": int(st.st_mtime)}
@@ -424,7 +424,7 @@ def api_gw_config():
                             "version": _d.__version__,
                             "platform": _d._CURRENT_PLATFORM,
                             "mode": "cli",
-                            "instanceId": "clawmetry-validate",
+                            "instanceId": "clawscope-validate",
                         },
                         "role": "operator",
                         "scopes": ["operator.admin", "operator.read"],
@@ -726,8 +726,8 @@ def auth_token():
 <body style="background:#0b0f1a;color:#e2e8f0;font-family:sans-serif;padding:40px;min-height:100vh;">
 <p>Authenticating...</p>
 <script>
-  localStorage.setItem('clawmetry-token', '{escaped}');
-  localStorage.setItem('clawmetry-gw-token', '{escaped}');
+  localStorage.setItem('clawscope-token', '{escaped}');
+  localStorage.setItem('clawscope-gw-token', '{escaped}');
   window.location.href = '/';
 </script>
 </body></html>"""
@@ -736,7 +736,7 @@ def auth_token():
 # When --v2-default is active the v2 SPA owns '/' and v1 shifts to '/v1/'.
 # The env var is set by cli.py before dashboard.py (and this module) is
 # imported, so the value is stable for the lifetime of the process.
-_v1_root = "/v1/" if os.environ.get("CLAWMETRY_V2_DEFAULT") == "1" else "/"
+_v1_root = "/v1/" if os.environ.get("CLAWSCOPE_V2_DEFAULT") == "1" else "/"
 
 
 @bp_auth.route(_v1_root)
@@ -745,7 +745,7 @@ def index():
     # Local-only API root: no embedded SPA. Frontend (Nuxt) consumes the
     # /api/* JSON endpoints over HTTP.
     return jsonify({
-        "name": "ClawMetry",
+        "name": "ClawScope",
         "version": _d.__version__,
         "mode": "local-only",
         "api": [
@@ -774,7 +774,7 @@ def otlp_metrics():
         return jsonify(
             {
                 "error": "opentelemetry-proto not installed",
-                "message": "Install OTLP support: pip install clawmetry[otel]  "
+                "message": "Install OTLP support: pip install clawscope[otel]  "
                 "or: pip install opentelemetry-proto protobuf",
             }
         ), 501
@@ -790,7 +790,7 @@ def otlp_metrics():
     except Exception as e:
         try:
             import logging as _lg
-            _lg.getLogger("clawmetry.dashboard").warning(
+            _lg.getLogger("clawscope.dashboard").warning(
                 "OTLP /v1/metrics rejected malformed payload: %s", e
             )
         except Exception:
@@ -810,7 +810,7 @@ def otlp_traces():
         return jsonify(
             {
                 "error": "opentelemetry-proto not installed",
-                "message": "Install OTLP support: pip install clawmetry[otel]  "
+                "message": "Install OTLP support: pip install clawscope[otel]  "
                 "or: pip install opentelemetry-proto protobuf",
             }
         ), 501
@@ -826,7 +826,7 @@ def otlp_traces():
     except Exception as e:
         try:
             import logging as _lg
-            _lg.getLogger("clawmetry.dashboard").warning(
+            _lg.getLogger("clawscope.dashboard").warning(
                 "OTLP /v1/traces rejected malformed payload: %s", e
             )
         except Exception:
@@ -848,7 +848,7 @@ def otlp_logs():
         return jsonify(
             {
                 "error": "opentelemetry-proto not installed",
-                "message": "Install OTLP support: pip install clawmetry[otel]  "
+                "message": "Install OTLP support: pip install clawscope[otel]  "
                 "or: pip install opentelemetry-proto protobuf",
             }
         ), 501
@@ -864,7 +864,7 @@ def otlp_logs():
     except Exception as e:
         try:
             import logging as _lg
-            _lg.getLogger("clawmetry.dashboard").warning(
+            _lg.getLogger("clawscope.dashboard").warning(
                 "OTLP /v1/logs rejected malformed payload: %s", e
             )
         except Exception:
@@ -915,7 +915,7 @@ def _ls_call(method_name, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:
@@ -946,7 +946,7 @@ def _try_local_store_version_impact(current_version):
 
     1. Pull every ``session.started`` event (these carry ``data.version``
        on real OpenClaw v3 installs — see
-       ``clawmetry/sync.py::_parse_v3_event`` and
+       ``clawscope/sync.py::_parse_v3_event`` and
        ``reference_openclaw_v3_event_types.md``).
     2. Group by version → earliest detection timestamp. That gives us the
        same shape the legacy SQLite ``version_events`` table tracks

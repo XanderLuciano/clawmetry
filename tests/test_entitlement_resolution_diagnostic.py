@@ -1,8 +1,8 @@
-"""Tests for ``clawmetry.entitlements.resolution_diagnostic()`` and the
+"""Tests for ``clawscope.entitlements.resolution_diagnostic()`` and the
 companion ``GET /api/entitlement/diagnostic`` endpoint.
 
 The diagnostic surfaces the *inputs* to entitlement resolution — license file
-presence, cloud-plan cache presence, the raw ``CLAWMETRY_ENFORCE`` env value
+presence, cloud-plan cache presence, the raw ``CLAWSCOPE_ENFORCE`` env value
 + the bool it resolves to, and the in-process cache liveness. This is the
 operator triage surface for "why does this install think it's on tier X?".
 
@@ -10,11 +10,11 @@ Pins:
     * Default OSS shape (no files present, enforce off) reports the expected
       paths and booleans.
     * The ``license_path`` / ``cloud_plan_path`` reflect ``HOME`` — proving
-      no real ``$HOME/.clawmetry`` leaks in.
+      no real ``$HOME/.clawscope`` leaks in.
     * ``license_present`` / ``cloud_plan_present`` + ``*_size_bytes`` flip on
       when the files exist.
     * File *contents* are never read or surfaced (only path + size + presence).
-    * ``CLAWMETRY_ENFORCE`` is reflected accurately (raw env + ``is_enforced``).
+    * ``CLAWSCOPE_ENFORCE`` is reflected accurately (raw env + ``is_enforced``).
     * Cache liveness flips with ``get_entitlement()`` calls + ``invalidate()``.
     * The route returns a 200 + the helper's shape; falls back gracefully
       when the helper raises (never 5xx).
@@ -36,10 +36,10 @@ from flask import Flask
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir so no
-    real ``~/.clawmetry/license.key`` or ``cloud_plan.json`` leaks in."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    real ``~/.clawscope/license.key`` or ``cloud_plan.json`` leaks in."""
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -50,9 +50,9 @@ def ent(monkeypatch, tmp_path):
 @pytest.fixture
 def client(monkeypatch, tmp_path):
     """Flask test client with bp_entitlement wired and a clean HOME."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -101,7 +101,7 @@ def test_resolution_diagnostic_default_shape(ent):
 
 
 def test_resolution_diagnostic_paths_reflect_home(ent):
-    """The paths must root under the test HOME — proves no real ~/.clawmetry
+    """The paths must root under the test HOME — proves no real ~/.clawscope
     leaks into the test."""
     e, tmp_path = ent
     d = e.resolution_diagnostic()
@@ -126,7 +126,7 @@ def test_resolution_diagnostic_is_json_serializable(ent):
 
 def test_license_present_flips_when_file_exists(ent):
     e, tmp_path = ent
-    lic = tmp_path / ".clawmetry" / "license.key"
+    lic = tmp_path / ".clawscope" / "license.key"
     lic.parent.mkdir(parents=True, exist_ok=True)
     lic.write_text("CLAW1.fake.fake")
     d = e.resolution_diagnostic()
@@ -136,7 +136,7 @@ def test_license_present_flips_when_file_exists(ent):
 
 def test_cloud_plan_present_flips_when_file_exists(ent):
     e, tmp_path = ent
-    cp = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cp = tmp_path / ".clawscope" / "cloud_plan.json"
     cp.parent.mkdir(parents=True, exist_ok=True)
     cp.write_text(json.dumps({"plan": "cloud_starter"}))
     d = e.resolution_diagnostic()
@@ -149,11 +149,11 @@ def test_resolution_diagnostic_never_surfaces_file_contents(ent):
     license body. A leaked license key in the diagnostic would defeat the
     whole point of the file-permission hardening."""
     e, tmp_path = ent
-    lic = tmp_path / ".clawmetry" / "license.key"
+    lic = tmp_path / ".clawscope" / "license.key"
     lic.parent.mkdir(parents=True, exist_ok=True)
     secret = "CLAW1.SECRET_BODY_SHOULD_NEVER_LEAK"
     lic.write_text(secret)
-    cp = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cp = tmp_path / ".clawscope" / "cloud_plan.json"
     cloud_secret_marker = "CLOUD_SECRET_SHOULD_NEVER_LEAK"
     cp.write_text(json.dumps({"plan": "cloud_pro", "note": cloud_secret_marker}))
     blob = json.dumps(e.resolution_diagnostic())
@@ -165,9 +165,9 @@ def test_resolution_diagnostic_never_surfaces_file_contents(ent):
 
 
 def test_resolution_diagnostic_reflects_enforce_env(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -178,10 +178,10 @@ def test_resolution_diagnostic_reflects_enforce_env(monkeypatch, tmp_path):
 
 def test_resolution_diagnostic_reports_raw_env_even_when_invalid(monkeypatch, tmp_path):
     """Raw env is reported verbatim so operators see typos like
-    'CLAWMETRY_ENFORCE=enabled' that *look* on but resolve to off."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "enabled")
+    'CLAWSCOPE_ENFORCE=enabled' that *look* on but resolve to off."""
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "enabled")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -246,9 +246,9 @@ def test_api_entitlement_diagnostic_returns_helper_shape(client):
 
 
 def test_api_entitlement_diagnostic_reflects_enforce(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -270,7 +270,7 @@ def test_api_entitlement_diagnostic_never_raises(monkeypatch, client):
     def _boom():
         raise RuntimeError("simulated diagnostic breakage")
 
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     monkeypatch.setattr(e, "resolution_diagnostic", _boom)
     resp = c.get("/api/entitlement/diagnostic")
@@ -296,11 +296,11 @@ def test_api_entitlement_diagnostic_does_not_leak_file_contents(client, tmp_path
     surface, not just the helper, refuses to surface license / cloud-plan body
     bytes."""
     c, _ = client
-    lic = tmp_path / ".clawmetry" / "license.key"
+    lic = tmp_path / ".clawscope" / "license.key"
     lic.parent.mkdir(parents=True, exist_ok=True)
     secret = "CLAW1.ROUTE_SECRET_NO_LEAK"
     lic.write_text(secret)
-    cp = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cp = tmp_path / ".clawscope" / "cloud_plan.json"
     cloud_secret = "ROUTE_CLOUD_SECRET_NO_LEAK"
     cp.write_text(json.dumps({"plan": "cloud_pro", "note": cloud_secret}))
     blob = c.get("/api/entitlement/diagnostic").get_data(as_text=True)

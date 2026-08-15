@@ -34,7 +34,7 @@ except Exception:  # pragma: no cover
 
 pytestmark = pytest.mark.skipif(
     not _HAS_OTEL_PROTO,
-    reason="opentelemetry-proto not installed (pip install clawmetry[otel])",
+    reason="opentelemetry-proto not installed (pip install clawscope[otel])",
 )
 
 _STORE_KEYS = ("tokens", "cost", "runs", "messages", "webhooks", "queues")

@@ -1,8 +1,8 @@
-# Clawmetry — One-line installer for Windows
-# Usage: irm https://raw.githubusercontent.com/vivekchand/clawmetry/main/install.ps1 | iex
+# Clawscope — One-line installer for Windows
+# Usage: irm https://raw.githubusercontent.com/XanderLuciano/clawlytics/main/install.ps1 | iex
 $ErrorActionPreference = "Stop"
 
-Write-Host "🔭 Installing Clawmetry — OpenClaw Observability Dashboard" -ForegroundColor Cyan
+Write-Host "🔭 Installing Clawscope — OpenClaw Observability Dashboard" -ForegroundColor Cyan
 Write-Host ""
 
 # Check for Python
@@ -36,7 +36,7 @@ if (-not $python) {
 Write-Host "→ Using $python ($(& $python --version 2>&1))"
 
 # Install directory
-$installDir = "$env:LOCALAPPDATA\clawmetry"
+$installDir = "$env:LOCALAPPDATA\clawscope"
 
 # Remove old install for clean state
 if (Test-Path $installDir) {
@@ -55,11 +55,11 @@ if ($LASTEXITCODE -ne 0) {
 # Upgrade pip (using python -m pip to avoid in-use upgrade error on Windows)
 & "$installDir\Scripts\python.exe" -m pip install --upgrade pip 2>&1 | Out-Null
 
-# Install clawmetry
-Write-Host "→ Installing clawmetry from PyPI..."
-& "$installDir\Scripts\pip.exe" install --no-cache-dir clawmetry 2>&1 | Out-Null
+# Install clawscope
+Write-Host "→ Installing clawscope from PyPI..."
+& "$installDir\Scripts\pip.exe" install --no-cache-dir clawscope 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "❌ Failed to install clawmetry." -ForegroundColor Red
+    Write-Host "❌ Failed to install clawscope." -ForegroundColor Red
     exit 1
 }
 
@@ -67,7 +67,7 @@ if ($LASTEXITCODE -ne 0) {
 $binDir = "$installDir\Scripts"
 $userPath = [System.Environment]::GetEnvironmentVariable("PATH", "User")
 if ($userPath -notlike "*$binDir*") {
-    Write-Host "→ Adding clawmetry to PATH..."
+    Write-Host "→ Adding clawscope to PATH..."
     [System.Environment]::SetEnvironmentVariable("PATH", "$binDir;$userPath", "User")
     $env:PATH = "$binDir;$env:PATH"
 }
@@ -82,16 +82,16 @@ if (Test-Path $openclawDir) {
 # Get version
 $version = "installed"
 try {
-    $version = & "$binDir\clawmetry.exe" --version 2>&1
+    $version = & "$binDir\clawscope.exe" --version 2>&1
 } catch {}
 
 Write-Host ""
-Write-Host "✅ Clawmetry installed successfully!" -ForegroundColor Green
+Write-Host "✅ Clawscope installed successfully!" -ForegroundColor Green
 Write-Host ""
 Write-Host "  Version: $version"
 Write-Host ""
 Write-Host "  Start with:"
-Write-Host "    clawmetry --host 0.0.0.0 --port 8900" -ForegroundColor White
+Write-Host "    clawscope --host 0.0.0.0 --port 8900" -ForegroundColor White
 Write-Host ""
 if ($workspace) {
     Write-Host "  OpenClaw workspace detected: $workspace"
@@ -100,6 +100,6 @@ if ($workspace) {
 Write-Host "  Then open http://YOUR_IP:8900 in your browser"
 Write-Host ""
 Write-Host "  To run in background (PowerShell):"
-Write-Host "    Start-Process clawmetry -ArgumentList '--host 0.0.0.0 --port 8900' -WindowStyle Hidden" -ForegroundColor White
+Write-Host "    Start-Process clawscope -ArgumentList '--host 0.0.0.0 --port 8900' -WindowStyle Hidden" -ForegroundColor White
 Write-Host ""
 Write-Host "🔭 Happy observing!" -ForegroundColor Cyan

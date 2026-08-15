@@ -28,18 +28,18 @@ GITHUB_TOKEN from Actions (prefix ghs_):
 Fine-grained PAT (prefix ghp_ or github_pat_), classic OAuth (gho_), or
 any non-ghs_ token:
   Required to write branch protection rules. Needs Administration (read+write)
-  or repo ownership on clawmetry, clawmetry-cloud, clawmetry-landing.
+  or repo ownership on clawscope, clawscope-cloud, clawscope-landing.
   Full apply + verify across all repos.
 
   Easiest way to get one: gh auth token (uses your gh CLI session, which
   already has admin rights if you own the repos -- run close-c6.sh instead
   of calling this script directly).
 
-Primary repo behaviour (clawmetry):
-  When GITHUB_REPOSITORY=vivekchand/clawmetry and using a PAT, the script
+Primary repo behaviour (clawscope):
+  When GITHUB_REPOSITORY=vivekchand/clawscope and using a PAT, the script
   applies ALL 6 required checks across all 3 repos in one run. This means
   you only need to trigger the apply-required-checks.yml workflow ONCE -- on
-  the clawmetry repo -- to close C6 everywhere.
+  the clawscope repo -- to close C6 everywhere.
 
   When using GITHUB_TOKEN (read-only push path), only the current repo's
   checks are verified to avoid cross-repo 403s.
@@ -47,7 +47,7 @@ Primary repo behaviour (clawmetry):
 When run locally (GITHUB_REPOSITORY not set), the script applies all 6
 checks and requires a token with cross-repo admin access.
 
-Tracking: vivekchand/clawmetry#2146 (C6)
+Tracking: vivekchand/clawscope#2146 (C6)
 """
 from __future__ import annotations
 
@@ -62,28 +62,28 @@ OWNER = "vivekchand"
 # Each tuple: (repo, exact job name as it appears in the workflow's `name:` field)
 #
 # Job names verified against workflow files 2026-06-11:
-#   clawmetry/.github/workflows/oss-golden-path.yml      -> "OSS golden path (wheel + OpenClaw + 9 tabs)"
-#   clawmetry/.github/workflows/cross-repo-handoff.yml   -> "Cross-repo handoff (C4)"
-#   clawmetry/.github/workflows/ci.yml (moat-keystone)   -> "MOAT Keystone (13-endpoint bar)"
-#   clawmetry/.github/workflows/ci.yml (e2e-critical)    -> "E2E Browser Tests (critical subset)"
-#   clawmetry-cloud/.github/workflows/e2e.yml            -> "Cloud golden-path browser E2E"
-#   clawmetry-landing/.github/workflows/landing-golden-path.yml -> "Landing golden path (C3)"
+#   clawscope/.github/workflows/oss-golden-path.yml      -> "OSS golden path (wheel + OpenClaw + 9 tabs)"
+#   clawscope/.github/workflows/cross-repo-handoff.yml   -> "Cross-repo handoff (C4)"
+#   clawscope/.github/workflows/ci.yml (moat-keystone)   -> "MOAT Keystone (13-endpoint bar)"
+#   clawscope/.github/workflows/ci.yml (e2e-critical)    -> "E2E Browser Tests (critical subset)"
+#   clawscope-cloud/.github/workflows/e2e.yml            -> "Cloud golden-path browser E2E"
+#   clawscope-landing/.github/workflows/landing-golden-path.yml -> "Landing golden path (C3)"
 #
 # visual-diff (pr-screenshots.yml) is intentionally excluded: that workflow has
 # a paths: filter so the job only runs on PRs that touch UI files. Adding it as
 # a required check would permanently stall non-UI PRs on "Expected -- Waiting
 # for status to be reported."
 REQUIRED_CHECKS: list[tuple[str, str]] = [
-    ("clawmetry",         "OSS golden path (wheel + OpenClaw + 9 tabs)"),
-    ("clawmetry",         "Cross-repo handoff (C4)"),
+    ("clawscope",         "OSS golden path (wheel + OpenClaw + 9 tabs)"),
+    ("clawscope",         "Cross-repo handoff (C4)"),
     # docs/MOAT_BAR.md Section 5, AC#1: keystone_e2e --no-drive blocks merge.
     # ci.yml `moat-keystone` job runs on every PR; job name must match exactly.
-    ("clawmetry",         "MOAT Keystone (13-endpoint bar)"),
+    ("clawscope",         "MOAT Keystone (13-endpoint bar)"),
     # ci.yml `e2e-critical` job: 32-tab auth-overlay sweep (C5 gate).
     # Without this, a PR breaking tabs 10-32 fails CI but remains mergeable.
-    ("clawmetry",         "E2E Browser Tests (critical subset)"),
-    ("clawmetry-cloud",   "Cloud golden-path browser E2E"),
-    ("clawmetry-landing", "Landing golden path (C3)"),
+    ("clawscope",         "E2E Browser Tests (critical subset)"),
+    ("clawscope-cloud",   "Cloud golden-path browser E2E"),
+    ("clawscope-landing", "Landing golden path (C3)"),
 ]
 
 # Checks previously added as required that must be actively removed.
@@ -91,7 +91,7 @@ DEPRECATED_CHECKS: list[tuple[str, str]] = [
     # Added in error before 2026-06-02: pr-screenshots.yml has a paths: filter
     # so visual-diff only fires on UI-touching PRs. As a required check it
     # permanently stalls non-UI PRs waiting for a status that never arrives.
-    ("clawmetry", "visual-diff"),
+    ("clawscope", "visual-diff"),
 ]
 
 
@@ -107,7 +107,7 @@ def _api(
         "Authorization": f"token {token}",
         "Accept": "application/vnd.github.v3+json",
         "Content-Type": "application/json",
-        "User-Agent": "clawmetry-e2e-c6/1.0",
+        "User-Agent": "clawscope-e2e-c6/1.0",
     }
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
@@ -287,12 +287,12 @@ def _current_repo() -> str:
 def _checks_to_apply() -> list[tuple[str, str]]:
     """Return the REQUIRED_CHECKS to apply for the current context (PAT path).
 
-    clawmetry is the primary E2E hub. When running from here with a PAT that
+    clawscope is the primary E2E hub. When running from here with a PAT that
     has Administration (read+write) on all 3 repos, we apply all 6 required
     checks in a single run -- matching the dry-run preview in
     apply-required-checks.yml which already says 'apply to all 3 repos'.
 
-    Other repos (clawmetry-cloud, clawmetry-landing) apply only their own
+    Other repos (clawscope-cloud, clawscope-landing) apply only their own
     checks; their companion apply-required-checks.yml workflows exist for
     single-repo PATs.
     """
@@ -301,7 +301,7 @@ def _checks_to_apply() -> list[tuple[str, str]]:
         return REQUIRED_CHECKS
 
     # Primary hub: one run closes all 3 repos.
-    if current_repo == "clawmetry":
+    if current_repo == "clawscope":
         print(
             f"  Primary E2E hub: applying all {len(REQUIRED_CHECKS)} required check(s) "
             f"across all repos (one run = C6 closed everywhere)"
@@ -325,11 +325,11 @@ def _checks_to_apply() -> list[tuple[str, str]]:
 def _deprecated_to_remove() -> list[tuple[str, str]]:
     """Return the DEPRECATED_CHECKS to remove for the current context (PAT path).
 
-    clawmetry (primary hub) removes deprecated checks from all repos.
+    clawscope (primary hub) removes deprecated checks from all repos.
     Other repos only remove their own deprecated checks.
     """
     current_repo = _current_repo()
-    if not current_repo or current_repo == "clawmetry":
+    if not current_repo or current_repo == "clawscope":
         return DEPRECATED_CHECKS
     return [(repo, ctx) for repo, ctx in DEPRECATED_CHECKS if repo == current_repo]
 
@@ -373,9 +373,9 @@ def main() -> None:
             sys.exit(
                 "ERROR: confirm=APPLY requires an admin token -- GITHUB_TOKEN cannot write branch protection.\n"
                 "  Fix: re-run the workflow and paste a fine-grained PAT into the 'pat_token' field.\n"
-                "  PAT permissions: Administration (read+write) on clawmetry, clawmetry-cloud, clawmetry-landing.\n"
+                "  PAT permissions: Administration (read+write) on clawscope, clawscope-cloud, clawscope-landing.\n"
                 "  Alternative: bash scripts/close-c6.sh (uses your gh CLI session, ~30 sec).\n"
-                "  Tracking: vivekchand/clawmetry#2146 (C6)"
+                "  Tracking: vivekchand/clawscope#2146 (C6)"
             )
         # Read-only path: GITHUB_TOKEN cannot write branch protection.
         # Scope verification to the current repo only to avoid cross-repo 403s.
@@ -386,8 +386,8 @@ def main() -> None:
         print()
         print("INFO: Quickest path to close C6 (one run, no local setup):")
         print("  1. Create a fine-grained PAT: github.com > Settings > Developer settings")
-        print("     > Fine-grained tokens > Generate. Repository access: clawmetry,")
-        print("     clawmetry-cloud, clawmetry-landing. Permission: Administration (read+write).")
+        print("     > Fine-grained tokens > Generate. Repository access: clawscope,")
+        print("     clawscope-cloud, clawscope-landing. Permission: Administration (read+write).")
         print("  2. Actions > 'Apply required E2E status checks (C6 -- one-shot)' > Run workflow")
         print("     confirm=APPLY, pat_token=<paste token> > Run workflow")
         print("  Closes C6 for ALL 3 repos in one run. No local clone, no gh CLI.")

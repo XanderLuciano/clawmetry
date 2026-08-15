@@ -12,8 +12,8 @@ Run against a booted dashboard:
     pytest tests/test_e2e_oss_all_tabs.py -v
 
 Environment variables (mirrors tests/test_e2e.py):
-    CLAWMETRY_URL   -- base URL of the running dashboard (default: http://localhost:8900)
-    CLAWMETRY_TOKEN -- gateway token (default: ci-test-token)
+    CLAWSCOPE_URL   -- base URL of the running dashboard (default: http://localhost:8900)
+    CLAWSCOPE_TOKEN -- gateway token (default: ci-test-token)
 """
 
 import json
@@ -29,8 +29,8 @@ try:
 except ImportError:
     _PLAYWRIGHT_AVAILABLE = False
 
-BASE_URL = os.environ.get("CLAWMETRY_URL", "http://localhost:8900")
-TOKEN = os.environ.get("CLAWMETRY_TOKEN", "ci-test-token")
+BASE_URL = os.environ.get("CLAWSCOPE_URL", "http://localhost:8900")
+TOKEN = os.environ.get("CLAWSCOPE_TOKEN", "ci-test-token")
 
 
 # Per-test page off the session-shared Chromium (defined in conftest.py).
@@ -43,8 +43,8 @@ def _overlay_page(_shared_chromium):
     # Mirrors the approach in .github/scripts/visual-diff.mjs.
     ctx.add_init_script(
         "try { "
-        f"localStorage.setItem('clawmetry-token', {json.dumps(TOKEN)}); "
-        f"localStorage.setItem('clawmetry-gw-token', {json.dumps(TOKEN)}); "
+        f"localStorage.setItem('clawscope-token', {json.dumps(TOKEN)}); "
+        f"localStorage.setItem('clawscope-gw-token', {json.dumps(TOKEN)}); "
         "} catch(e) {}"
     )
     page = ctx.new_page()
@@ -53,7 +53,7 @@ def _overlay_page(_shared_chromium):
 
 # Canonical tabs that must load without auth overlay post-login.
 #
-# These are all tabs that have a template file in clawmetry/templates/tabs/
+# These are all tabs that have a template file in clawscope/templates/tabs/
 # or are served by a dedicated route module (e.g. channels via routes/channels.py).
 # Kept in sync with the filesystem: if a new tab template is added, add the
 # switchTab() identifier here so the post-auth sweep covers it immediately.
@@ -84,7 +84,7 @@ CANONICAL_TABS = [
     "clusters",
     "history",
     # Tabs added after initial C5 coverage -- verified present in
-    # clawmetry/templates/tabs/ or routes/ as of 2026-06-09.
+    # clawscope/templates/tabs/ or routes/ as of 2026-06-09.
     "channels",          # routes/channels.py: 21 chat-channel adapters
     "dives",             # dives.html / dives.js: session deep-dive feature
     "harness",           # harness.html: harness observability
@@ -122,7 +122,7 @@ class TestAllTabsPostAuth:
     other screens' (user-reported 2026-05-17).
 
     If a test fails with 'overlay still visible', check that:
-      1. The server was started with OPENCLAW_GATEWAY_TOKEN matching CLAWMETRY_TOKEN.
+      1. The server was started with OPENCLAW_GATEWAY_TOKEN matching CLAWSCOPE_TOKEN.
       2. The /api/auth/check endpoint returns {valid: true} with the token.
     """
 
@@ -170,5 +170,5 @@ class TestAllTabsPostAuth:
         assert not blocking, (
             f"Tab '{tab}': auth overlay(s) still visible after token injection: "
             + ", ".join(blocking)
-            + f". Ensure OPENCLAW_GATEWAY_TOKEN={TOKEN!r} matches CLAWMETRY_TOKEN."
+            + f". Ensure OPENCLAW_GATEWAY_TOKEN={TOKEN!r} matches CLAWSCOPE_TOKEN."
         )

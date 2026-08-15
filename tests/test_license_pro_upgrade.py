@@ -1,19 +1,19 @@
-"""auto_provision must UPGRADE an installed clawmetry-pro to a newer cloud wheel
+"""auto_provision must UPGRADE an installed clawscope-pro to a newer cloud wheel
 (it used to return early whenever pro was importable, so nodes never upgraded —
 the claude_code ai-title fix in 0.3.4 sat unused on 0.3.3), and the downloaded
 wheel must keep a valid PEP-427 filename or pip rejects it."""
 import io, zipfile
-from clawmetry import license as L
+from clawscope import license as L
 
 
 def _wheel(version):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
-        z.writestr(f"clawmetry_pro-{version}.dist-info/METADATA",
-                   f"Metadata-Version: 2.1\nName: clawmetry-pro\nVersion: {version}\n")
+        z.writestr(f"clawscope_pro-{version}.dist-info/METADATA",
+                   f"Metadata-Version: 2.1\nName: clawscope-pro\nVersion: {version}\n")
     import tempfile, os
     d = tempfile.mkdtemp()
-    p = os.path.join(d, f"clawmetry_pro-{version}-py3-none-any.whl")
+    p = os.path.join(d, f"clawscope_pro-{version}-py3-none-any.whl")
     open(p, "wb").write(buf.getvalue())
     return p
 

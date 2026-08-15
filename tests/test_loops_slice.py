@@ -1,5 +1,5 @@
 """Guard for the Command River Phase-2 ``loops[]`` snapshot slice
-(``clawmetry/sync.py::_build_loops_slice``).
+(``clawscope/sync.py::_build_loops_slice``).
 
 The cloud Command River needs to bind a red "whirlpool" + the Kill/Pause
 alarm to the EXACT looping sub-agent lane by session_id. The legacy
@@ -20,7 +20,7 @@ stub returning ``[]`` or dropping the session_id makes these go RED):
   5. The slice is bounded by ``_LOOPS_SLICE_MAX`` and dedupes per session.
 
 Driver mirrors ``tests/test_loop_signals_integration.py``: reload
-``clawmetry.local_store`` against a fresh tmp DuckDB, ingest controlled
+``clawscope.local_store`` against a fresh tmp DuckDB, ingest controlled
 loop_signals rows (the exact shape the detector/stuck pass writes), then call
 the real ``_build_loops_slice`` over that store. Synthetic loop_signals rows
 are the deterministic STORAGE contract input — appropriate here (the
@@ -42,15 +42,15 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def fresh_store(tmp_path, monkeypatch):
-    """Reload ``clawmetry.local_store`` against a fresh DuckDB file."""
+    """Reload ``clawscope.local_store`` against a fresh DuckDB file."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "loops_slice.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "loops_slice.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
 
     # Construct a real writer DuckDB store against the tmp file DIRECTLY,
@@ -69,7 +69,7 @@ def fresh_store(tmp_path, monkeypatch):
 
 def _build_loops_slice():
     """Import the real builder from sync.py (no Flask app, no daemon)."""
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     return sync._build_loops_slice
 
 
@@ -198,7 +198,7 @@ def test_dedupes_per_session_keeps_loudest(fresh_store):
 
 def test_slice_is_bounded(fresh_store, monkeypatch):
     ls, store = fresh_store
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     monkeypatch.setattr(sync, "_LOOPS_SLICE_MAX", 3)
     for i in range(8):
         # Now-ish (in window) so all 8 rows are candidates for the cap.

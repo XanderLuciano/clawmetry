@@ -1,16 +1,16 @@
 """
-ClawMetry - See your agent think 🦞
+ClawScope - See your agent think 🦞
 
 Real-time observability dashboard for your AI agents (OpenClaw, NVIDIA NemoClaw, Claude Code, Codex + 8 more runtimes).
 Single-file Flask app with zero config - auto-detects your setup.
 
 Usage:
-    clawmetry                             # Auto-detect everything
-    clawmetry --port 9000                 # Custom port
-    clawmetry --workspace ~/bot           # Custom workspace
-    OPENCLAW_HOME=~/bot clawmetry
+    clawscope                             # Auto-detect everything
+    clawscope --port 9000                 # Custom port
+    clawscope --workspace ~/bot           # Custom workspace
+    OPENCLAW_HOME=~/bot clawscope
 
-https://github.com/vivekchand/clawmetry
+https://github.com/vivekchand/clawscope
 MIT License
 """
 
@@ -159,9 +159,9 @@ except ImportError:
 
 # Hard ceiling on a gzip-decompressed OTLP body. A few-KB gzip bomb can expand
 # to many GB and OOM the daemon (never-crash / never-hang). Cap the output and
-# reject anything larger. Override via CLAWMETRY_OTLP_MAX_DECOMPRESSED_MB.
+# reject anything larger. Override via CLAWSCOPE_OTLP_MAX_DECOMPRESSED_MB.
 try:
-    _OTLP_MAX_DECOMPRESSED = int(os.environ.get("CLAWMETRY_OTLP_MAX_DECOMPRESSED_MB", "64")) * 1024 * 1024
+    _OTLP_MAX_DECOMPRESSED = int(os.environ.get("CLAWSCOPE_OTLP_MAX_DECOMPRESSED_MB", "64")) * 1024 * 1024
 except (TypeError, ValueError):
     _OTLP_MAX_DECOMPRESSED = 64 * 1024 * 1024
 
@@ -211,7 +211,7 @@ def _otlp_decode(pb_data, proto_msg, content_encoding=None, content_type=None):
 
 
 def _otlp_service_name_to_agent_type(service_name):
-    """Map an OTLP resource ``service.name`` onto a ClawMetry ``agent_type``.
+    """Map an OTLP resource ``service.name`` onto a ClawScope ``agent_type``.
 
     OpenLLMetry-instrumented apps ("bring your own agent") set
     ``service.name`` to their app name (the traceloop-sdk default is
@@ -220,7 +220,7 @@ def _otlp_service_name_to_agent_type(service_name):
     ``agent_type="openclaw"`` and mis-bucketed under the OpenClaw runtime
     filter. We instead:
 
-      * keep ``"openclaw"`` for OpenClaw / ClawMetry-known emitters (so existing
+      * keep ``"openclaw"`` for OpenClaw / ClawScope-known emitters (so existing
         OpenClaw OTLP flows are unchanged);
       * slugify any other name to ``[a-z0-9_]`` (``"my-langchain-app"`` →
         ``"my_langchain_app"``) so the app shows up as its OWN runtime/agent in
@@ -237,9 +237,9 @@ def _otlp_service_name_to_agent_type(service_name):
     if not raw:
         return "custom"
     low = raw.lower()
-    # OpenClaw / ClawMetry-known emitters stay 'openclaw' so we don't break the
+    # OpenClaw / ClawScope-known emitters stay 'openclaw' so we don't break the
     # existing OpenClaw OTLP path or leak it out of the OpenClaw runtime view.
-    if low in ("openclaw", "clawmetry", "clawmetry-sync", "clawmetry_sync",
+    if low in ("openclaw", "clawscope", "clawscope-sync", "clawscope_sync",
                "openclaw-gateway", "openclaw_gateway", "unknown_service"):
         return "openclaw"
     import re as _re
@@ -257,8 +257,8 @@ def _ext_emit(event, payload=None):
 
 app = Flask(
     __name__,
-    static_folder=os.path.join(os.path.dirname(__file__), 'clawmetry', 'static'),
-    template_folder=os.path.join(os.path.dirname(__file__), 'clawmetry', 'templates'),
+    static_folder=os.path.join(os.path.dirname(__file__), 'clawscope', 'static'),
+    template_folder=os.path.join(os.path.dirname(__file__), 'clawscope', 'templates'),
 )
 
 # ── Cross-platform helpers ──────────────────────────────────────────────
@@ -292,7 +292,7 @@ CET = timezone(timedelta(hours=1))
 EXTRA_SERVICES = []  # List of {'name': str, 'port': int} from --monitor-service flags
 
 # ── Multi-Node Fleet Configuration ─────────────────────────────────────
-FLEET_API_KEY = os.environ.get("CLAWMETRY_FLEET_KEY", "")
+FLEET_API_KEY = os.environ.get("CLAWSCOPE_FLEET_KEY", "")
 FLEET_DB_PATH = None  # Set via CLI or auto-detected
 FLEET_NODE_TIMEOUT = 300  # seconds before node is considered offline
 
@@ -302,7 +302,7 @@ _budget_paused_at = 0
 _budget_paused_reason = ""
 _budget_alert_cooldowns = {}  # rule_id -> last_fired_timestamp
 _AGENT_DOWN_SECONDS = 300  # 5 min with no OTLP data = agent down alert
-_ALERTS_CONFIG_FILE = os.path.expanduser("~/.openclaw/clawmetry-alerts.json")
+_ALERTS_CONFIG_FILE = os.path.expanduser("~/.openclaw/clawscope-alerts.json")
 _security_posture_hash = ""
 # Token velocity alert thresholds (GH#313)
 _VELOCITY_TOKENS_PER_2MIN = 10000  # tokens in any 2-minute window
@@ -456,8 +456,8 @@ _fleet_db_lock = threading.Lock()
 def _fleet_db_path():
     """Get path to the fleet SQLite database.
 
-    Always uses ~/.clawmetry/fleet.db, creating the directory if needed.
-    The curl installer creates ~/.clawmetry/ but we must not rely on that --
+    Always uses ~/.clawscope/fleet.db, creating the directory if needed.
+    The curl installer creates ~/.clawscope/ but we must not rely on that --
     this function is the authoritative path and ensures the dir exists.
 
     Falls back to a workspace-relative path when WORKSPACE is set (dev mode).
@@ -466,9 +466,9 @@ def _fleet_db_path():
         return FLEET_DB_PATH
     if WORKSPACE:
         return os.path.join(WORKSPACE, ".clawmetry-fleet.db")
-    # Always use ~/.clawmetry/fleet.db -- create the dir if the installer
+    # Always use ~/.clawscope/fleet.db -- create the dir if the installer
     # has not run yet or this is a fresh pip install without curl | bash.
-    preferred_dir = os.path.expanduser("~/.clawmetry")
+    preferred_dir = os.path.expanduser("~/.clawscope")
     try:
         os.makedirs(preferred_dir, exist_ok=True)
     except OSError:
@@ -748,7 +748,7 @@ def _dispatch_configured_webhooks(alert_type, payload):
 # OTLP is the *cheap* aggregation path: ``metrics_store["cost"]`` is a
 # pre-summed in-process buffer the evaluator reads in O(N) without touching
 # DuckDB. But the typical OSS install never wires an OTLP exporter (it's
-# explicitly optional — ``pip install clawmetry[otel]`` is opt-in), so on
+# explicitly optional — ``pip install clawscope[otel]`` is opt-in), so on
 # the vast majority of nodes that buffer stays empty and threshold rules
 # silently never fire on real spend.
 #
@@ -781,7 +781,7 @@ def _otel_cost_is_fresh(since_ts: float) -> bool:
 def _duckdb_cost_since(since_iso: str) -> float:
     """Sum billable-turn USD over the ``events`` table since ``since_iso``.
 
-    Reuses the v3-aware helpers from ``clawmetry.local_store`` so every
+    Reuses the v3-aware helpers from ``clawscope.local_store`` so every
     OpenClaw envelope shape (Anthropic-SDK ``message``, v3 ``assistant``,
     ``subagent:assistant``, slim ``model.completed``) is covered. Never
     raises — returns 0.0 on any error so the evaluator still gets a number.
@@ -811,7 +811,7 @@ def _duckdb_cost_since(since_iso: str) -> float:
     # 2. Read-only direct fallback — tests, dev mode, daemon-down boots.
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_aggregates(since=since_iso)
         except Exception:
@@ -1052,7 +1052,7 @@ def _auto_pause_allowed():
 # ── Per-agent budgets (issue #951) ─────────────────────────────────────
 #
 # Per-agent overrides live in the DuckDB ``agent_budgets`` table (see
-# ``clawmetry/local_store.py``) so they survive process restarts and ride
+# ``clawscope/local_store.py``) so they survive process restarts and ride
 # the same heartbeat-piggyback relay as the rest of the local store.
 # ``_get_agent_budget`` returns ``None`` when no override is present —
 # callers fall back to the global ``daily_limit`` / ``monthly_limit``.
@@ -1078,7 +1078,7 @@ def _get_agent_budget(agent_id):
     if not agent_id:
         return None
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
 
         store = local_store.get_store()
         return store.get_agent_budget(agent_id)
@@ -1089,7 +1089,7 @@ def _get_agent_budget(agent_id):
 def _list_agent_budgets():
     """Return all per-agent overrides as a list. Returns [] on any error."""
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
 
         store = local_store.get_store()
         return store.query_agent_budgets(limit=500)
@@ -1102,7 +1102,7 @@ def _set_agent_budget(agent_id, daily_limit_usd=None, monthly_limit_usd=None):
     if not agent_id:
         return False
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
 
         store = local_store.get_store()
         store.set_agent_budget(
@@ -1120,7 +1120,7 @@ def _delete_agent_budget(agent_id):
     if not agent_id:
         return 0
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
 
         store = local_store.get_store()
         return store.delete_agent_budget(agent_id)
@@ -1550,7 +1550,7 @@ def _send_telegram_alert(message):
             payload = json.dumps(
                 {
                     "chat_id": chat_id,
-                    "text": f"[ClawMetry Alert] {message}",
+                    "text": f"[ClawScope Alert] {message}",
                     "parse_mode": "Markdown",
                 }
             ).encode()
@@ -1569,7 +1569,7 @@ def _send_telegram_alert(message):
             "message",
             {
                 "action": "send",
-                "message": f"[ClawMetry Alert] {message}",
+                "message": f"[ClawScope Alert] {message}",
             },
         )
     except Exception:
@@ -2398,7 +2398,7 @@ def _hex(b):
 
 def _otel_to_row(span, resource_attrs):
     """Translate one OTel proto Span (plus its resource attributes) to the
-    dict shape :func:`clawmetry.local_store.LocalStore.ingest_span` expects.
+    dict shape :func:`clawscope.local_store.LocalStore.ingest_span` expects.
 
     Issue #1007 / epic #1006. Maps common OTel attribute conventions onto
     typed columns so the dashboard's usage / trace-tree views don't have
@@ -2429,7 +2429,7 @@ def _otel_to_row(span, resource_attrs):
 
     Targets the OpenTelemetry GenAI semantic conventions (v1.37) so spans from
     any conforming emitter — including MLflow's ``@mlflow/mlflow-openclaw``
-    tracer — light up ClawMetry's trace tree and cost views without a bespoke
+    tracer — light up ClawScope's trace tree and cost views without a bespoke
     per-SDK translator.
 
     Everything not projected lands in the ``attributes`` JSON blob so the
@@ -2512,7 +2512,7 @@ def _otel_to_row(span, resource_attrs):
     # supplied no cost at all, so an explicit cost (even 0 for a local model) wins.
     if cost_usd is None and model and (tokens_input or tokens_output or cache_read or cache_write):
         try:
-            from clawmetry.providers_pricing import estimate_event_cost_usd
+            from clawscope.providers_pricing import estimate_event_cost_usd
             derived = estimate_event_cost_usd(
                 model,
                 input_tokens=tokens_input or 0,
@@ -2531,11 +2531,11 @@ def _otel_to_row(span, resource_attrs):
     session_id = _pick("gen_ai.conversation.id", "session.id", "openclaw.session_id", "session_id")
     agent_id = _pick("gen_ai.agent.id", "agent.id", "openclaw.agent_id", "agent_id") or "main"
     service_name = resource_attrs.get("service.name") or attrs.get("service.name")
-    # Runtime identity. An explicit agent.type wins (OpenClaw / clawmetry-pro
+    # Runtime identity. An explicit agent.type wins (OpenClaw / clawscope-pro
     # adapters set it); otherwise derive it from the OTLP resource service.name
     # so OpenLLMetry-instrumented foreign apps appear as their OWN agent_type
     # ("my-langchain-app" -> "my_langchain_app") instead of mis-bucketing under
-    # "openclaw". Absent service.name -> "custom". OpenClaw/clawmetry-known
+    # "openclaw". Absent service.name -> "custom". OpenClaw/clawscope-known
     # service names stay "openclaw" so existing OpenClaw OTLP flows are intact.
     agent_type = _pick("agent.type", "openclaw.agent_type", "agent_type")
     if not agent_type:
@@ -2692,7 +2692,7 @@ def _process_otlp_traces(pb_data, content_encoding=None, content_type=None):
     # cost upfront.
     _store = None
     try:
-        from clawmetry import local_store as _ls
+        from clawscope import local_store as _ls
         _store = _ls.get_store()
     except Exception:
         _store = None
@@ -2810,7 +2810,7 @@ def _process_otlp_traces(pb_data, content_encoding=None, content_type=None):
                     except Exception as e:
                         try:
                             import logging as _lg
-                            _lg.getLogger("clawmetry.dashboard").warning(
+                            _lg.getLogger("clawscope.dashboard").warning(
                                 "local_store.put_span failed: %s", e
                             )
                         except Exception:
@@ -3147,7 +3147,7 @@ def detect_config(args=None):
 
     # 0a. --openclaw-dir: set OpenClaw config directory (Issue #322 - Docker config bleed)
     if args and getattr(args, "openclaw_dir", None):
-        os.environ["CLAWMETRY_OPENCLAW_DIR"] = os.path.expanduser(args.openclaw_dir)
+        os.environ["CLAWSCOPE_OPENCLAW_DIR"] = os.path.expanduser(args.openclaw_dir)
 
     # 0. --data-dir: set defaults from OpenClaw data directory (e.g. /path/.openclaw)
     data_dir = None
@@ -3496,16 +3496,16 @@ except ImportError:
 
 app = Flask(
     __name__,
-    static_folder=os.path.join(os.path.dirname(__file__), 'clawmetry', 'static'),
-    template_folder=os.path.join(os.path.dirname(__file__), 'clawmetry', 'templates'),
+    static_folder=os.path.join(os.path.dirname(__file__), 'clawscope', 'static'),
+    template_folder=os.path.join(os.path.dirname(__file__), 'clawscope', 'templates'),
 )
 
 # Cap request body size (DoS guard). OTLP/JSON batches and config posts are
 # small; a 32 MB ceiling lets Flask reject oversized bodies (413) before they
-# are read into memory. Override with CLAWMETRY_MAX_REQUEST_MB for large OTLP
+# are read into memory. Override with CLAWSCOPE_MAX_REQUEST_MB for large OTLP
 # exporters.
 try:
-    _MAX_REQUEST_MB = int(os.environ.get("CLAWMETRY_MAX_REQUEST_MB", "32"))
+    _MAX_REQUEST_MB = int(os.environ.get("CLAWSCOPE_MAX_REQUEST_MB", "32"))
 except (TypeError, ValueError):
     _MAX_REQUEST_MB = 32
 app.config["MAX_CONTENT_LENGTH"] = max(1, _MAX_REQUEST_MB) * 1024 * 1024
@@ -3539,7 +3539,7 @@ EXTRA_SERVICES = []  # List of {'name': str, 'port': int} from --monitor-service
 # _active_brain_stream_clients moved to helpers/streams.py
 
 # ── Multi-Node Fleet Configuration ─────────────────────────────────────
-FLEET_API_KEY = os.environ.get("CLAWMETRY_FLEET_KEY", "")
+FLEET_API_KEY = os.environ.get("CLAWSCOPE_FLEET_KEY", "")
 FLEET_DB_PATH = None  # Set via CLI or auto-detected
 FLEET_NODE_TIMEOUT = 300  # seconds before node is considered offline
 
@@ -3761,9 +3761,9 @@ def _openclaw_gateway_running():
 
 def _detect_openclaw_install():
     """Return True only when OpenClaw is GENUINELY installed (a real artifact),
-    not when only ClawMetry's own ~/.openclaw scratch dir exists.
+    not when only ClawScope's own ~/.openclaw scratch dir exists.
 
-    ClawMetry creates ~/.openclaw/workspace (it drops .clawmetry-fleet.db /
+    ClawScope creates ~/.openclaw/workspace (it drops .clawmetry-fleet.db /
     .clawmetry-metrics.json there), so "the dir exists / is non-empty" is NOT a
     signal — that bare-dir heuristic false-positived OpenClaw on uninstalled
     machines (fixed 2026-05-30). Cheap stat-only checks; no subprocess, no DuckDB.
@@ -3790,7 +3790,7 @@ def _detect_openclaw_install():
         except OSError:
             pass
     # 3. Workspace marker files (SOUL.md / AGENTS.md / MEMORY.md) — a real
-    # OpenClaw workspace, not ClawMetry's scratch dir.
+    # OpenClaw workspace, not ClawScope's scratch dir.
     ws = os.path.join(home, "workspace")
     for marker in ("SOUL.md", "AGENTS.md", "MEMORY.md"):
         if os.path.exists(os.path.join(ws, marker)):
@@ -3821,7 +3821,7 @@ def _detect_any_local_data():
     third leg of the no-agent decision so that an OpenClaw-less user who
     is none-the-less getting OTLP traces in still gets the normal UI."""
     try:
-        from clawmetry import local_store  # type: ignore
+        from clawscope import local_store  # type: ignore
         store = local_store.get_store(read_only=True)
     except Exception:
         return False
@@ -4023,8 +4023,8 @@ _fleet_db_lock = threading.Lock()
 def _fleet_db_path():
     """Get path to the fleet SQLite database.
 
-    Always uses ~/.clawmetry/fleet.db, creating the directory if needed.
-    The curl installer creates ~/.clawmetry/ but we must not rely on that --
+    Always uses ~/.clawscope/fleet.db, creating the directory if needed.
+    The curl installer creates ~/.clawscope/ but we must not rely on that --
     this function is the authoritative path and ensures the dir exists.
 
     Falls back to a workspace-relative path when WORKSPACE is set (dev mode).
@@ -4033,9 +4033,9 @@ def _fleet_db_path():
         return FLEET_DB_PATH
     if WORKSPACE:
         return os.path.join(WORKSPACE, ".clawmetry-fleet.db")
-    # Always use ~/.clawmetry/fleet.db -- create the dir if the installer
+    # Always use ~/.clawscope/fleet.db -- create the dir if the installer
     # has not run yet or this is a fresh pip install without curl | bash.
-    preferred_dir = os.path.expanduser("~/.clawmetry")
+    preferred_dir = os.path.expanduser("~/.clawscope")
     try:
         os.makedirs(preferred_dir, exist_ok=True)
     except OSError:
@@ -4162,11 +4162,11 @@ def _check_stuck_sessions() -> None:
         sid = s.get("sessionId", "")
         if not sid:
             continue
-        # Don't alert on ClawMetry's own helper sessions (clawmetry-fix /
-        # clawmetry-selfevolve / clawmetry-mem-probe …) — they're our plumbing,
-        # not the user's agent activity. Override: CLAWMETRY_SHOW_INTERNAL_SESSIONS=1.
-        from clawmetry.config import hide_clawmetry_session
-        if hide_clawmetry_session(sid):
+        # Don't alert on ClawScope's own helper sessions (clawscope-fix /
+        # clawscope-selfevolve / clawscope-mem-probe …) — they're our plumbing,
+        # not the user's agent activity. Override: CLAWSCOPE_SHOW_INTERNAL_SESSIONS=1.
+        from clawscope.config import hide_clawscope_session
+        if hide_clawscope_session(sid):
             continue
         updated_ms = s.get("updatedAt") or 0
         if not updated_ms:
@@ -4474,7 +4474,7 @@ def _severity_passes_filter(severity):
     return sev_level >= min_level
 
 
-def _send_slack_alert(message, severity="warning", title="ClawMetry Alert"):
+def _send_slack_alert(message, severity="warning", title="ClawScope Alert"):
     """Send a Slack-formatted attachment alert using the configured Slack webhook URL."""
     cfg = _load_alerts_webhook_config()
     url = str(cfg.get("slack_webhook_url", "")).strip()
@@ -4487,7 +4487,7 @@ def _send_slack_alert(message, severity="warning", title="ClawMetry Alert"):
                 "color": color,
                 "title": title,
                 "text": message,
-                "footer": "ClawMetry",
+                "footer": "ClawScope",
                 "ts": int(time.time()),
                 "fields": [
                     {"title": "Severity", "value": severity.upper(), "short": True},
@@ -4498,7 +4498,7 @@ def _send_slack_alert(message, severity="warning", title="ClawMetry Alert"):
     _send_webhook_alert(url, payload, payload_type="generic")
 
 
-def _send_discord_alert(message, severity="warning", title="ClawMetry Alert"):
+def _send_discord_alert(message, severity="warning", title="ClawScope Alert"):
     """Send a Discord embed alert using the configured Discord webhook URL."""
     cfg = _load_alerts_webhook_config()
     url = str(cfg.get("discord_webhook_url", "")).strip()
@@ -4514,7 +4514,7 @@ def _send_discord_alert(message, severity="warning", title="ClawMetry Alert"):
                 "fields": [
                     {"name": "Severity", "value": severity.upper(), "inline": True},
                 ],
-                "footer": {"text": "ClawMetry"},
+                "footer": {"text": "ClawScope"},
                 "timestamp": datetime.utcfromtimestamp(time.time()).strftime(
                     "%Y-%m-%dT%H:%M:%SZ"
                 ),
@@ -4610,7 +4610,7 @@ def _fire_alert(rule_id, alert_type, message, channels=None, severity="warning")
     # threshold string with a 1-3 sentence human explanation when the LLM is
     # available and the event hasn't been coalesced.  Falls back silently.
     try:
-        from clawmetry import narrator as _narrator
+        from clawscope import narrator as _narrator
         _narrated = _narrator.narrate(
             alert_type or "threshold",
             {"message": message, "rule_id": rule_id, "alert_type": alert_type,
@@ -4623,7 +4623,7 @@ def _fire_alert(rule_id, alert_type, message, channels=None, severity="warning")
 
     # Always dispatch to configured alert channels (Slack / Discord / generic webhook)
     _dispatch_alert(
-        title=f"ClawMetry Alert [{alert_type}]",
+        title=f"ClawScope Alert [{alert_type}]",
         message=message,
         severity=severity,
         alert_type=alert_type,
@@ -4643,7 +4643,7 @@ def _send_telegram_alert(message):
             payload = json.dumps(
                 {
                     "chat_id": chat_id,
-                    "text": f"[ClawMetry Alert] {message}",
+                    "text": f"[ClawScope Alert] {message}",
                     "parse_mode": "Markdown",
                 }
             ).encode()
@@ -4661,7 +4661,7 @@ def _send_telegram_alert(message):
             "message",
             {
                 "action": "send",
-                "message": f"[ClawMetry Alert] {message}",
+                "message": f"[ClawScope Alert] {message}",
             },
         )
     except Exception:
@@ -4669,8 +4669,8 @@ def _send_telegram_alert(message):
 
 
 # PagerDuty and OpsGenie integration constants. The actual payload
-# builders + transport moved to the closed-source clawmetry-pro package
-# (clawmetry_pro/sinks/{pagerduty,opsgenie}.py) per the open-core plan.
+# builders + transport moved to the closed-source clawscope-pro package
+# (clawscope_pro/sinks/{pagerduty,opsgenie}.py) per the open-core plan.
 # These constants are public URLs / trivial maps and stay in OSS so the
 # alerts/webhook-test endpoint can reference them for its UI hints
 # without importing the closed package.
@@ -4690,7 +4690,7 @@ def _pro_sinks():
 
 
 def _build_pagerduty_payload(alert_data: dict, routing_key: str) -> dict:
-    """Delegate to clawmetry-pro's PD payload builder.
+    """Delegate to clawscope-pro's PD payload builder.
 
     Returns ``{}`` when the closed package is not installed so callers
     can detect "no payload built" without exception handling. Public OSS
@@ -4708,7 +4708,7 @@ def _build_pagerduty_payload(alert_data: dict, routing_key: str) -> dict:
 
 
 def _build_opsgenie_payload(alert_data: dict) -> dict:
-    """Delegate to clawmetry-pro's OpsGenie payload builder. Returns
+    """Delegate to clawscope-pro's OpsGenie payload builder. Returns
     ``{}`` when the closed package is not installed."""
     sinks = _pro_sinks()
     if sinks is None:
@@ -4721,19 +4721,19 @@ def _build_opsgenie_payload(alert_data: dict) -> dict:
 
 def _send_webhook_alert(url, alert_data, payload_type="generic"):
     """Send alert to a webhook URL (generic JSON, Slack attachment, Discord
-    embed). PagerDuty + OpsGenie are delegated to clawmetry-pro when
+    embed). PagerDuty + OpsGenie are delegated to clawscope-pro when
     installed; when not installed the call is a no-op (Pro feature).
     """
-    # PagerDuty + OpsGenie moved to clawmetry-pro/sinks/. Delegate when
+    # PagerDuty + OpsGenie moved to clawscope-pro/sinks/. Delegate when
     # the closed package is installed; log + return when it isn't (so
     # OSS-only callers don't pretend the alert went out).
     if payload_type in ("pagerduty", "opsgenie"):
         import logging as _lg
-        _wh_log = _lg.getLogger("clawmetry.dashboard.webhook")
+        _wh_log = _lg.getLogger("clawscope.dashboard.webhook")
         sinks = _pro_sinks()
         if sinks is None:
             _wh_log.info(
-                "_send_webhook_alert: %s sink requires clawmetry-pro "
+                "_send_webhook_alert: %s sink requires clawscope-pro "
                 "(install with a license key, or use Cloud Pro). "
                 "Alert dropped.", payload_type,
             )
@@ -4772,14 +4772,14 @@ def _send_webhook_alert(url, alert_data, payload_type="generic"):
             body = {
                 "embeds": [
                     {
-                        "title": alert_data.get("title", "ClawMetry Alert"),
+                        "title": alert_data.get("title", "ClawScope Alert"),
                         "description": message_text,
                         "color": color,
                         "fields": [
                             {"name": "Severity", "value": severity.upper(), "inline": True},
                             {"name": "Type", "value": str(alert_data.get("type", "alert")), "inline": True},
                         ],
-                        "footer": {"text": "ClawMetry"},
+                        "footer": {"text": "ClawScope"},
                         "timestamp": datetime.utcfromtimestamp(time.time()).strftime(
                             "%Y-%m-%dT%H:%M:%SZ"
                         ),
@@ -4801,9 +4801,9 @@ def _send_webhook_alert(url, alert_data, payload_type="generic"):
                 "attachments": [
                     {
                         "color": color,
-                        "title": alert_data.get("title", "ClawMetry Alert"),
+                        "title": alert_data.get("title", "ClawScope Alert"),
                         "text": message_text,
-                        "footer": "ClawMetry",
+                        "footer": "ClawScope",
                         "ts": int(time.time()),
                         "fields": [
                             {"title": "Severity", "value": severity.upper(), "short": True},
@@ -5639,7 +5639,7 @@ def _hex(b):
 
 def _otel_to_row(span, resource_attrs):
     """Translate one OTel proto Span (plus its resource attributes) to the
-    dict shape :func:`clawmetry.local_store.LocalStore.ingest_span` expects.
+    dict shape :func:`clawscope.local_store.LocalStore.ingest_span` expects.
 
     Issue #1007 / epic #1006. Maps common OTel attribute conventions onto
     typed columns so the dashboard's usage / trace-tree views don't have
@@ -5670,7 +5670,7 @@ def _otel_to_row(span, resource_attrs):
 
     Targets the OpenTelemetry GenAI semantic conventions (v1.37) so spans from
     any conforming emitter — including MLflow's ``@mlflow/mlflow-openclaw``
-    tracer — light up ClawMetry's trace tree and cost views without a bespoke
+    tracer — light up ClawScope's trace tree and cost views without a bespoke
     per-SDK translator.
 
     Everything not projected lands in the ``attributes`` JSON blob so the
@@ -5753,7 +5753,7 @@ def _otel_to_row(span, resource_attrs):
     # supplied no cost at all, so an explicit cost (even 0 for a local model) wins.
     if cost_usd is None and model and (tokens_input or tokens_output or cache_read or cache_write):
         try:
-            from clawmetry.providers_pricing import estimate_event_cost_usd
+            from clawscope.providers_pricing import estimate_event_cost_usd
             derived = estimate_event_cost_usd(
                 model,
                 input_tokens=tokens_input or 0,
@@ -5772,11 +5772,11 @@ def _otel_to_row(span, resource_attrs):
     session_id = _pick("gen_ai.conversation.id", "session.id", "openclaw.session_id", "session_id")
     agent_id = _pick("gen_ai.agent.id", "agent.id", "openclaw.agent_id", "agent_id") or "main"
     service_name = resource_attrs.get("service.name") or attrs.get("service.name")
-    # Runtime identity. An explicit agent.type wins (OpenClaw / clawmetry-pro
+    # Runtime identity. An explicit agent.type wins (OpenClaw / clawscope-pro
     # adapters set it); otherwise derive it from the OTLP resource service.name
     # so OpenLLMetry-instrumented foreign apps appear as their OWN agent_type
     # ("my-langchain-app" -> "my_langchain_app") instead of mis-bucketing under
-    # "openclaw". Absent service.name -> "custom". OpenClaw/clawmetry-known
+    # "openclaw". Absent service.name -> "custom". OpenClaw/clawscope-known
     # service names stay "openclaw" so existing OpenClaw OTLP flows are intact.
     agent_type = _pick("agent.type", "openclaw.agent_type", "agent_type")
     if not agent_type:
@@ -5933,7 +5933,7 @@ def _process_otlp_traces(pb_data, content_encoding=None, content_type=None):
     # cost upfront.
     _store = None
     try:
-        from clawmetry import local_store as _ls
+        from clawscope import local_store as _ls
         _store = _ls.get_store()
     except Exception:
         _store = None
@@ -6051,7 +6051,7 @@ def _process_otlp_traces(pb_data, content_encoding=None, content_type=None):
                     except Exception as e:
                         try:
                             import logging as _lg
-                            _lg.getLogger("clawmetry.dashboard").warning(
+                            _lg.getLogger("clawscope.dashboard").warning(
                                 "local_store.put_span failed: %s", e
                             )
                         except Exception:
@@ -6353,7 +6353,7 @@ def detect_config(args=None):
 
     # 0a. --openclaw-dir: set OpenClaw config directory (Issue #322 - Docker config bleed)
     if args and getattr(args, 'openclaw_dir', None):
-        os.environ['CLAWMETRY_OPENCLAW_DIR'] = os.path.expanduser(args.openclaw_dir)
+        os.environ['CLAWSCOPE_OPENCLAW_DIR'] = os.path.expanduser(args.openclaw_dir)
 
     # 0. --data-dir: set defaults from OpenClaw data directory (e.g. /path/.openclaw)
     data_dir = None
@@ -6495,17 +6495,17 @@ def detect_config(args=None):
     app.register_blueprint(bp_hitl)
 
     # Register the single supported runtime adapter (OpenClaw only).
-    from clawmetry.adapters import registry as _adapter_registry
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters import registry as _adapter_registry
+    from clawscope.adapters.openclaw import OpenClawAdapter
     _adapter_registry.register(OpenClawAdapter())
 
-    # vivekchand/clawmetry#748 — Initial-sync progress for the dashboard
-    # banner. The sync daemon writes ~/.clawmetry/sync_progress.json after
+    # vivekchand/clawscope#748 — Initial-sync progress for the dashboard
+    # banner. The sync daemon writes ~/.clawscope/sync_progress.json after
     # each phase; we just stream it through. Local-only, no auth.
     @app.route("/api/sync-progress", endpoint="sync_progress")
     def _sync_progress():
         from flask import jsonify as _jsonify
-        progress_path = os.path.expanduser("~/.clawmetry/sync_progress.json")
+        progress_path = os.path.expanduser("~/.clawscope/sync_progress.json")
         if not os.path.isfile(progress_path):
             return _jsonify({"error": "no sync progress yet"}), 404
         try:
@@ -6752,16 +6752,16 @@ except ImportError:
 
 app = Flask(
     __name__,
-    static_folder=os.path.join(os.path.dirname(__file__), 'clawmetry', 'static'),
-    template_folder=os.path.join(os.path.dirname(__file__), 'clawmetry', 'templates'),
+    static_folder=os.path.join(os.path.dirname(__file__), 'clawscope', 'static'),
+    template_folder=os.path.join(os.path.dirname(__file__), 'clawscope', 'templates'),
 )
 
 # Cap request body size (DoS guard). OTLP/JSON batches and config posts are
 # small; a 32 MB ceiling lets Flask reject oversized bodies (413) before they
-# are read into memory. Override with CLAWMETRY_MAX_REQUEST_MB for large OTLP
+# are read into memory. Override with CLAWSCOPE_MAX_REQUEST_MB for large OTLP
 # exporters.
 try:
-    _MAX_REQUEST_MB = int(os.environ.get("CLAWMETRY_MAX_REQUEST_MB", "32"))
+    _MAX_REQUEST_MB = int(os.environ.get("CLAWSCOPE_MAX_REQUEST_MB", "32"))
 except (TypeError, ValueError):
     _MAX_REQUEST_MB = 32
 app.config["MAX_CONTENT_LENGTH"] = max(1, _MAX_REQUEST_MB) * 1024 * 1024
@@ -6795,7 +6795,7 @@ EXTRA_SERVICES = []  # List of {'name': str, 'port': int} from --monitor-service
 # _active_brain_stream_clients moved to helpers/streams.py
 
 # ── Multi-Node Fleet Configuration ─────────────────────────────────────
-FLEET_API_KEY = os.environ.get("CLAWMETRY_FLEET_KEY", "")
+FLEET_API_KEY = os.environ.get("CLAWSCOPE_FLEET_KEY", "")
 FLEET_DB_PATH = None  # Set via CLI or auto-detected
 FLEET_NODE_TIMEOUT = 300  # seconds before node is considered offline
 
@@ -7017,9 +7017,9 @@ def _openclaw_gateway_running():
 
 def _detect_openclaw_install():
     """Return True only when OpenClaw is GENUINELY installed (a real artifact),
-    not when only ClawMetry's own ~/.openclaw scratch dir exists.
+    not when only ClawScope's own ~/.openclaw scratch dir exists.
 
-    ClawMetry creates ~/.openclaw/workspace (it drops .clawmetry-fleet.db /
+    ClawScope creates ~/.openclaw/workspace (it drops .clawmetry-fleet.db /
     .clawmetry-metrics.json there), so "the dir exists / is non-empty" is NOT a
     signal — that bare-dir heuristic false-positived OpenClaw on uninstalled
     machines (fixed 2026-05-30). Cheap stat-only checks; no subprocess, no DuckDB.
@@ -7046,7 +7046,7 @@ def _detect_openclaw_install():
         except OSError:
             pass
     # 3. Workspace marker files (SOUL.md / AGENTS.md / MEMORY.md) — a real
-    # OpenClaw workspace, not ClawMetry's scratch dir.
+    # OpenClaw workspace, not ClawScope's scratch dir.
     ws = os.path.join(home, "workspace")
     for marker in ("SOUL.md", "AGENTS.md", "MEMORY.md"):
         if os.path.exists(os.path.join(ws, marker)):
@@ -7077,7 +7077,7 @@ def _detect_any_local_data():
     third leg of the no-agent decision so that an OpenClaw-less user who
     is none-the-less getting OTLP traces in still gets the normal UI."""
     try:
-        from clawmetry import local_store  # type: ignore
+        from clawscope import local_store  # type: ignore
         store = local_store.get_store(read_only=True)
     except Exception:
         return False
@@ -7279,8 +7279,8 @@ _fleet_db_lock = threading.Lock()
 def _fleet_db_path():
     """Get path to the fleet SQLite database.
 
-    Always uses ~/.clawmetry/fleet.db, creating the directory if needed.
-    The curl installer creates ~/.clawmetry/ but we must not rely on that --
+    Always uses ~/.clawscope/fleet.db, creating the directory if needed.
+    The curl installer creates ~/.clawscope/ but we must not rely on that --
     this function is the authoritative path and ensures the dir exists.
 
     Falls back to a workspace-relative path when WORKSPACE is set (dev mode).
@@ -7289,9 +7289,9 @@ def _fleet_db_path():
         return FLEET_DB_PATH
     if WORKSPACE:
         return os.path.join(WORKSPACE, ".clawmetry-fleet.db")
-    # Always use ~/.clawmetry/fleet.db -- create the dir if the installer
+    # Always use ~/.clawscope/fleet.db -- create the dir if the installer
     # has not run yet or this is a fresh pip install without curl | bash.
-    preferred_dir = os.path.expanduser("~/.clawmetry")
+    preferred_dir = os.path.expanduser("~/.clawscope")
     try:
         os.makedirs(preferred_dir, exist_ok=True)
     except OSError:
@@ -7418,11 +7418,11 @@ def _check_stuck_sessions() -> None:
         sid = s.get("sessionId", "")
         if not sid:
             continue
-        # Don't alert on ClawMetry's own helper sessions (clawmetry-fix /
-        # clawmetry-selfevolve / clawmetry-mem-probe …) — they're our plumbing,
-        # not the user's agent activity. Override: CLAWMETRY_SHOW_INTERNAL_SESSIONS=1.
-        from clawmetry.config import hide_clawmetry_session
-        if hide_clawmetry_session(sid):
+        # Don't alert on ClawScope's own helper sessions (clawscope-fix /
+        # clawscope-selfevolve / clawscope-mem-probe …) — they're our plumbing,
+        # not the user's agent activity. Override: CLAWSCOPE_SHOW_INTERNAL_SESSIONS=1.
+        from clawscope.config import hide_clawscope_session
+        if hide_clawscope_session(sid):
             continue
         updated_ms = s.get("updatedAt") or 0
         if not updated_ms:
@@ -7730,7 +7730,7 @@ def _severity_passes_filter(severity):
     return sev_level >= min_level
 
 
-def _send_slack_alert(message, severity="warning", title="ClawMetry Alert"):
+def _send_slack_alert(message, severity="warning", title="ClawScope Alert"):
     """Send a Slack-formatted attachment alert using the configured Slack webhook URL."""
     cfg = _load_alerts_webhook_config()
     url = str(cfg.get("slack_webhook_url", "")).strip()
@@ -7743,7 +7743,7 @@ def _send_slack_alert(message, severity="warning", title="ClawMetry Alert"):
                 "color": color,
                 "title": title,
                 "text": message,
-                "footer": "ClawMetry",
+                "footer": "ClawScope",
                 "ts": int(time.time()),
                 "fields": [
                     {"title": "Severity", "value": severity.upper(), "short": True},
@@ -7754,7 +7754,7 @@ def _send_slack_alert(message, severity="warning", title="ClawMetry Alert"):
     _send_webhook_alert(url, payload, payload_type="generic")
 
 
-def _send_discord_alert(message, severity="warning", title="ClawMetry Alert"):
+def _send_discord_alert(message, severity="warning", title="ClawScope Alert"):
     """Send a Discord embed alert using the configured Discord webhook URL."""
     cfg = _load_alerts_webhook_config()
     url = str(cfg.get("discord_webhook_url", "")).strip()
@@ -7770,7 +7770,7 @@ def _send_discord_alert(message, severity="warning", title="ClawMetry Alert"):
                 "fields": [
                     {"name": "Severity", "value": severity.upper(), "inline": True},
                 ],
-                "footer": {"text": "ClawMetry"},
+                "footer": {"text": "ClawScope"},
                 "timestamp": datetime.utcfromtimestamp(time.time()).strftime(
                     "%Y-%m-%dT%H:%M:%SZ"
                 ),
@@ -7866,7 +7866,7 @@ def _fire_alert(rule_id, alert_type, message, channels=None, severity="warning")
     # threshold string with a 1-3 sentence human explanation when the LLM is
     # available and the event hasn't been coalesced.  Falls back silently.
     try:
-        from clawmetry import narrator as _narrator
+        from clawscope import narrator as _narrator
         _narrated = _narrator.narrate(
             alert_type or "threshold",
             {"message": message, "rule_id": rule_id, "alert_type": alert_type,
@@ -7879,7 +7879,7 @@ def _fire_alert(rule_id, alert_type, message, channels=None, severity="warning")
 
     # Always dispatch to configured alert channels (Slack / Discord / generic webhook)
     _dispatch_alert(
-        title=f"ClawMetry Alert [{alert_type}]",
+        title=f"ClawScope Alert [{alert_type}]",
         message=message,
         severity=severity,
         alert_type=alert_type,
@@ -7899,7 +7899,7 @@ def _send_telegram_alert(message):
             payload = json.dumps(
                 {
                     "chat_id": chat_id,
-                    "text": f"[ClawMetry Alert] {message}",
+                    "text": f"[ClawScope Alert] {message}",
                     "parse_mode": "Markdown",
                 }
             ).encode()
@@ -7917,7 +7917,7 @@ def _send_telegram_alert(message):
             "message",
             {
                 "action": "send",
-                "message": f"[ClawMetry Alert] {message}",
+                "message": f"[ClawScope Alert] {message}",
             },
         )
     except Exception:
@@ -7925,8 +7925,8 @@ def _send_telegram_alert(message):
 
 
 # PagerDuty and OpsGenie integration constants. The actual payload
-# builders + transport moved to the closed-source clawmetry-pro package
-# (clawmetry_pro/sinks/{pagerduty,opsgenie}.py) per the open-core plan.
+# builders + transport moved to the closed-source clawscope-pro package
+# (clawscope_pro/sinks/{pagerduty,opsgenie}.py) per the open-core plan.
 # These constants are public URLs / trivial maps and stay in OSS so the
 # alerts/webhook-test endpoint can reference them for its UI hints
 # without importing the closed package.
@@ -7946,7 +7946,7 @@ def _pro_sinks():
 
 
 def _build_pagerduty_payload(alert_data: dict, routing_key: str) -> dict:
-    """Delegate to clawmetry-pro's PD payload builder.
+    """Delegate to clawscope-pro's PD payload builder.
 
     Returns ``{}`` when the closed package is not installed so callers
     can detect "no payload built" without exception handling. Public OSS
@@ -7964,7 +7964,7 @@ def _build_pagerduty_payload(alert_data: dict, routing_key: str) -> dict:
 
 
 def _build_opsgenie_payload(alert_data: dict) -> dict:
-    """Delegate to clawmetry-pro's OpsGenie payload builder. Returns
+    """Delegate to clawscope-pro's OpsGenie payload builder. Returns
     ``{}`` when the closed package is not installed."""
     sinks = _pro_sinks()
     if sinks is None:
@@ -7977,19 +7977,19 @@ def _build_opsgenie_payload(alert_data: dict) -> dict:
 
 def _send_webhook_alert(url, alert_data, payload_type="generic"):
     """Send alert to a webhook URL (generic JSON, Slack attachment, Discord
-    embed). PagerDuty + OpsGenie are delegated to clawmetry-pro when
+    embed). PagerDuty + OpsGenie are delegated to clawscope-pro when
     installed; when not installed the call is a no-op (Pro feature).
     """
-    # PagerDuty + OpsGenie moved to clawmetry-pro/sinks/. Delegate when
+    # PagerDuty + OpsGenie moved to clawscope-pro/sinks/. Delegate when
     # the closed package is installed; log + return when it isn't (so
     # OSS-only callers don't pretend the alert went out).
     if payload_type in ("pagerduty", "opsgenie"):
         import logging as _lg
-        _wh_log = _lg.getLogger("clawmetry.dashboard.webhook")
+        _wh_log = _lg.getLogger("clawscope.dashboard.webhook")
         sinks = _pro_sinks()
         if sinks is None:
             _wh_log.info(
-                "_send_webhook_alert: %s sink requires clawmetry-pro "
+                "_send_webhook_alert: %s sink requires clawscope-pro "
                 "(install with a license key, or use Cloud Pro). "
                 "Alert dropped.", payload_type,
             )
@@ -8028,14 +8028,14 @@ def _send_webhook_alert(url, alert_data, payload_type="generic"):
             body = {
                 "embeds": [
                     {
-                        "title": alert_data.get("title", "ClawMetry Alert"),
+                        "title": alert_data.get("title", "ClawScope Alert"),
                         "description": message_text,
                         "color": color,
                         "fields": [
                             {"name": "Severity", "value": severity.upper(), "inline": True},
                             {"name": "Type", "value": str(alert_data.get("type", "alert")), "inline": True},
                         ],
-                        "footer": {"text": "ClawMetry"},
+                        "footer": {"text": "ClawScope"},
                         "timestamp": datetime.utcfromtimestamp(time.time()).strftime(
                             "%Y-%m-%dT%H:%M:%SZ"
                         ),
@@ -8057,9 +8057,9 @@ def _send_webhook_alert(url, alert_data, payload_type="generic"):
                 "attachments": [
                     {
                         "color": color,
-                        "title": alert_data.get("title", "ClawMetry Alert"),
+                        "title": alert_data.get("title", "ClawScope Alert"),
                         "text": message_text,
-                        "footer": "ClawMetry",
+                        "footer": "ClawScope",
                         "ts": int(time.time()),
                         "fields": [
                             {"title": "Severity", "value": severity.upper(), "short": True},
@@ -8895,7 +8895,7 @@ def _hex(b):
 
 def _otel_to_row(span, resource_attrs):
     """Translate one OTel proto Span (plus its resource attributes) to the
-    dict shape :func:`clawmetry.local_store.LocalStore.ingest_span` expects.
+    dict shape :func:`clawscope.local_store.LocalStore.ingest_span` expects.
 
     Issue #1007 / epic #1006. Maps common OTel attribute conventions onto
     typed columns so the dashboard's usage / trace-tree views don't have
@@ -8926,7 +8926,7 @@ def _otel_to_row(span, resource_attrs):
 
     Targets the OpenTelemetry GenAI semantic conventions (v1.37) so spans from
     any conforming emitter — including MLflow's ``@mlflow/mlflow-openclaw``
-    tracer — light up ClawMetry's trace tree and cost views without a bespoke
+    tracer — light up ClawScope's trace tree and cost views without a bespoke
     per-SDK translator.
 
     Everything not projected lands in the ``attributes`` JSON blob so the
@@ -9009,7 +9009,7 @@ def _otel_to_row(span, resource_attrs):
     # supplied no cost at all, so an explicit cost (even 0 for a local model) wins.
     if cost_usd is None and model and (tokens_input or tokens_output or cache_read or cache_write):
         try:
-            from clawmetry.providers_pricing import estimate_event_cost_usd
+            from clawscope.providers_pricing import estimate_event_cost_usd
             derived = estimate_event_cost_usd(
                 model,
                 input_tokens=tokens_input or 0,
@@ -9028,11 +9028,11 @@ def _otel_to_row(span, resource_attrs):
     session_id = _pick("gen_ai.conversation.id", "session.id", "openclaw.session_id", "session_id")
     agent_id = _pick("gen_ai.agent.id", "agent.id", "openclaw.agent_id", "agent_id") or "main"
     service_name = resource_attrs.get("service.name") or attrs.get("service.name")
-    # Runtime identity. An explicit agent.type wins (OpenClaw / clawmetry-pro
+    # Runtime identity. An explicit agent.type wins (OpenClaw / clawscope-pro
     # adapters set it); otherwise derive it from the OTLP resource service.name
     # so OpenLLMetry-instrumented foreign apps appear as their OWN agent_type
     # ("my-langchain-app" -> "my_langchain_app") instead of mis-bucketing under
-    # "openclaw". Absent service.name -> "custom". OpenClaw/clawmetry-known
+    # "openclaw". Absent service.name -> "custom". OpenClaw/clawscope-known
     # service names stay "openclaw" so existing OpenClaw OTLP flows are intact.
     agent_type = _pick("agent.type", "openclaw.agent_type", "agent_type")
     if not agent_type:
@@ -9189,7 +9189,7 @@ def _process_otlp_traces(pb_data, content_encoding=None, content_type=None):
     # cost upfront.
     _store = None
     try:
-        from clawmetry import local_store as _ls
+        from clawscope import local_store as _ls
         _store = _ls.get_store()
     except Exception:
         _store = None
@@ -9307,7 +9307,7 @@ def _process_otlp_traces(pb_data, content_encoding=None, content_type=None):
                     except Exception as e:
                         try:
                             import logging as _lg
-                            _lg.getLogger("clawmetry.dashboard").warning(
+                            _lg.getLogger("clawscope.dashboard").warning(
                                 "local_store.put_span failed: %s", e
                             )
                         except Exception:
@@ -9609,7 +9609,7 @@ def detect_config(args=None):
 
     # 0a. --openclaw-dir: set OpenClaw config directory (Issue #322 - Docker config bleed)
     if args and getattr(args, 'openclaw_dir', None):
-        os.environ['CLAWMETRY_OPENCLAW_DIR'] = os.path.expanduser(args.openclaw_dir)
+        os.environ['CLAWSCOPE_OPENCLAW_DIR'] = os.path.expanduser(args.openclaw_dir)
 
     # 0. --data-dir: set defaults from OpenClaw data directory (e.g. /path/.openclaw)
     data_dir = None
@@ -9751,17 +9751,17 @@ def detect_config(args=None):
     app.register_blueprint(bp_hitl)
 
     # Register the single supported runtime adapter (OpenClaw only).
-    from clawmetry.adapters import registry as _adapter_registry
-    from clawmetry.adapters.openclaw import OpenClawAdapter
+    from clawscope.adapters import registry as _adapter_registry
+    from clawscope.adapters.openclaw import OpenClawAdapter
     _adapter_registry.register(OpenClawAdapter())
 
-    # vivekchand/clawmetry#748 — Initial-sync progress for the dashboard
-    # banner. The sync daemon writes ~/.clawmetry/sync_progress.json after
+    # vivekchand/clawscope#748 — Initial-sync progress for the dashboard
+    # banner. The sync daemon writes ~/.clawscope/sync_progress.json after
     # each phase; we just stream it through. Local-only, no auth.
     @app.route("/api/sync-progress", endpoint="sync_progress")
     def _sync_progress():
         from flask import jsonify as _jsonify
-        progress_path = os.path.expanduser("~/.clawmetry/sync_progress.json")
+        progress_path = os.path.expanduser("~/.clawscope/sync_progress.json")
         if not os.path.isfile(progress_path):
             return _jsonify({"error": "no sync progress yet"}), 404
         try:
@@ -9955,8 +9955,8 @@ _GW_CONFIG_FILE = os.path.expanduser("~/.clawmetry-gateway.json")
 
 
 def _get_openclaw_dir():
-    """Return the OpenClaw config directory, respecting CLAWMETRY_OPENCLAW_DIR env var and --openclaw-dir CLI flag."""
-    return os.environ.get("CLAWMETRY_OPENCLAW_DIR", os.path.expanduser("~/.openclaw"))
+    """Return the OpenClaw config directory, respecting CLAWSCOPE_OPENCLAW_DIR env var and --openclaw-dir CLI flag."""
+    return os.environ.get("CLAWSCOPE_OPENCLAW_DIR", os.path.expanduser("~/.openclaw"))
 
 
 # _ws_client / _ws_lock / _ws_connected moved to helpers/gateway.py (re-exported above)
@@ -10239,7 +10239,7 @@ def _auto_discover_gateway(token):
                         "version": __version__,
                         "platform": _CURRENT_PLATFORM,
                         "mode": "cli",
-                        "instanceId": "clawmetry-discover",
+                        "instanceId": "clawscope-discover",
                     },
                     "role": "operator",
                     "scopes": ["operator.admin", "operator.read"],
@@ -10312,7 +10312,7 @@ def _latency_probe_record(response):
         path = request.path or ""
         if start is not None and path.startswith("/api/"):
             elapsed_ms = (_t.perf_counter() - start) * 1000.0
-            from clawmetry import latency_tracker as _lt
+            from clawscope import latency_tracker as _lt
             _lt.record(request.endpoint or path, elapsed_ms)
     except Exception:
         pass
@@ -10338,11 +10338,11 @@ def _check_auth():
     # in cost/usage analytics, so it must not be open to the network. Gate it
     # like /api/*: loopback is trusted (zero-config local exporters keep working),
     # non-loopback requires the gateway token. Opt out for a trusted LAN with
-    # CLAWMETRY_OTLP_ALLOW_UNAUTH=1.
+    # CLAWSCOPE_OTLP_ALLOW_UNAUTH=1.
     is_otlp = request.path.startswith("/v1/")
     if not request.path.startswith("/api/") and not is_otlp:
         return  # HTML, static, etc. are fine
-    if is_otlp and str(os.environ.get("CLAWMETRY_OTLP_ALLOW_UNAUTH", "")).strip().lower() in ("1", "true", "yes"):
+    if is_otlp and str(os.environ.get("CLAWSCOPE_OTLP_ALLOW_UNAUTH", "")).strip().lower() in ("1", "true", "yes"):
         return
     # Trust localhost — the dashboard is a local tool; auth protects remote access only
     remote = request.remote_addr or ""
@@ -10516,7 +10516,7 @@ FLEET_HTML = r"""
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ClawMetry Fleet</title>
+<title>ClawScope Fleet</title>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;700&family=Noto+Sans+Hebrew:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -10565,7 +10565,7 @@ FLEET_HTML = r"""
 <body>
 <div class="header">
   <a href="/" class="back">< Dashboard</a>
-  <h1><span>ClawMetry</span> Fleet</h1>
+  <h1><span>ClawScope</span> Fleet</h1>
 </div>
 <div class="summary" id="summary"></div>
 <div class="search"><input type="text" id="search" placeholder="Search nodes..." oninput="filterNodes()"></div>
@@ -12061,7 +12061,7 @@ def _compute_plugin_trend(plugin_name, plugin_daily_stats, days=14):
     """Return trend direction for a plugin: 'increasing', 'decreasing', or 'stable'.
 
     Compares average daily cost share of the last 7 days vs the prior 7 days.
-    Closes vivekchand/clawmetry#201 (trend over time).
+    Closes vivekchand/clawscope#201 (trend over time).
     """
     from datetime import date, timedelta
     today = date.today()
@@ -13474,7 +13474,7 @@ def _detect_channel_status():
                     req = _ur.Request(
                         f"https://api.telegram.org/bot{tg_token}/getMe", method="GET"
                     )
-                    req.add_header("User-Agent", "ClawMetry/1.0")
+                    req.add_header("User-Agent", "ClawScope/1.0")
                     with _ur.urlopen(req, timeout=4) as resp:
                         data = json.loads(resp.read())
                     if data.get("ok"):
@@ -13512,7 +13512,7 @@ def _detect_channel_status():
 # ── Rate Limit Monitor (GH#67) ────────────────────────────────────────────────
 
 # Default API rate limits per provider (RPM = requests/min, TPM = tokens/min)
-# Users can override these in openclaw.json under clawmetry.rate_limits
+# Users can override these in openclaw.json under clawscope.rate_limits
 _DEFAULT_RATE_LIMITS = {
     'anthropic': {'rpm': 60,  'tpm_input': 80_000,    'tpm_output': 16_000,   'label': 'Anthropic (Claude)'},
     'google':    {'rpm': 360, 'tpm_input': 4_000_000,  'tpm_output': 400_000,  'label': 'Google (Gemini)'},
@@ -13592,7 +13592,7 @@ def _get_openclaw_version():
 
 def _version_impact_db():
     """Get SQLite connection for version tracking, reusing history.db."""
-    db_path = os.path.expanduser("~/.clawmetry/history.db")
+    db_path = os.path.expanduser("~/.clawscope/history.db")
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     db = _sqlite3.connect(db_path, timeout=10)
     db.row_factory = _sqlite3.Row
@@ -15186,7 +15186,7 @@ BANNER = r"""
                                                 |___/
                           v{version}
 
-  [ClawMetry]  See your agent think
+  [ClawScope]  See your agent think
 
   Tabs: Overview ? ? Usage ? Sessions ? Crons ? Logs
         Memory ? ? Transcripts ? ? Flow
@@ -15194,12 +15194,12 @@ BANNER = r"""
 """
 
 ARCHITECTURE_OVERVIEW = """\
-🦞 ClawMetry {version} -- See your agent think.
+🦞 ClawScope {version} -- See your agent think.
 
   ┌─────────────────────┐              ┌─────────────────────┐              ┌─────────────────────┐
   │  🤖                 │  READS FILES │  🦞                 │  SHOWS YOU  │  📊                 │
   │  Your OpenClaw      │ ──────────->  │                     │ ──────────->  │                     │
-  │  agents             │              │  ClawMetry          │              │  Your browser       │
+  │  agents             │              │  ClawScope          │              │  Your browser       │
   │                     │              │  Parses logs +      │              │  localhost:{port}   │
   │  Running normally.  │              │  sessions.          │              │  Live dashboard     │
   │  Nothing changes.   │              │  Serves dashboard.  │              │                     │
@@ -15210,12 +15210,12 @@ ARCHITECTURE_OVERVIEW = """\
 """
 
 HELP_TEXT = """\
-🦞 ClawMetry {version} -- See your agent think.
+🦞 ClawScope {version} -- See your agent think.
 
-Usage: clawmetry [command] [options]
+Usage: clawscope [command] [options]
 
 Commands:
-  start          Start ClawMetry as a background service (auto-starts on login)
+  start          Start ClawScope as a background service (auto-starts on login)
   stop           Stop the background service
   restart        Restart the background service
   status         Show service status, port, and uptime
@@ -15231,27 +15231,27 @@ Options:
   -h, --help           Show this help
 
 Examples:
-  clawmetry start              Start as background service on port 8900
-  clawmetry start --port 9000  Start on custom port
-  clawmetry status             Check if running
+  clawscope start              Start as background service on port 8900
+  clawscope start --port 9000  Start on custom port
+  clawscope status             Check if running
 
 Docs: https://docs.clawmetry.com
 """
 
-PID_FILE = "/tmp/clawmetry.pid"
-LAUNCHD_LABEL = "com.clawmetry.dashboard"
+PID_FILE = "/tmp/clawscope.pid"
+LAUNCHD_LABEL = "com.clawscope.dashboard"
 LAUNCHD_PLIST = os.path.expanduser(f"~/Library/LaunchAgents/{LAUNCHD_LABEL}.plist")
 SYSTEMD_SERVICE = os.path.expanduser(
-    "~/.config/systemd/user/clawmetry-dashboard.service"
+    "~/.config/systemd/user/clawscope-dashboard.service"
 )
 
 # Sync daemon uses separate service names
-SYNC_LAUNCHD_LABEL = "com.clawmetry.sync"
+SYNC_LAUNCHD_LABEL = "com.clawscope.sync"
 SYNC_LAUNCHD_PLIST = os.path.expanduser(
     f"~/Library/LaunchAgents/{SYNC_LAUNCHD_LABEL}.plist"
 )
 SYNC_SYSTEMD_SERVICE = os.path.expanduser(
-    "~/.config/systemd/user/clawmetry-sync.service"
+    "~/.config/systemd/user/clawscope-sync.service"
 )
 
 
@@ -15261,10 +15261,10 @@ SYNC_SYSTEMD_SERVICE = os.path.expanduser(
 
 
 def _get_script_path():
-    """Return absolute path to the clawmetry executable / this script."""
+    """Return absolute path to the clawscope executable / this script."""
     import shutil
 
-    exe = shutil.which("clawmetry")
+    exe = shutil.which("clawscope")
     if exe:
         return os.path.realpath(exe)
     return os.path.realpath(sys.argv[0])
@@ -15316,7 +15316,7 @@ def _systemd_running():
 
     try:
         result = subprocess.run(
-            ["systemctl", "--user", "is-active", "--quiet", "clawmetry"],
+            ["systemctl", "--user", "is-active", "--quiet", "clawscope"],
             capture_output=True,
         )
         return result.returncode == 0
@@ -15359,7 +15359,7 @@ def _get_service_pid():
 
         try:
             result = subprocess.run(
-                ["systemctl", "--user", "show", "clawmetry", "--property=MainPID"],
+                ["systemctl", "--user", "show", "clawscope", "--property=MainPID"],
                 capture_output=True,
                 text=True,
             )
@@ -15393,12 +15393,12 @@ def _get_uptime_str(pid):
 def _read_cloud_token():
     """Resolve the cloud bearer the dashboard uses for /api/cloud-proxy/*.
 
-    Two sources of truth (audit P0 #5, clawmetry-cloud#779):
+    Two sources of truth (audit P0 #5, clawscope-cloud#779):
 
-      1. ``~/.openclaw/openclaw.json`` → ``clawmetry.cloudToken`` (legacy
-         OpenClaw sidecar path; written by ``clawmetry connect``).
-      2. ``~/.clawmetry/config.json`` → ``api_key`` (the daemon's own
-         config, written by ``python -m clawmetry.sync`` once the node is
+      1. ``~/.openclaw/openclaw.json`` → ``clawscope.cloudToken`` (legacy
+         OpenClaw sidecar path; written by ``clawscope connect``).
+      2. ``~/.clawscope/config.json`` → ``api_key`` (the daemon's own
+         config, written by ``python -m clawscope.sync`` once the node is
          paired). Validated by the ``cm_`` prefix.
 
     Without (2) the dashboard would 401 the entire Alerts UI even on
@@ -15406,18 +15406,18 @@ def _read_cloud_token():
     OpenClaw sidecar config written.
     """
     # Source 1 — OpenClaw sidecar (existing path, kept first so an explicit
-    # `clawmetry connect` write wins over the daemon-side copy).
+    # `clawscope connect` write wins over the daemon-side copy).
     cfg_path = os.path.expanduser("~/.openclaw/openclaw.json")
     try:
         with open(cfg_path) as f:
             data = json.load(f)
-        tok = (data.get("clawmetry", {}) or {}).get("cloudToken", "")
+        tok = (data.get("clawscope", {}) or {}).get("cloudToken", "")
         if tok:
             return tok
     except Exception:
         pass
     # Source 2 — daemon's own config (audit P0 #5 fallback).
-    daemon_cfg = os.path.expanduser("~/.clawmetry/config.json")
+    daemon_cfg = os.path.expanduser("~/.clawscope/config.json")
     try:
         with open(daemon_cfg) as f:
             data = json.load(f)
@@ -15436,9 +15436,9 @@ def _write_cloud_token(token):
             data = json.load(f)
     except Exception:
         data = {}
-    if "clawmetry" not in data:
-        data["clawmetry"] = {}
-    data["clawmetry"]["cloudToken"] = token
+    if "clawscope" not in data:
+        data["clawscope"] = {}
+    data["clawscope"]["cloudToken"] = token
     os.makedirs(os.path.dirname(cfg_path), exist_ok=True)
     with open(cfg_path, "w") as f:
         json.dump(data, f, indent=2)
@@ -15446,11 +15446,11 @@ def _write_cloud_token(token):
 
 # ── One-click cloud connect via GitHub/Google OAuth (dashboard CTA) ────────────
 # The local "Enable Cloud Sync" modal can sign the user up AND connect this node
-# in one click. We reuse the same loopback browser-bridge as `clawmetry connect`:
+# in one click. We reuse the same loopback browser-bridge as `clawscope connect`:
 # start a one-shot 127.0.0.1 listener, hand the cloud OAuth flow our port via
 # cli_port=<port>, and the cloud callback redirects the freshly-minted cm_ key
 # back to loopback. The key only ever travels over 127.0.0.1. On capture we run
-# the full connect (register node -> ~/.clawmetry/config.json -> start daemon).
+# the full connect (register node -> ~/.clawscope/config.json -> start daemon).
 # The dashboard polls _OAUTH_BRIDGE for status.
 _OAUTH_BRIDGE = {"status": "idle", "provider": "", "node_id": "", "enc_key": "", "error": ""}
 
@@ -15458,17 +15458,17 @@ _OAUTH_BRIDGE = {"status": "idle", "provider": "", "node_id": "", "enc_key": "",
 def _full_connect_with_key(api_key):
     """Register this node with a verified cm_ key and start syncing.
 
-    Mirrors the non-interactive parts of `clawmetry connect`: validate/register
+    Mirrors the non-interactive parts of `clawscope connect`: validate/register
     the node, preserve or auto-generate the E2E encryption key, write
-    ~/.clawmetry/config.json, mirror the token into openclaw.json (so the
+    ~/.clawscope/config.json, mirror the token into openclaw.json (so the
     dashboard cloud-proxy works), and ensure the sync daemon is running.
     Returns (node_id, enc_key). Never raises for non-fatal issues.
     """
     import platform
     import socket
-    from clawmetry.sync import validate_key, save_config, generate_encryption_key
+    from clawscope.sync import validate_key, save_config, generate_encryption_key
 
-    cfg_path = os.path.expanduser("~/.clawmetry/config.json")
+    cfg_path = os.path.expanduser("~/.clawscope/config.json")
     saved_node_id, saved_enc = "", ""
     try:
         with open(cfg_path) as _f:
@@ -15501,11 +15501,11 @@ def _full_connect_with_key(api_key):
         pass
 
     # Clear the local-only marker so the daemon actually pushes to cloud. A
-    # local-only install writes ~/.clawmetry/nocloud; without this the connect
+    # local-only install writes ~/.clawscope/nocloud; without this the connect
     # succeeds but the daemon keeps running LOCAL-ONLY and nothing reaches the
     # cloud (the "0 nodes after Enable Cloud Sync" bug).
     try:
-        from clawmetry.config import enable_cloud as _enable_cloud
+        from clawscope.config import enable_cloud as _enable_cloud
         _enable_cloud()
     except Exception:
         pass
@@ -15523,7 +15523,7 @@ def _full_connect_with_key(api_key):
                 _start_daemon_background()
         elif _is_linux():
             _ensure_systemd_service()
-            subprocess.run(_systemctl_cmd("restart", "clawmetry-sync"), capture_output=True)
+            subprocess.run(_systemctl_cmd("restart", "clawscope-sync"), capture_output=True)
         else:
             if _is_sync_running():
                 _kill_all_sync_procs()
@@ -15553,7 +15553,7 @@ def _start_oauth_bridge(provider):
                          "node_id": "", "enc_key": "", "error": "Unsupported provider"}
         return None
 
-    app_base = os.environ.get("CLAWMETRY_APP_BASE", "https://app.clawmetry.com").rstrip("/")
+    app_base = os.environ.get("CLAWSCOPE_APP_BASE", "https://app.clawmetry.com").rstrip("/")
     captured = {}
 
     class _Handler(http.server.BaseHTTPRequestHandler):
@@ -15561,13 +15561,13 @@ def _start_oauth_bridge(provider):
             params = _uparse.parse_qs(_uparse.urlparse(self.path).query)
             captured["token"] = (params.get("token") or [""])[0]
             ok = captured["token"].startswith("cm_")
-            msg = ("You're connected. Return to the ClawMetry dashboard."
+            msg = ("You're connected. Return to the ClawScope dashboard."
                    if ok else "Sign-in failed. Return to the dashboard and use email instead.")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
             self.wfile.write(
-                ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>ClawMetry</title></head>"
+                ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>ClawScope</title></head>"
                  "<body style='font-family:sans-serif;background:#0b0f1a;color:#e2e8f0;display:flex;"
                  "align-items:center;justify-content:center;height:100vh;margin:0'>"
                  "<div style='text-align:center'><div style='font-size:40px'>\U0001F99E</div>"
@@ -15649,7 +15649,7 @@ def _build_plist(python_exe, script_path, port, host, log_path="/tmp/clawmetry.l
 def _build_systemd_unit(python_exe, script_path, port, host):
     extra = f" --host {host}" if host != "127.0.0.1" else ""
     return f"""[Unit]
-Description=ClawMetry Dashboard
+Description=ClawScope Dashboard
 After=network.target
 
 [Service]
@@ -15668,7 +15668,7 @@ WantedBy=default.target
 
 
 def cmd_start(args):
-    """Start ClawMetry as a background daemon."""
+    """Start ClawScope as a background daemon."""
     import subprocess
 
     port = args.port
@@ -15708,7 +15708,7 @@ def cmd_start(args):
                     text=True,
                 )
                 _cmd = _r.stdout
-                if "clawmetry" in _cmd or "dashboard.py" in _cmd:
+                if "clawscope" in _cmd or "dashboard.py" in _cmd:
                     import signal as _signal
 
                     os.kill(_old_pid, _signal.SIGTERM)
@@ -15748,12 +15748,12 @@ def cmd_start(args):
 
         time.sleep(1)
         if _launchd_running():
-            print(f"[ok] ClawMetry started  ->  http://localhost:{port}")
+            print(f"[ok] ClawScope started  ->  http://localhost:{port}")
             print("   Auto-starts on login - logs: /tmp/clawmetry.log")
-            print("   Stop with: clawmetry stop")
+            print("   Stop with: clawscope stop")
         else:
             print(
-                "[warn]  Service loaded but may still be starting. Check: clawmetry status"
+                "[warn]  Service loaded but may still be starting. Check: clawscope status"
             )
 
     elif _is_linux():
@@ -15764,7 +15764,7 @@ def cmd_start(args):
 
         subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
         subprocess.run(
-            ["systemctl", "--user", "enable", "clawmetry"], capture_output=True
+            ["systemctl", "--user", "enable", "clawscope"], capture_output=True
         )
         result = subprocess.run(
             _systemctl_cmd("restart"), capture_output=True, text=True
@@ -15777,12 +15777,12 @@ def cmd_start(args):
 
         time.sleep(1)
         if _systemd_running():
-            print(f"[ok] ClawMetry started  ->  http://localhost:{port}")
-            print("   Auto-starts on login - logs: journalctl --user -u clawmetry -f")
-            print("   Stop with: clawmetry stop")
+            print(f"[ok] ClawScope started  ->  http://localhost:{port}")
+            print("   Auto-starts on login - logs: journalctl --user -u clawscope -f")
+            print("   Stop with: clawscope stop")
         else:
             print(
-                "[warn]  Service started but may still be initialising. Check: clawmetry status"
+                "[warn]  Service started but may still be initialising. Check: clawscope status"
             )
     else:
         print(
@@ -15792,26 +15792,26 @@ def cmd_start(args):
 
 
 def cmd_stop(args):
-    """Stop the ClawMetry dashboard daemon (sync keeps running)."""
+    """Stop the ClawScope dashboard daemon (sync keeps running)."""
     import subprocess
 
     if _is_macos():
         if not os.path.exists(LAUNCHD_PLIST):
             # Try legacy service name
-            _old = os.path.expanduser("~/Library/LaunchAgents/com.clawmetry.plist")
+            _old = os.path.expanduser("~/Library/LaunchAgents/com.clawscope.plist")
             if os.path.exists(_old):
                 subprocess.run(["launchctl", "unload", _old], capture_output=True)
-                print("[ok] Stopped legacy ClawMetry service.")
+                print("[ok] Stopped legacy ClawScope service.")
             else:
                 print(
-                    "ℹ️  No service file found. ClawMetry may not be installed as a service."
+                    "ℹ️  No service file found. ClawScope may not be installed as a service."
                 )
             sys.exit(0)
         result = subprocess.run(
             ["launchctl", "unload", LAUNCHD_PLIST], capture_output=True, text=True
         )
         if result.returncode == 0:
-            print("[ok] ClawMetry dashboard stopped. Cloud sync still running.")
+            print("[ok] ClawScope dashboard stopped. Cloud sync still running.")
         else:
             print(
                 f"[warn]  {result.stderr.strip() or 'Service may already be stopped.'}"
@@ -15819,14 +15819,14 @@ def cmd_stop(args):
     elif _is_linux():
         # Stop dashboard service (new or legacy name)
         result = subprocess.run(
-            _systemctl_cmd("stop", "clawmetry-dashboard"),
+            _systemctl_cmd("stop", "clawscope-dashboard"),
             capture_output=True,
             text=True,
         )
         # Also try legacy name
-        subprocess.run(_systemctl_cmd("stop", "clawmetry"), capture_output=True)
+        subprocess.run(_systemctl_cmd("stop", "clawscope"), capture_output=True)
         if result.returncode == 0:
-            print("[ok] ClawMetry dashboard stopped. Cloud sync still running.")
+            print("[ok] ClawScope dashboard stopped. Cloud sync still running.")
         else:
             print(
                 f"[warn]  {result.stderr.strip() or 'Service may already be stopped.'}"
@@ -15838,23 +15838,23 @@ def cmd_stop(args):
             os.kill(pid, 15)  # SIGTERM
             print(f"[ok] Sent SIGTERM to PID {pid}.")
         else:
-            print("ℹ️  No running ClawMetry process found.")
+            print("ℹ️  No running ClawScope process found.")
 
 
 def cmd_restart(args):
-    """Restart the ClawMetry dashboard daemon (sync keeps running)."""
+    """Restart the ClawScope dashboard daemon (sync keeps running)."""
     import subprocess
 
     if _is_macos():
         if not os.path.exists(LAUNCHD_PLIST):
-            print("ℹ️  No service installed. Use: clawmetry start")
+            print("ℹ️  No service installed. Use: clawscope start")
             sys.exit(1)
         subprocess.run(["launchctl", "unload", LAUNCHD_PLIST], capture_output=True)
         result = subprocess.run(
             ["launchctl", "load", LAUNCHD_PLIST], capture_output=True, text=True
         )
         if result.returncode == 0:
-            print("[ok] ClawMetry restarted.")
+            print("[ok] ClawScope restarted.")
         else:
             print(f"❌ {result.stderr.strip()}")
             sys.exit(1)
@@ -15863,7 +15863,7 @@ def cmd_restart(args):
             _systemctl_cmd("restart"), capture_output=True, text=True
         )
         if result.returncode == 0:
-            print("[ok] ClawMetry restarted.")
+            print("[ok] ClawScope restarted.")
         else:
             print(f"❌ {result.stderr.strip()}")
             sys.exit(1)
@@ -15872,7 +15872,7 @@ def cmd_restart(args):
 
 
 def cmd_status(args):
-    """Show ClawMetry service status."""
+    """Show ClawScope service status."""
     running = _service_running()
     pid = _get_service_pid() if running else None
     uptime = _get_uptime_str(pid) if pid else "--"
@@ -15890,7 +15890,7 @@ def cmd_status(args):
     cloud_status = "[ok] Connected" if token else "❌ Not connected"
 
     print(f"""
-🦞 ClawMetry Status
+🦞 ClawScope Status
 
   Service:   {status_icon} ({svc_type})
   Port:      {port}
@@ -15903,13 +15903,13 @@ def cmd_status(args):
 
 
 def _kill_all_sync_procs():
-    """Kill ALL running clawmetry sync processes (any platform)."""
+    """Kill ALL running clawscope sync processes (any platform)."""
     import subprocess
     import signal
 
     try:
         subprocess.run(
-            ["pkill", "-9", "-f", "clawmetry.*sync"], capture_output=True, timeout=5
+            ["pkill", "-9", "-f", "clawscope.*sync"], capture_output=True, timeout=5
         )
     except (FileNotFoundError, subprocess.TimeoutExpired):
         pass
@@ -15925,7 +15925,7 @@ def _is_root():
     return os.geteuid() == 0 if hasattr(os, "geteuid") else False
 
 
-def _systemctl_cmd(action, service="clawmetry-dashboard"):
+def _systemctl_cmd(action, service="clawscope-dashboard"):
     """Build systemctl command -- omit --user when running as root."""
     if _is_root():
         return ["systemctl", action, service] if service else ["systemctl", action]
@@ -15942,24 +15942,24 @@ def _start_daemon_background():
     import pathlib as _pl
 
     proc = subprocess.Popen(
-        [sys.executable, "-m", "clawmetry.sync"],
+        [sys.executable, "-m", "clawscope.sync"],
         stdout=open(os.devnull, "w"),
         stderr=open(os.devnull, "w"),
         start_new_session=True,
     )
-    pid_file = _pl.Path.home() / ".clawmetry" / "sync.pid"
+    pid_file = _pl.Path.home() / ".clawscope" / "sync.pid"
     pid_file.parent.mkdir(parents=True, exist_ok=True)
     pid_file.write_text(str(proc.pid))
     print(f"  Sync daemon started (background, PID {proc.pid})")
 
 
 def _is_sync_running():
-    """Check if any clawmetry sync process is running."""
+    """Check if any clawscope sync process is running."""
     import subprocess
 
     try:
         r = subprocess.run(
-            ["pgrep", "-f", "clawmetry.*sync"], capture_output=True, timeout=3
+            ["pgrep", "-f", "clawscope.*sync"], capture_output=True, timeout=3
         )
         return r.returncode == 0
     except (FileNotFoundError, subprocess.TimeoutExpired):
@@ -15975,19 +15975,19 @@ def _ensure_systemd_service():
         svc_dir = _pl.Path("/etc/systemd/system")
     else:
         svc_dir = _pl.Path.home() / ".config" / "systemd" / "user"
-    svc_path = svc_dir / "clawmetry-sync.service"
+    svc_path = svc_dir / "clawscope-sync.service"
     svc_dir.mkdir(parents=True, exist_ok=True)
     python_bin = sys.executable
     home = _pl.Path.home()
     target = "multi-user.target" if _is_root() else "default.target"
     svc_content = f"""[Unit]
-Description=ClawMetry Sync Daemon
+Description=ClawScope Sync Daemon
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart={python_bin} -m clawmetry.sync
+ExecStart={python_bin} -m clawscope.sync
 Restart=always
 RestartSec=10
 Environment=HOME={home}
@@ -15998,21 +15998,21 @@ WantedBy={target}
     svc_path.write_text(svc_content)
     if _is_root():
         subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
-        subprocess.run(["systemctl", "enable", "clawmetry-sync"], capture_output=True)
+        subprocess.run(["systemctl", "enable", "clawscope-sync"], capture_output=True)
     else:
         subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
         subprocess.run(
-            ["systemctl", "--user", "enable", "clawmetry-sync"], capture_output=True
+            ["systemctl", "--user", "enable", "clawscope-sync"], capture_output=True
         )
 
 
 def cmd_connect(args):
-    """Connect to ClawMetry Cloud."""
+    """Connect to ClawScope Cloud."""
     import subprocess
     import pathlib
 
     print()
-    print("ClawMetry Cloud Connect")
+    print("ClawScope Cloud Connect")
     print()
 
     # Stop existing sync processes (but leave dashboard running)
@@ -16020,7 +16020,7 @@ def cmd_connect(args):
     if _is_macos() and os.path.exists(SYNC_LAUNCHD_PLIST):
         subprocess.run(["launchctl", "unload", SYNC_LAUNCHD_PLIST], capture_output=True)
     elif _is_linux():
-        subprocess.run(_systemctl_cmd("stop", "clawmetry-sync"), capture_output=True)
+        subprocess.run(_systemctl_cmd("stop", "clawscope-sync"), capture_output=True)
     print("  Stopped existing sync daemon")
 
     token = getattr(args, "key", None) or ""
@@ -16039,7 +16039,7 @@ def cmd_connect(args):
         sys.exit(1)
 
     # Clear old sync state so new account gets full initial sync
-    state_file = pathlib.Path.home() / ".clawmetry" / "sync-state.json"
+    state_file = pathlib.Path.home() / ".clawscope" / "sync-state.json"
     if state_file.exists():
         state_file.unlink()
         print("  Cleared previous sync state")
@@ -16047,7 +16047,7 @@ def cmd_connect(args):
     _write_cloud_token(token)
     # Opt-in to cloud: clear any local-only marker so the daemon pushes.
     try:
-        from clawmetry.config import enable_cloud as _enable_cloud
+        from clawscope.config import enable_cloud as _enable_cloud
         if _enable_cloud():
             print("  Re-enabled cloud sync (was local-only)")
     except Exception:
@@ -16071,7 +16071,7 @@ def cmd_connect(args):
                 _start_daemon_background()
     elif _is_linux():
         _ensure_systemd_service()
-        subprocess.run(_systemctl_cmd("restart", "clawmetry-sync"), capture_output=True)
+        subprocess.run(_systemctl_cmd("restart", "clawscope-sync"), capture_output=True)
         print("  Sync daemon started (systemd)")
     else:
         _start_daemon_background()
@@ -16090,14 +16090,14 @@ def cmd_connect(args):
         if _is_sync_running():
             print("  Sync daemon is running -- your node will appear in ~60 seconds")
         else:
-            print("  Could not start daemon. Check: cat ~/.clawmetry/sync.log")
+            print("  Could not start daemon. Check: cat ~/.clawscope/sync.log")
 
 
 def cmd_uninstall(args):
-    """Stop and remove the ClawMetry service."""
+    """Stop and remove the ClawScope service."""
     import subprocess
 
-    print("🗑️  Uninstalling ClawMetry service...")
+    print("🗑️  Uninstalling ClawScope service...")
 
     if _is_macos():
         if os.path.exists(LAUNCHD_PLIST):
@@ -16120,7 +16120,7 @@ def cmd_uninstall(args):
     if os.path.exists(PID_FILE):
         os.remove(PID_FILE)
 
-    print("[ok] ClawMetry service removed.")
+    print("[ok] ClawScope service removed.")
 
 
 _SERVER_HOST = None  # populated by _run_server; routes/meta.py reads this for the
@@ -16246,7 +16246,7 @@ def _run_server(args):
 
     global _history_db, _history_collector
     if _HAS_HISTORY:
-        history_db_path = os.environ.get("CLAWMETRY_HISTORY_DB", None)
+        history_db_path = os.environ.get("CLAWSCOPE_HISTORY_DB", None)
         _history_db = HistoryDB(history_db_path)
         _history_collector = HistoryCollector(_history_db, _gw_invoke)
         _history_collector.start()
@@ -16261,13 +16261,13 @@ def _run_server(args):
     except Exception as _fleet_exc:
         db_path = _fleet_db_path()
         print(
-            f"\n[clawmetry] ERROR: Could not initialise fleet database at {db_path!r}\n"
+            f"\n[clawscope] ERROR: Could not initialise fleet database at {db_path!r}\n"
             f"  Cause: {_fleet_exc}\n\n"
             f"  Try one of:\n"
             f"    1. Ensure the directory exists and is writable:\n"
-            f"         mkdir -p ~/.clawmetry && chmod 700 ~/.clawmetry\n"
+            f"         mkdir -p ~/.clawscope && chmod 700 ~/.clawscope\n"
             f"    2. Specify a custom path:\n"
-            f"         clawmetry --fleet-db /tmp/fleet.db\n",
+            f"         clawscope --fleet-db /tmp/fleet.db\n",
             flush=True,
         )
         raise SystemExit(1) from _fleet_exc
@@ -16276,10 +16276,10 @@ def _run_server(args):
     _start_fleet_maintenance_thread()
     _start_budget_monitor_thread()
     _start_session_health_thread()
-    # Weekly Insights Digest cron — gated by CLAWMETRY_INSIGHTS=1 (no-op
+    # Weekly Insights Digest cron — gated by CLAWSCOPE_INSIGHTS=1 (no-op
     # when the flag is unset). Daemon thread, dies with the process.
     try:
-        from clawmetry.insights import start_weekly_scheduler
+        from clawscope.insights import start_weekly_scheduler
         if start_weekly_scheduler():
             print("  Insights:   [ok] Weekly digest cron registered (Mon 9am local)")
     except Exception as _ins_exc:
@@ -16351,7 +16351,7 @@ def _run_server(args):
         print()
         # Cloud nudge — only if not already connected
         _already_connected = bool(
-            os.environ.get("CLAWMETRY_API_KEY") or os.environ.get("CLAWMETRY_NODE_ID")
+            os.environ.get("CLAWSCOPE_API_KEY") or os.environ.get("CLAWSCOPE_NODE_ID")
         )
         if not _already_connected:
             _sep = "  -" if sys.platform == "win32" else "  \u2500"
@@ -16360,7 +16360,7 @@ def _run_server(args):
             _globe = "[web]" if sys.platform == "win32" else "🌐 "
             _lock = "[enc]" if sys.platform == "win32" else "🔒 "
             print(
-                f"  {_globe}  Run clawmetry connect to access your dashboard from app.clawmetry.com"
+                f"  {_globe}  Run clawscope connect to access your dashboard from app.clawmetry.com"
             )
             print(
                 f"      {_lock}  E2E encrypted with your local key — decrypted in the dashboard on demand."
@@ -16369,7 +16369,7 @@ def _run_server(args):
             print()
 
         if not args.debug:
-            print("  Tip: run as background service with: clawmetry start")
+            print("  Tip: run as background service with: clawscope start")
             print()
     except (ValueError, OSError):
         pass  # stdout may be closed/redirected on Windows
@@ -16413,7 +16413,7 @@ def _run_server(args):
 def _init_data_provider():
     """Phase 3: Initialize the active DataProvider after path detection."""
     try:
-        from clawmetry.providers import init_providers
+        from clawscope.providers import init_providers
 
         return init_providers(
             sessions_dir=SESSIONS_DIR or "",
@@ -16445,7 +16445,7 @@ def main():
     shared.add_argument(
         "--openclaw-dir",
         type=str,
-        help="OpenClaw config directory (default: ~/.openclaw). Env: CLAWMETRY_OPENCLAW_DIR",
+        help="OpenClaw config directory (default: ~/.openclaw). Env: CLAWSCOPE_OPENCLAW_DIR",
     )
     shared.add_argument("--log-dir", "-l", type=str, help="Log directory")
     shared.add_argument(
@@ -16479,7 +16479,7 @@ def main():
     # Top-level parser
     # -----------------------------------------------------------------------
     parser = argparse.ArgumentParser(
-        prog="clawmetry",
+        prog="clawscope",
         description=HELP_TEXT.format(version=__version__),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         parents=[shared],
@@ -16490,7 +16490,7 @@ def main():
             try:
                 import sys
 
-                sys.stdout.write(f"clawmetry {__version__}\n")
+                sys.stdout.write(f"clawscope {__version__}\n")
                 sys.stdout.flush()
             except Exception:
                 pass
@@ -16502,20 +16502,20 @@ def main():
 
     subparsers = parser.add_subparsers(dest="command", metavar="command")
 
-    # clawmetry start
+    # clawscope start
     p_start = subparsers.add_parser(
         "start",
         parents=[shared],
         add_help=True,
-        help="Start ClawMetry as a background service",
+        help="Start ClawScope as a background service",
     )
 
-    # clawmetry stop
+    # clawscope stop
     p_stop = subparsers.add_parser(
         "stop", parents=[shared], add_help=True, help="Stop the background service"
     )
 
-    # clawmetry restart
+    # clawscope restart
     p_restart = subparsers.add_parser(
         "restart",
         parents=[shared],
@@ -16523,7 +16523,7 @@ def main():
         help="Restart the background service",
     )
 
-    # clawmetry status
+    # clawscope status
     p_status = subparsers.add_parser(
         "status",
         parents=[shared],
@@ -16531,12 +16531,12 @@ def main():
         help="Show service status, port, and uptime",
     )
 
-    # clawmetry connect
+    # clawscope connect
     p_connect = subparsers.add_parser(
         "connect", parents=[shared], add_help=True, help=argparse.SUPPRESS
     )
 
-    # clawmetry uninstall
+    # clawscope uninstall
     p_uninstall = subparsers.add_parser(
         "uninstall",
         parents=[shared],
@@ -16544,12 +16544,12 @@ def main():
         help="Remove the background service",
     )
 
-    # clawmetry help (alias)
+    # clawscope help (alias)
     subparsers.add_parser("help", add_help=True, help="Show this help message")
 
     args = parser.parse_args()
 
-    # "clawmetry help" -> print help and exit
+    # "clawscope help" -> print help and exit
     if args.command == "help":
         try:
             parser.print_help()

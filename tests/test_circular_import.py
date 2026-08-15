@@ -1,7 +1,7 @@
 """
-Tests for circular import dependency between clawmetry/__init__.py and clawmetry/config.py.
+Tests for circular import dependency between clawscope/__init__.py and clawscope/config.py.
 
-These tests verify that importing clawmetry modules does not cause circular import issues.
+These tests verify that importing clawscope modules does not cause circular import issues.
 
 The issue: config.py's from_globals() method uses a bare 'import dashboard' which could
 cause issues if __init__.py were to import from config.py at module level.
@@ -14,34 +14,34 @@ import sys
 import pytest
 
 
-def _clear_clawmetry_modules():
-    """Clear all clawmetry-related modules from sys.modules."""
+def _clear_clawscope_modules():
+    """Clear all clawscope-related modules from sys.modules."""
     for mod in list(sys.modules.keys()):
-        if "clawmetry" in mod or mod == "dashboard":
+        if "clawscope" in mod or mod == "dashboard":
             del sys.modules[mod]
 
 
-def test_import_clawmetry_without_config():
-    """Importing clawmetry package should not trigger config imports."""
-    _clear_clawmetry_modules()
+def test_import_clawscope_without_config():
+    """Importing clawscope package should not trigger config imports."""
+    _clear_clawscope_modules()
 
-    import clawmetry
+    import clawscope
 
-    assert hasattr(clawmetry, "__version__")
-    assert hasattr(clawmetry, "main")
+    assert hasattr(clawscope, "__version__")
+    assert hasattr(clawscope, "main")
 
 
 def test_import_config_module_level_no_side_effects():
-    """Importing clawmetry.config at module level should not cause side effects."""
-    _clear_clawmetry_modules()
+    """Importing clawscope.config at module level should not cause side effects."""
+    _clear_clawscope_modules()
 
-    from clawmetry.config import ClawMetryConfig
+    from clawscope.config import ClawScopeConfig
 
-    cfg = ClawMetryConfig()
+    cfg = ClawScopeConfig()
     assert cfg is not None
 
-    assert "clawmetry" in sys.modules
-    assert "clawmetry.config" in sys.modules
+    assert "clawscope" in sys.modules
+    assert "clawscope.config" in sys.modules
 
 
 def test_config_from_globals_uses_lazy_import():
@@ -50,39 +50,39 @@ def test_config_from_globals_uses_lazy_import():
 
     This test verifies that dashboard is NOT imported until from_globals() is called.
     """
-    _clear_clawmetry_modules()
+    _clear_clawscope_modules()
 
-    from clawmetry.config import ClawMetryConfig
+    from clawscope.config import ClawScopeConfig
 
     assert "dashboard" not in sys.modules
 
-    cfg = ClawMetryConfig()
+    cfg = ClawScopeConfig()
     result = cfg.from_globals()
 
-    assert isinstance(result, ClawMetryConfig)
+    assert isinstance(result, ClawScopeConfig)
     assert "dashboard" in sys.modules
 
 
-def test_import_order_config_then_clawmetry():
-    """Test importing config before clawmetry doesn't cause issues."""
-    _clear_clawmetry_modules()
+def test_import_order_config_then_clawscope():
+    """Test importing config before clawscope doesn't cause issues."""
+    _clear_clawscope_modules()
 
-    from clawmetry.config import ClawMetryConfig
-    import clawmetry
+    from clawscope.config import ClawScopeConfig
+    import clawscope
 
-    assert hasattr(clawmetry, "__version__")
-    assert hasattr(clawmetry, "main")
+    assert hasattr(clawscope, "__version__")
+    assert hasattr(clawscope, "main")
 
 
-def test_import_order_clawmetry_then_config():
-    """Test importing clawmetry before config doesn't cause issues."""
-    _clear_clawmetry_modules()
+def test_import_order_clawscope_then_config():
+    """Test importing clawscope before config doesn't cause issues."""
+    _clear_clawscope_modules()
 
-    import clawmetry
-    from clawmetry.config import ClawMetryConfig
+    import clawscope
+    from clawscope.config import ClawScopeConfig
 
-    assert hasattr(clawmetry, "__version__")
-    cfg = ClawMetryConfig()
+    assert hasattr(clawscope, "__version__")
+    cfg = ClawScopeConfig()
     assert cfg is not None
 
 
@@ -90,18 +90,18 @@ def test_no_module_level_imports_in_init():
     """
     Verify that __init__.py does not import from config.py at module level.
 
-    This test will FAIL if __init__.py has 'from clawmetry.config import ...' at module level,
+    This test will FAIL if __init__.py has 'from clawscope.config import ...' at module level,
     creating a potential circular dependency.
     """
-    _clear_clawmetry_modules()
+    _clear_clawscope_modules()
 
-    import clawmetry
+    import clawscope
     import inspect
 
-    source = inspect.getsource(clawmetry)
+    source = inspect.getsource(clawscope)
 
-    assert "from clawmetry.config import" not in source
-    assert "from clawmetry import config" not in source
+    assert "from clawscope.config import" not in source
+    assert "from clawscope import config" not in source
 
 
 def test_config_from_globals_does_not_import_config_into_caller():
@@ -110,11 +110,11 @@ def test_config_from_globals_does_not_import_config_into_caller():
 
     The dashboard module should be imported as 'd', not 'config'.
     """
-    _clear_clawmetry_modules()
+    _clear_clawscope_modules()
 
-    from clawmetry.config import ClawMetryConfig
+    from clawscope.config import ClawScopeConfig
 
-    cfg = ClawMetryConfig()
+    cfg = ClawScopeConfig()
     cfg.from_globals()
 
     assert "dashboard" in sys.modules
@@ -131,13 +131,13 @@ def test_circular_import_would_be_detected():
 
     The test itself doesn't create the circular import - it verifies the structure.
     """
-    _clear_clawmetry_modules()
+    _clear_clawscope_modules()
 
-    import clawmetry
-    from clawmetry.config import ClawMetryConfig
+    import clawscope
+    from clawscope.config import ClawScopeConfig
 
-    cfg = ClawMetryConfig()
+    cfg = ClawScopeConfig()
     result = cfg.from_globals()
 
-    assert isinstance(result, ClawMetryConfig)
-    assert hasattr(clawmetry, "__version__")
+    assert isinstance(result, ClawScopeConfig)
+    assert hasattr(clawscope, "__version__")

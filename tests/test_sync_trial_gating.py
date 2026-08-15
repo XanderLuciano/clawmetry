@@ -1,4 +1,4 @@
-"""Test client-side trial gating in clawmetry/sync.py.
+"""Test client-side trial gating in clawscope/sync.py.
 
 Covers:
   - _update_trial_state caches plan + sync_allowed correctly
@@ -31,14 +31,14 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def sync(monkeypatch):
-    sys.modules.pop('clawmetry.sync', None)
-    import clawmetry.sync as s
+    sys.modules.pop('clawscope.sync', None)
+    import clawscope.sync as s
     # Default: pretend sync is allowed (matches module default).
     s._TRIAL_STATE['sync_allowed'] = True
     s._TRIAL_STATE['plan'] = None
     s._TRIAL_STATE['trial_days_left'] = None
     s._TRIAL_STATE['last_log_day'] = ''
-    # The clawmetry-sync logger has propagate=False so caplog (which hooks
+    # The clawscope-sync logger has propagate=False so caplog (which hooks
     # the root logger) won't see records. Flip it on for the test scope.
     _prev = s.log.propagate
     s.log.propagate = True

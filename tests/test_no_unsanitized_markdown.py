@@ -15,9 +15,9 @@ straight into the DOM, or a regression to the unpinned CDN, goes red.
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP_JS = (ROOT / "clawmetry" / "static" / "js" / "app.js").read_text()
+APP_JS = (ROOT / "clawscope" / "static" / "js" / "app.js").read_text()
 DASHBOARD = (ROOT / "dashboard.py").read_text()
-VENDOR = ROOT / "clawmetry" / "static" / "vendor"
+VENDOR = ROOT / "clawscope" / "static" / "vendor"
 
 
 def test_every_marked_parse_is_dompurify_wrapped():

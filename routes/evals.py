@@ -1,7 +1,7 @@
 """
 routes/evals.py — Eval (LLM-as-judge) endpoints.
 
-Phase 1 of issue #1619. The scoring path runs in ``clawmetry/eval_runner.py``
+Phase 1 of issue #1619. The scoring path runs in ``clawscope/eval_runner.py``
 on the user's own API key; these endpoints just expose the persisted scores
 (local DuckDB) to the dashboard UI and to ad-hoc re-score requests.
 
@@ -36,7 +36,7 @@ def _store_via_daemon_or_direct(method_name: str, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:
@@ -45,7 +45,7 @@ def _store_via_daemon_or_direct(method_name: str, **kwargs):
 
 @bp_evals.route("/api/evaluators", methods=["GET"])
 def evaluators_catalogue():
-    """The named evaluator library — ClawMetry's shipped quality / reliability /
+    """The named evaluator library — ClawScope's shipped quality / reliability /
     efficiency / safety / agent signals, surfaced as a branded catalogue.
 
     Cloud-safe and never-raise. The catalogue is static data so it returns the
@@ -55,11 +55,11 @@ def evaluators_catalogue():
     — no silent blank.
 
     Pro entries (faithfulness, agent-efficiency, agent-tool-error-detector) are
-    declared here and carry ``locked: true`` until the clawmetry-pro plugin
+    declared here and carry ``locked: true`` until the clawscope-pro plugin
     registers their compute hook, at which point they report ``live``.
     """
     try:
-        from clawmetry import evaluators
+        from clawscope import evaluators
     except Exception as e:  # pragma: no cover - defensive
         return jsonify({"evaluators": [], "error": f"catalogue unavailable: {e}"})
 
@@ -85,7 +85,7 @@ def evaluators_catalogue():
         store = None
     if store is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
         except Exception:
             store = None
@@ -154,12 +154,12 @@ def evals_rescore(session_id: str):
     in under 2 seconds.
     """
     try:
-        from clawmetry import eval_runner
+        from clawscope import eval_runner
     except Exception as e:
         return jsonify({"error": f"eval runner unavailable: {e}"}), 503
     if not eval_runner.is_enabled():
         return jsonify({
-            "error": "evals are disabled (CLAWMETRY_EVALS_ENABLED=0)",
+            "error": "evals are disabled (CLAWSCOPE_EVALS_ENABLED=0)",
         }), 409
     runner = eval_runner.EvalRunner()
     try:
@@ -175,7 +175,7 @@ def evals_rescore(session_id: str):
 def evals_rubric_get():
     """Return the raw rubric YAML text + the parsed default for reference."""
     try:
-        from clawmetry import eval_runner
+        from clawscope import eval_runner
     except Exception as e:
         return jsonify({"error": f"eval runner unavailable: {e}"}), 503
     return jsonify({
@@ -198,7 +198,7 @@ def evals_regression_summary():
          window_days: D, last_run_at: <epoch_ms | null>}
 
     Empty payload (all zeros + ``last_run_at: null``) on a fresh install
-    where the user hasn't run ``clawmetry eval --regression`` yet.
+    where the user hasn't run ``clawscope eval --regression`` yet.
     """
     raw = (request.args.get("window") or "7d").strip().lower()
     days = 7
@@ -213,7 +213,7 @@ def evals_regression_summary():
         days = 7
     days = max(1, min(90, days))
     try:
-        from clawmetry import eval_regression_replay as err
+        from clawscope import eval_regression_replay as err
         payload = err.regression_summary(window_days=days)
     except Exception:
         payload = {
@@ -228,7 +228,7 @@ def evals_key_get():
     """Presence-only: which judge providers have a key (env or UI-saved).
     NEVER returns the key value itself."""
     try:
-        from clawmetry import eval_runner
+        from clawscope import eval_runner
     except Exception as e:
         return jsonify({"error": f"eval runner unavailable: {e}"}), 503
     try:
@@ -245,7 +245,7 @@ def evals_key_save():
     empty ``api_key`` clears it. The key is stored chmod 600 on disk only and is
     never echoed back or synced to the cloud."""
     try:
-        from clawmetry import eval_runner
+        from clawscope import eval_runner
     except Exception as e:
         return jsonify({"error": f"eval runner unavailable: {e}"}), 503
     body = request.get_json(silent=True) or {}
@@ -270,7 +270,7 @@ def evals_rubric_save():
     the saved rubric so the UI can confirm the round-trip worked.
     """
     try:
-        from clawmetry import eval_runner
+        from clawscope import eval_runner
     except Exception as e:
         return jsonify({"error": f"eval runner unavailable: {e}"}), 503
     body = request.get_json(silent=True) or {}

@@ -5,7 +5,7 @@ Pins three guarantees:
   2. Exhausted budget: JSON body carries ``code: BUDGET_EXCEEDED`` +
      ``should_abort: true``.
   3. Exhausted budget: response header carries
-     ``X-Clawmetry-Budget-Status: exceeded``.
+     ``X-Clawscope-Budget-Status: exceeded``.
 """
 
 import json
@@ -16,8 +16,8 @@ import pytest
 
 @pytest.fixture
 def client(tmp_path):
-    import clawmetry.proxy
-    from clawmetry.proxy import (
+    import clawscope.proxy
+    from clawscope.proxy import (
         create_proxy_app,
         ProxyConfig,
         BudgetConfig,
@@ -34,10 +34,10 @@ def client(tmp_path):
     original_init = ProxyDB.__init__
 
     def patched_init(self, db_path=None):
-        original_init(self, db_path or clawmetry.proxy.PROXY_DB_FILE)
+        original_init(self, db_path or clawscope.proxy.PROXY_DB_FILE)
 
     with (
-        patch.object(clawmetry.proxy, "PROXY_DB_FILE", db_path),
+        patch.object(clawscope.proxy, "PROXY_DB_FILE", db_path),
         patch.object(ProxyDB, "__init__", patched_init),
     ):
         app = create_proxy_app(config)
@@ -48,7 +48,7 @@ def client(tmp_path):
 
 
 def _exhaust_budget(db_path):
-    from clawmetry.proxy import ProxyDB
+    from clawscope.proxy import ProxyDB
     ProxyDB(db_path=db_path).record_usage(
         provider="anthropic",
         model="claude-3-5-sonnet-20241022",
@@ -78,7 +78,7 @@ class TestBudgetAbort:
         resp = client.get("/proxy/status")
         assert resp.status_code == 200
         assert resp.get_json()["budget"]["daily_remaining"] == 5.0
-        assert resp.headers.get("X-Clawmetry-Budget-Status") != "exceeded"
+        assert resp.headers.get("X-Clawscope-Budget-Status") != "exceeded"
 
     def test_budget_exhausted_response_body_carries_abort_code(self, client):
         _exhaust_budget(client._db_path)
@@ -102,4 +102,4 @@ class TestBudgetAbort:
         _exhaust_budget(client._db_path)
         resp = _post_messages(client)
         assert resp.status_code == 429
-        assert resp.headers.get("X-Clawmetry-Budget-Status") == "exceeded"
+        assert resp.headers.get("X-Clawscope-Budget-Status") == "exceeded"

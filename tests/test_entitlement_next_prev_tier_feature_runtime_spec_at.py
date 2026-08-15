@@ -1,5 +1,5 @@
 """Tests for the four directional scalar what-if helpers projecting
-:func:`clawmetry.entitlements.next_tier_spec_at` /
+:func:`clawscope.entitlements.next_tier_spec_at` /
 :func:`previous_tier_spec_at` onto a single feature or runtime, and the
 four companion ``/api/entitlement/{next,previous}-tier-{feature,runtime}-spec-at``
 endpoints.
@@ -73,9 +73,9 @@ _AT_ENVELOPE_RUNTIME_KEYS = {
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -155,7 +155,7 @@ def test_next_tier_feature_spec_at_grace_and_enforce_match(ent, monkeypatch):
     grace_body = ent.next_tier_feature_spec_at(
         ent.TIER_CLOUD_STARTER, "custom_alerts"
     )
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     importlib.reload(ent)
     ent.invalidate()
     enforce_body = ent.next_tier_feature_spec_at(
@@ -282,7 +282,7 @@ def test_next_tier_runtime_spec_at_grace_and_enforce_match(ent, monkeypatch):
     grace_body = ent.next_tier_runtime_spec_at(
         ent.TIER_CLOUD_STARTER, "claude_code"
     )
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     importlib.reload(ent)
     ent.invalidate()
     enforce_body = ent.next_tier_runtime_spec_at(

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate docs/QUERY_CONTRACT.md from clawmetry/query_contract.py.
+"""Generate docs/QUERY_CONTRACT.md from clawscope/query_contract.py.
 
 The committed doc is generator output, never hand-edited prose. The
 drift CI test (tests/test_query_contract_drift.py) re-renders and fails
@@ -18,7 +18,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from clawmetry.query_contract import (  # noqa: E402
+from clawscope.query_contract import (  # noqa: E402
     CONTRACT_VERSION,
     QUERY_CONTRACT,
     STATUS_LIVE,
@@ -26,15 +26,15 @@ from clawmetry.query_contract import (  # noqa: E402
 
 DOC_PATH = ROOT / "docs" / "QUERY_CONTRACT.md"
 
-_HEADER = f"""# ClawMetry Query Contract ({CONTRACT_VERSION})
+_HEADER = f"""# ClawScope Query Contract ({CONTRACT_VERSION})
 
 > GENERATED FILE, do not edit by hand. Source of truth:
-> `clawmetry/query_contract.py`. Regenerate with
+> `clawscope/query_contract.py`. Regenerate with
 > `python3 scripts/gen_query_contract_doc.py` (CI fails on drift).
 
 The node query surface served by `routes/local_query.py` (`/api/local/*`
 plus the daemon proxy and the cloud relay) is declared in
-`clawmetry/query_contract.py`. This document is generated from that
+`clawscope/query_contract.py`. This document is generated from that
 registry; CI fails when they disagree.
 
 ## Evolution rule

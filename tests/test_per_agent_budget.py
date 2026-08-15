@@ -33,14 +33,14 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def fresh_store(tmp_path, monkeypatch):
-    """Reload `clawmetry.local_store` against a fresh DuckDB file."""
+    """Reload `clawscope.local_store` against a fresh DuckDB file."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     store = ls.get_store()
     yield ls, store
@@ -64,7 +64,7 @@ def dashboard_module(fresh_store, monkeypatch, tmp_path):
     importlib.reload(ra)
 
     # Point fleet-DB at a temp file so the test doesn't touch the user's
-    # real ~/.clawmetry/fleet.db (and so each test gets fresh tables).
+    # real ~/.clawscope/fleet.db (and so each test gets fresh tables).
     _d.FLEET_DB_PATH = str(tmp_path / "fleet.db")
 
     # Wipe in-memory cost store + dedup map so each test starts clean.

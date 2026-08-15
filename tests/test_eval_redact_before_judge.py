@@ -4,7 +4,7 @@ The judge is the ONE place raw session text leaves the machine (everything else
 is E2E encrypted). Secrets (API keys/tokens) and PII (emails) must be scrubbed
 first, reusing the ingest secret redactor + an email pass.
 """
-import clawmetry.eval_runner as er
+import clawscope.eval_runner as er
 
 
 SECRET_BLOB = (
@@ -16,7 +16,7 @@ SECRET_BLOB = (
 
 
 def test_redact_for_judge_scrubs_secrets_and_emails(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_REDACT", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_REDACT", raising=False)
     out = er._redact_for_judge(SECRET_BLOB)
     assert "alice@example.com" not in out
     assert "bob.smith@corp.io" not in out
@@ -26,7 +26,7 @@ def test_redact_for_judge_scrubs_secrets_and_emails(monkeypatch):
 
 
 def test_build_prompt_redacts_transcript(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_REDACT", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_REDACT", raising=False)
     runner = er.EvalRunner()
     prompt = runner._build_prompt({"prompt": "Rate this."}, SECRET_BLOB)
     # The composed judge prompt (what actually gets sent) carries no raw secrets.
@@ -37,7 +37,7 @@ def test_build_prompt_redacts_transcript(monkeypatch):
 
 
 def test_opt_out_keeps_raw(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_REDACT", "0")
+    monkeypatch.setenv("CLAWSCOPE_REDACT", "0")
     assert er._redact_for_judge("contact me at a@b.com") == "contact me at a@b.com"
 
 

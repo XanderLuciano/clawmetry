@@ -41,7 +41,7 @@ import os
 import time
 
 from flask import Blueprint, jsonify, request
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 
 
 def _audit(action, **kwargs):
@@ -64,7 +64,7 @@ bp_alerts = Blueprint('alerts', __name__)
 
 
 # ── Local-store fast path (Phase 3 of epic #1032) ────────────────────────────
-# Opt-in via CLAWMETRY_LOCAL_STORE_READ=1. Mirrors the same pattern used by
+# Opt-in via CLAWSCOPE_LOCAL_STORE_READ=1. Mirrors the same pattern used by
 # routes/crons.py and routes/sessions.py: gate the DuckDB read on the env flag,
 # return ``None`` to fall through to the legacy fleet-DB path on any error or
 # empty result. Cloud-authored rules land in this DuckDB table via the
@@ -91,7 +91,7 @@ def _try_local_store_alert_rules():
         rows = local_store_via_daemon("query_alert_rules", limit=500)
         if rows is None:
             # Daemon unreachable → single-process fallback (tests/dev mode).
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_alert_rules(limit=500)
     except Exception:
@@ -560,7 +560,7 @@ def api_budget_test_telegram():
         payload = json.dumps(
             {
                 "chat_id": chat_id,
-                "text": "\u2705 *ClawMetry Budget Alerts* - Test notification successful!",
+                "text": "\u2705 *ClawScope Budget Alerts* - Test notification successful!",
                 "parse_mode": "Markdown",
             }
         ).encode()
@@ -620,7 +620,7 @@ def api_alert_rules():
                          "channels": channels, "enabled": bool(enabled)})
         return jsonify({"ok": True, "id": rule_id})
     # Phase 3 of #1032 — local DuckDB fast path. Opt-in via
-    # CLAWMETRY_LOCAL_STORE_READ=1; falls through to the legacy fleet-DB
+    # CLAWSCOPE_LOCAL_STORE_READ=1; falls through to the legacy fleet-DB
     # _get_alert_rules helper on miss / disabled flag.
     if is_local_store_read_enabled():
         fast = _try_local_store_alert_rules()
@@ -760,7 +760,7 @@ def api_alerts_webhook_test():
         "cost_usd": 0,
         "threshold": 0,
         "timestamp": time.time(),
-        "message": "ClawMetry webhook test alert",
+        "message": "ClawScope webhook test alert",
     }
     sent = []
     if target in ("all", "generic"):
@@ -860,8 +860,8 @@ def api_alert_channels_test():
     severity = str(data.get("severity", "warning")).strip().lower()
     cfg = _d._load_alerts_webhook_config()
     sent = []
-    title = "ClawMetry Test Alert"
-    message = "This is a test alert from ClawMetry webhook integrations."
+    title = "ClawScope Test Alert"
+    message = "This is a test alert from ClawScope webhook integrations."
 
     if target in ("all", "generic"):
         url = str(cfg.get("webhook_url", "")).strip()
@@ -895,7 +895,7 @@ def api_alert_channels_test():
 # alert evaluator reads metrics_store["cost"] (NOT DuckDB), which on
 # most installs is only populated by OTLP traffic — so verifying the
 # rule→fire→dispatch pipeline end-to-end requires either real OTLP or
-# this hook. Gated on CLAWMETRY_HARNESS_HOOKS=1 to keep it out of the
+# this hook. Gated on CLAWSCOPE_HARNESS_HOOKS=1 to keep it out of the
 # default surface.
 
 
@@ -907,9 +907,9 @@ def api_harness_inject_cost():
     the post-injection daily_spent and the alert-history count delta so
     the harness can assert the rule fired without polling on a 60s loop.
     """
-    if os.environ.get("CLAWMETRY_HARNESS_HOOKS", "") != "1":
+    if os.environ.get("CLAWSCOPE_HARNESS_HOOKS", "") != "1":
         return jsonify({"ok": False, "error": "harness hooks disabled "
-                        "(set CLAWMETRY_HARNESS_HOOKS=1 to enable)"}), 403
+                        "(set CLAWSCOPE_HARNESS_HOOKS=1 to enable)"}), 403
     import dashboard as _d
     data = request.get_json(silent=True) or {}
     try:

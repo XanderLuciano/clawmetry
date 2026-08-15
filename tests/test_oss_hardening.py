@@ -1,7 +1,7 @@
 """Guards for the OSS hardening batch.
 
 - #1572 interceptor: never force-read a streaming response (would consume the
-  caller's stream); write the sidecar into ~/.clawmetry, not the agent's
+  caller's stream); write the sidecar into ~/.clawscope, not the agent's
   ~/.openclaw workspace (read-only contract).
 - #1577 config.json (api_key + encryption_key) is created 0600 atomically, with
   no brief world-readable window.
@@ -13,16 +13,16 @@ from pathlib import Path
 
 import pytest
 
-interceptor = importlib.import_module("clawmetry.interceptor")
-sync = importlib.import_module("clawmetry.sync")
+interceptor = importlib.import_module("clawscope.interceptor")
+sync = importlib.import_module("clawscope.sync")
 
 
 # ── interceptor ────────────────────────────────────────────────────────────
 
-def test_output_file_is_in_clawmetry_dir_not_openclaw(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_HOME", raising=False)
+def test_output_file_is_in_clawscope_dir_not_openclaw(monkeypatch):
+    monkeypatch.delenv("CLAWSCOPE_HOME", raising=False)
     p = str(interceptor._get_output_file())
-    assert ".clawmetry" in p
+    assert ".clawscope" in p
     assert ".openclaw" not in p
 
 

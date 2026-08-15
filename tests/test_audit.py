@@ -1,8 +1,8 @@
-"""Tests for clawmetry/audit.py — append-only audit log.
+"""Tests for clawscope/audit.py — append-only audit log.
 
 Validates record/read roundtrip, filtering, malformed-input resilience, the
 never-raise contract, and that the env override for the DB path works (so the
-real ~/.clawmetry/audit.db is never touched during tests).
+real ~/.clawscope/audit.db is never touched during tests).
 """
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ import pytest
 
 @pytest.fixture
 def audit(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_AUDIT_DB", str(tmp_path / "audit.db"))
-    import clawmetry.audit as A
+    monkeypatch.setenv("CLAWSCOPE_AUDIT_DB", str(tmp_path / "audit.db"))
+    import clawscope.audit as A
 
     importlib.reload(A)
     return A
@@ -75,7 +75,7 @@ def test_event_types_counts(audit):
 def test_corrupt_details_falls_back(audit, tmp_path):
     # write a row with non-JSON details by going under the API, then read it
     import sqlite3, time as _t
-    p = os.environ["CLAWMETRY_AUDIT_DB"]
+    p = os.environ["CLAWSCOPE_AUDIT_DB"]
     audit.record_audit("seed")  # ensure schema exists
     with sqlite3.connect(p) as c:
         c.execute("INSERT INTO audit_log (ts, event_type, details) VALUES (?,?,?)",

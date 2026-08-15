@@ -22,8 +22,8 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import clawmetry.sync as sync  # noqa: E402
-import clawmetry.process_control as pc  # noqa: E402
+import clawscope.sync as sync  # noqa: E402
+import clawscope.process_control as pc  # noqa: E402
 
 
 def _wait(predicate, timeout=4.0):
@@ -57,7 +57,7 @@ def hitl_dir(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setattr(sync.Path, "home", staticmethod(lambda: home))
-    return home / ".clawmetry" / "hitl"
+    return home / ".clawscope" / "hitl"
 
 
 _CFG = {"encryption_key": "k" * 44, "api_key": "key123", "node_id": "node-1"}

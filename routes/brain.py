@@ -21,10 +21,10 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, Response, jsonify, request
-from clawmetry.config import is_local_store_read_enabled, hide_clawmetry_session
-from clawmetry.risk import compute_hallucination_risk, is_llm_event
-from clawmetry.token_confidence import annotate_events as _annotate_token_confidence
-from clawmetry.token_confidence import annotate_tool_alternatives as _annotate_tool_alternatives
+from clawscope.config import is_local_store_read_enabled, hide_clawscope_session
+from clawscope.risk import compute_hallucination_risk, is_llm_event
+from clawscope.token_confidence import annotate_events as _annotate_token_confidence
+from clawscope.token_confidence import annotate_tool_alternatives as _annotate_tool_alternatives
 
 bp_brain = Blueprint('brain', __name__)
 
@@ -338,7 +338,7 @@ def _collapse_duplicate_brain_events(events):
 
 def _try_local_store_brain(limit, include_artifacts, since=None):
     """Epic #964 phase 1b fast path. Returns a brain-history-shaped dict
-    when CLAWMETRY_LOCAL_STORE_READ=1 AND the local DuckDB store has
+    when CLAWSCOPE_LOCAL_STORE_READ=1 AND the local DuckDB store has
     enough events to be useful. Returns ``None`` to defer to the JSONL
     parser so the caller can fall through cleanly.
 
@@ -352,7 +352,7 @@ def _try_local_store_brain(limit, include_artifacts, since=None):
     cap (issue #1448) is enforced at the SQL layer.
     """
     rows = None
-    # exclude_daemon: drop ClawMetry's own daemon diagnostics at the SQL level
+    # exclude_daemon: drop ClawScope's own daemon diagnostics at the SQL level
     # so a noisy/erroring daemon can't bury the user's real agent events inside
     # the fetch limit window (the post-loop filter below is belt-and-braces).
     qkwargs = {"limit": limit, "exclude_daemon": True}
@@ -370,7 +370,7 @@ def _try_local_store_brain(limit, include_artifacts, since=None):
         rows = None
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             # Issue #1240: read_only=True so the single-process fallback
             # doesn't pay DuckDB's writer-lock-retry tax under the standard
             # install (daemon proxy above is the happy path; this fallback
@@ -399,20 +399,20 @@ def _try_local_store_brain(limit, include_artifacts, since=None):
     # the dashboard JS expects (time/type/detail/src/sessionId/...).
     out = []
     for r in rows:
-        # Hide ClawMetry's own helper sessions (clawmetry-fix / -selfevolve /
+        # Hide ClawScope's own helper sessions (clawscope-fix / -selfevolve /
         # -mem-probe …) so our plumbing doesn't show up in the Brain feed.
-        if hide_clawmetry_session(r.get("session_id")):
+        if hide_clawscope_session(r.get("session_id")):
             continue
-        # Hide ClawMetry's OWN daemon diagnostics (the daemon-error -> DuckDB
+        # Hide ClawScope's OWN daemon diagnostics (the daemon-error -> DuckDB
         # tee, PRD #1133) from the Brain conversation feed. These carry
-        # agent_id="clawmetry-daemon" / event_type="daemon.*" and an empty
+        # agent_id="clawscope-daemon" / event_type="daemon.*" and an empty
         # session_id, so the helper-session filter above misses them; left in,
         # a noisy daemon (or a crash loop) buries the user's actual agent
         # conversation under our own error spam. They still feed the health /
         # diagnostics views.
         _agent = (r.get("agent_id") or "")
         _etype = (r.get("event_type") or "").lower()
-        if _agent == "clawmetry-daemon" or _etype.startswith("daemon."):
+        if _agent == "clawscope-daemon" or _etype.startswith("daemon."):
             continue
         # P0 regression fix (#1143): the v3 sync mapper nests content under
         # ``data.data`` and the legacy trajectory parser nests it under
@@ -554,7 +554,7 @@ def api_brain_history():
     # (Was issue #1448's 24h cap, which only ever gated a user's own local data.)
     cap_since = None
     # Epic #964 phase 1b: opt-in local-store fast path. Skip the JSONL
-    # parser entirely when CLAWMETRY_LOCAL_STORE_READ=1 AND the store
+    # parser entirely when CLAWSCOPE_LOCAL_STORE_READ=1 AND the store
     # has data. Falls through to the full parser otherwise (so a fresh
     # install with an empty store still gets the rich brain feed).
     if is_local_store_read_enabled():
@@ -1138,12 +1138,12 @@ def api_brain_history():
         if m:
             ev["skill"] = m.group(1)
 
-    # Hide ClawMetry's own helper sessions (clawmetry-fix / -selfevolve /
+    # Hide ClawScope's own helper sessions (clawscope-fix / -selfevolve /
     # -mem-probe …) from the Brain feed — plumbing, not the user's activity.
     # (The local-store fast path above already excludes them at the source.)
     events = [
         ev for ev in events
-        if not hide_clawmetry_session(
+        if not hide_clawscope_session(
             ev.get("sessionId") or ev.get("source") or ev.get("src")
         )
     ]
@@ -1310,7 +1310,7 @@ def _fetch_session_chain(session_id, limit=200):
         rows = None
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_events(session_id=session_id, limit=limit)
         except Exception:
@@ -1990,8 +1990,8 @@ def api_brain_why(session_id, event_id):
         for et, count in type_counts.items()
     )
 
-    from clawmetry.insights import _resolve_synthesis_credential, _synthesize_narrative
-    from clawmetry.config import load_config
+    from clawscope.insights import _resolve_synthesis_credential, _synthesize_narrative
+    from clawscope.config import load_config
 
     cfg = load_config()
     mode, secret = _resolve_synthesis_credential(cfg)

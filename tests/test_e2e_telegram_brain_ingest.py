@@ -6,7 +6,7 @@ chat-channel) ingest path MUST satisfy.
 Pipeline under test:
 
     OpenClaw filesystem (per-chat .jsonl)
-        →  ClawMetry sync.py (``sync_channel_messages``)
+        →  ClawScope sync.py (``sync_channel_messages``)
         →  Local DuckDB (``channel_messages`` table)
         →  /api/brain-history (renders chat_id/sender/body)
 
@@ -20,7 +20,7 @@ Why this exists:
 Hard rules followed:
   * ``monkeypatch`` for env vars (no global mutation).
   * ``tmp_path`` everywhere — never touches ``~/.openclaw`` or
-    ``~/.clawmetry``.
+    ``~/.clawscope``.
   * No real-name strings in payloads (per project policy).
 """
 
@@ -37,21 +37,21 @@ from flask import Flask
 # --------------------------------------------------------------------------- #
 # Ingest-function probe
 #
-# The contract is: ``clawmetry.sync`` exports ``sync_channel_messages``
+# The contract is: ``clawscope.sync`` exports ``sync_channel_messages``
 # (landed in #1192), which iterates ``~/.openclaw/<provider>/`` per the
 # canonical ``_CHANNEL_DIRS`` list and ingests every event into the local
 # DuckDB ``channel_messages`` table. We probe for it so the module still
 # loads on branches that pre-date that ingest PR (skip rather than crash).
 # --------------------------------------------------------------------------- #
 try:  # pragma: no cover — exercised by the skipif gate
-    from clawmetry.sync import sync_channel_messages  # noqa: F401 — from #1192
+    from clawscope.sync import sync_channel_messages  # noqa: F401 — from #1192
     _INGEST_AVAILABLE = True
 except Exception:
     _INGEST_AVAILABLE = False
 
 pytestmark = pytest.mark.skipif(
     not _INGEST_AVAILABLE,
-    reason="clawmetry.sync.sync_channel_messages not available "
+    reason="clawscope.sync.sync_channel_messages not available "
            "(pre-#1192 branch)",
 )
 
@@ -72,39 +72,39 @@ def _wait_flush(store, t: float = 2.0) -> None:
 
 
 def _isolated_env(tmp_path, monkeypatch):
-    """Point both OpenClaw and ClawMetry at tmp dirs and the local-store
+    """Point both OpenClaw and ClawScope at tmp dirs and the local-store
     fast-path at a tmp DuckDB. Reload modules so module-level state
     (DB path, env reads) picks up the new env.
 
-    NOTE: ``sync._get_openclaw_dir()`` reads ``CLAWMETRY_OPENCLAW_DIR``,
+    NOTE: ``sync._get_openclaw_dir()`` reads ``CLAWSCOPE_OPENCLAW_DIR``,
     not ``OPENCLAW_HOME`` — we set both for belt-and-braces."""
     openclaw_home = tmp_path / "openclaw"
-    clawmetry_home = tmp_path / "clawmetry"
+    clawscope_home = tmp_path / "clawscope"
     openclaw_home.mkdir()
-    clawmetry_home.mkdir()
+    clawscope_home.mkdir()
 
     monkeypatch.setenv("OPENCLAW_HOME", str(openclaw_home))
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(openclaw_home))
-    monkeypatch.setenv("CLAWMETRY_HOME", str(clawmetry_home))
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(openclaw_home))
+    monkeypatch.setenv("CLAWSCOPE_HOME", str(clawscope_home))
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(clawmetry_home / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(clawscope_home / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    return openclaw_home, clawmetry_home
+    return openclaw_home, clawscope_home
 
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     """One-stop fixture: isolated dirs + reloaded local_store + brain
     blueprint mounted on a fresh Flask app."""
-    openclaw_home, clawmetry_home = _isolated_env(tmp_path, monkeypatch)
+    openclaw_home, clawscope_home = _isolated_env(tmp_path, monkeypatch)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as sync_mod
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     import routes.brain as br
     importlib.reload(br)
@@ -114,7 +114,7 @@ def env(tmp_path, monkeypatch):
 
     yield {
         "openclaw_home": openclaw_home,
-        "clawmetry_home": clawmetry_home,
+        "clawscope_home": clawscope_home,
         "store": ls.get_store(),
         "ls": ls,
         "sync": sync_mod,

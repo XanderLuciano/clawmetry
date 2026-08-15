@@ -11,7 +11,7 @@ horizontal waterfall (bar width ∝ duration). It also exposes a *stalled*
 detector: sessions whose most recent turn has been running with no new event
 for longer than a threshold (a long-running / stuck agent indicator).
 
-Events-first by design: reads the OpenClaw events ClawMetry already ingests
+Events-first by design: reads the OpenClaw events ClawScope already ingests
 into DuckDB (no OTLP exporter needed), via the daemon read proxy
 (``local_store_via_daemon``) with a single-process read-only fallback — the
 same DuckDB-first pattern as ``routes/tracing.py`` / ``routes/scheduler.py``.
@@ -55,10 +55,10 @@ def _events_for(session_id=None, limit=14000):
         rows = None
     if rows is None:
         try:
-            from clawmetry.config import is_local_store_read_enabled
+            from clawscope.config import is_local_store_read_enabled
             if not is_local_store_read_enabled():
                 return None
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = (store.query_events(session_id=session_id, limit=limit)
                     if session_id else store.query_events(limit=limit))

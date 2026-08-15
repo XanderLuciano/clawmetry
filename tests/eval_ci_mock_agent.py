@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """tests/eval_ci_mock_agent.py — deterministic agent for the CI eval gate.
 
-The Phase 2 eval CLI (``clawmetry eval``) shells out to whatever command
-``CLAWMETRY_EVALS_AGENT_CMD`` points at, pipes the test input on stdin,
-and parses the LAST JSON line of stdout as the agent's reply. In ClawMetry's
+The Phase 2 eval CLI (``clawscope eval``) shells out to whatever command
+``CLAWSCOPE_EVALS_AGENT_CMD`` points at, pipes the test input on stdin,
+and parses the LAST JSON line of stdout as the agent's reply. In ClawScope's
 OWN CI we don't want to boot a real agent — we want to gate every PR on
 the eval pipeline itself (judge call, parsing, exit code), not on whether
 a sandboxed Anthropic agent can phone home from the runner.

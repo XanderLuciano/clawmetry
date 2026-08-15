@@ -19,7 +19,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 
 bp_autonomy = Blueprint("autonomy", __name__)
 
@@ -290,7 +290,7 @@ def _try_local_store_autonomy() -> dict | None:
       - any unexpected error happens (we'd rather degrade than 500)
     """
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
     except Exception:
         return None
     # Issue #1256: route through daemon HTTP proxy. Direct get_store()
@@ -480,7 +480,7 @@ def api_autonomy():
     if cached is not None and (now - float(_AUTONOMY_CACHE.get("ts") or 0)) < _AUTONOMY_CACHE_TTL_SECONDS:
         return jsonify(cached)
 
-    # Tier-1 DuckDB fast path — opt-in via CLAWMETRY_LOCAL_STORE_READ=1.
+    # Tier-1 DuckDB fast path — opt-in via CLAWSCOPE_LOCAL_STORE_READ=1.
     # Falls through to legacy JSONL scan when the flag is unset, the store
     # is empty, or no qualifying user messages exist in the 7-day window.
     if is_local_store_read_enabled():

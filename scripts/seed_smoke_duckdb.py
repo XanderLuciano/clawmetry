@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Seed realistic-shape clawmetry.duckdb for the API-latency smoke gate
 (issue #1241). 1k events + 200 heartbeats + 50 memory blobs + 5 sessions
-spread across the last 7 days. Reads CLAWMETRY_LOCAL_STORE_PATH."""
+spread across the last 7 days. Reads CLAWSCOPE_LOCAL_STORE_PATH."""
 
 from __future__ import annotations
 
@@ -14,9 +14,9 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-# Make ``clawmetry.local_store`` importable when running from the repo root.
+# Make ``clawscope.local_store`` importable when running from the repo root.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from clawmetry import local_store  # noqa: E402
+from clawscope import local_store  # noqa: E402
 
 NODE = "smoke-ci-node"
 N_EVENTS, N_HB, N_MEM, N_SESS = 1000, 200, 50, 5
@@ -30,9 +30,9 @@ def _iso(dt: datetime) -> str:
 
 
 def seed() -> None:
-    db_path = os.environ.get("CLAWMETRY_LOCAL_STORE_PATH", "")
+    db_path = os.environ.get("CLAWSCOPE_LOCAL_STORE_PATH", "")
     if not db_path:
-        raise SystemExit("CLAWMETRY_LOCAL_STORE_PATH must be set.")
+        raise SystemExit("CLAWSCOPE_LOCAL_STORE_PATH must be set.")
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     print(f"[seed] target db: {db_path}", flush=True)
 

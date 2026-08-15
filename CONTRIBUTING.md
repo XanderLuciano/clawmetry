@@ -1,8 +1,8 @@
-# Contributing to OpenClaw Dashboard
+# Contributing to ClawScope
 
 Thanks for your interest in contributing! 🦞
 
-OpenClaw Dashboard is built to be **simple, fast, and useful** for personal AI agent observability. Contributions that align with these principles are always welcome.
+ClawScope is built to be **simple, fast, and useful** for personal AI agent observability. Contributions that align with these principles are always welcome.
 
 ---
 
@@ -24,7 +24,7 @@ python3 dashboard.py --port 8900
 ### 3. **Test Console Entry Point**
 ```bash
 pip install -e .
-clawmetry --help
+clawscope --help
 ```
 
 ### 4. **Make Changes & Test**
@@ -37,10 +37,10 @@ clawmetry --help
 ## 📁 Project Structure
 
 ```
-clawmetry/
+clawscope/
 ├── dashboard.py          # 🎯 Flask app, blueprint registration, embedded HTML/CSS/JS, shared helpers
 ├── routes/               # 🧩 Per-feature Blueprints (sessions, channels, brain, usage, health, …)
-├── clawmetry/            # 📦 Installable package — CLI, sync daemon, proxy, interceptor, providers
+├── clawscope/            # 📦 Installable package — CLI, sync daemon, proxy, interceptor, providers
 ├── history.py            # 📈 Optional time-series collector (SQLite)
 ├── dashboard_claudecode.py  # 🪶 Claude Code dashboard variant
 ├── README.md             # 📖 Documentation
@@ -101,8 +101,8 @@ Before submitting, test these scenarios:
 
 3. **Console entry point works** (after `pip install -e .`):
    ```bash
-   clawmetry --version
-   clawmetry --port 8902
+   clawscope --version
+   clawscope --port 8902
    ```
 
 4. **UI loads without errors**:
@@ -141,7 +141,7 @@ Brief description of the change.
 
 ## Testing
 - [ ] Tested auto-detection: `cd /tmp && python3 dashboard.py`
-- [ ] Tested console entry point: `clawmetry --help`
+- [ ] Tested console entry point: `clawscope --help`
 - [ ] Tested new feature with real OpenClaw data
 - [ ] All tabs load without browser console errors
 
@@ -165,7 +165,7 @@ Brief description of the change.
 Brief description.
 
 **Steps to reproduce:**
-1. Start dashboard with `clawmetry`
+1. Start dashboard with `clawscope`
 2. Click on Sessions tab
 3. Error appears in browser console
 
@@ -173,7 +173,7 @@ Brief description.
 - OS: Linux/macOS/Windows
 - Python version: `python3 --version` 
 - OpenClaw version: X.X.X
-- Dashboard version: `clawmetry --version`
+- Dashboard version: `clawscope --version`
 
 **Logs/Screenshots:**
 Paste relevant error messages or attach screenshots.
@@ -222,7 +222,7 @@ How would you personally use this feature?
 
 ## 🏆 Recognition
 
-Contributors who help improve OpenClaw Dashboard will be:
+Contributors who help improve ClawScope will be:
 - Added to a CONTRIBUTORS section in the README
 - Mentioned in release notes for significant contributions
 - Given credit in any blog posts or talks about the project
@@ -231,14 +231,14 @@ Contributors who help improve OpenClaw Dashboard will be:
 
 ## 🧪 Cloud Testing
 
-For testing against real cloud deployments or verifying ClawMetry Cloud integrations, see [docs/CLOUD_TESTING.md](docs/CLOUD_TESTING.md).
+For testing against real cloud deployments or verifying ClawScope Cloud integrations, see [docs/CLOUD_TESTING.md](docs/CLOUD_TESTING.md).
 
 ---
 
 ## 📄 License
 
-By contributing to OpenClaw Dashboard, you agree that your contributions will be licensed under the same MIT License that covers the project.
+By contributing to ClawScope, you agree that your contributions will be licensed under the same MIT License that covers the project.
 
 ---
 
-**Thanks for making OpenClaw Dashboard better! 🦞**
+**Thanks for making ClawScope better! 🦞**

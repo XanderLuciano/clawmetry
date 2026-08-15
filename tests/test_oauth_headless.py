@@ -1,4 +1,4 @@
-"""Headless OAuth paste-code path for `clawmetry connect`.
+"""Headless OAuth paste-code path for `clawscope connect`.
 
 The loopback OAuth callback can't reach a CLI on a remote/headless box (the
 browser opens on the user's laptop). These pin the headless paste-code fork:
@@ -9,24 +9,24 @@ import itertools
 
 import pytest
 
-import clawmetry.cli as cli
+import clawscope.cli as cli
 
 
 # ── _is_headless ────────────────────────────────────────────────────────────
 
 def test_is_headless_forced(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_NO_BROWSER", "1")
+    monkeypatch.setenv("CLAWSCOPE_NO_BROWSER", "1")
     assert cli._is_headless() is True
 
 
 def test_is_headless_false_on_mac(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_NO_BROWSER", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_NO_BROWSER", raising=False)
     monkeypatch.setattr(cli.sys, "platform", "darwin")
     assert cli._is_headless() is False
 
 
 def test_is_headless_true_on_linux_ssh(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_NO_BROWSER", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_NO_BROWSER", raising=False)
     monkeypatch.setattr(cli.sys, "platform", "linux")
     monkeypatch.setenv("SSH_CONNECTION", "1.2.3.4 5 6.7.8.9 22")
     monkeypatch.setenv("DISPLAY", ":0")  # SSH still counts even with a display
@@ -34,7 +34,7 @@ def test_is_headless_true_on_linux_ssh(monkeypatch):
 
 
 def test_is_headless_true_on_linux_no_display(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_NO_BROWSER", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_NO_BROWSER", raising=False)
     monkeypatch.delenv("SSH_CONNECTION", raising=False)
     monkeypatch.delenv("SSH_TTY", raising=False)
     monkeypatch.delenv("SSH_CLIENT", raising=False)
@@ -47,7 +47,7 @@ def test_is_headless_true_on_linux_no_display(monkeypatch):
 # ── headless paste path ─────────────────────────────────────────────────────
 
 def test_headless_paste_returns_key_uses_cli_paste(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_NO_BROWSER", "1")
+    monkeypatch.setenv("CLAWSCOPE_NO_BROWSER", "1")
     opened = {}
     monkeypatch.setattr("webbrowser.open", lambda u: opened.setdefault("url", u))
     exchanged = {}
@@ -72,14 +72,14 @@ def test_headless_paste_returns_key_uses_cli_paste(monkeypatch):
 
 
 def test_headless_empty_paste_returns_empty(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_NO_BROWSER", "1")
+    monkeypatch.setenv("CLAWSCOPE_NO_BROWSER", "1")
     monkeypatch.setattr("webbrowser.open", lambda u: None)
     key = cli._oauth_browser_login("github", input_fn=lambda _p: "", api_call=lambda p, b: {})
     assert key == ""  # empty paste -> caller drops to email OTP
 
 
 def test_headless_bad_code_returns_empty(monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_NO_BROWSER", "1")
+    monkeypatch.setenv("CLAWSCOPE_NO_BROWSER", "1")
     monkeypatch.setattr("webbrowser.open", lambda u: None)
     key = cli._oauth_browser_login(
         "github", input_fn=lambda _p: "WRONG",
@@ -90,7 +90,7 @@ def test_headless_bad_code_returns_empty(monkeypatch):
 # ── desktop loopback unchanged ──────────────────────────────────────────────
 
 def test_desktop_uses_cli_port_not_paste(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_NO_BROWSER", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_NO_BROWSER", raising=False)
     monkeypatch.setattr(cli, "_is_headless", lambda: False)
     opened = {}
     monkeypatch.setattr("webbrowser.open", lambda u: opened.setdefault("url", u))
@@ -104,7 +104,7 @@ def test_desktop_uses_cli_port_not_paste(monkeypatch):
 
 
 def test_loopback_bind_failure_falls_to_paste(monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_NO_BROWSER", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_NO_BROWSER", raising=False)
     monkeypatch.setattr(cli, "_is_headless", lambda: False)
     import http.server
 

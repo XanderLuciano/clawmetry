@@ -1,6 +1,6 @@
 """Guard: the harness-observability manifest stays well-formed and complete.
 
-scripts/harness/manifest.json drives the daily audit that keeps ClawMetry's
+scripts/harness/manifest.json drives the daily audit that keeps ClawScope's
 coverage current as the runtimes evolve. If it drifts (a runtime dropped, a bad
 repo URL, a wrong adapter path), the audit silently skips that runtime — so we
 pin the shape here.
@@ -12,7 +12,7 @@ import re
 HERE = os.path.dirname(__file__)
 MANIFEST = os.path.join(HERE, "..", "scripts", "harness", "manifest.json")
 
-# The 12 runtimes ClawMetry monitors (matches the v1 API _RUNTIME_PREFIXES +
+# The 12 runtimes ClawScope monitors (matches the v1 API _RUNTIME_PREFIXES +
 # openclaw/nemoclaw). The manifest must cover exactly these.
 _RUNTIMES = {
     "openclaw", "nemoclaw", "claude_code", "codex", "goose", "aider",
@@ -40,7 +40,7 @@ def test_every_entry_is_well_formed():
         rt = h.get("runtime")
         assert rt, f"entry missing runtime: {h}"
         assert h.get("adapter"), f"{rt}: missing adapter path"
-        assert h.get("adapter_repo") in ("clawmetry", "clawmetry-pro"), f"{rt}: bad adapter_repo"
+        assert h.get("adapter_repo") in ("clawscope", "clawscope-pro"), f"{rt}: bad adapter_repo"
         repo = h.get("repo")
         # repo is either null (closed/unknown, with a note) or a real https GitHub URL
         if repo is None:

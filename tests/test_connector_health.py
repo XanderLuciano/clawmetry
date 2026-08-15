@@ -4,7 +4,7 @@ Why this exists
 ---------------
 A Telegram inbound long-poll wedged (network stall → aborted shutdown that
 timed out) and never restarted. The agent kept SENDING (scheduled crons
-fired) but silently stopped RECEIVING for ~37h, and ClawMetry showed green
+fired) but silently stopped RECEIVING for ~37h, and ClawScope showed green
 the whole time. The only evidence was diagnostic lines split across
 ``gateway.log`` (``starting provider`` / ``health-monitor … reason:
 disconnected``) and ``gateway.err.log`` (``Polling stall detected`` /
@@ -29,10 +29,10 @@ import pytest
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.delenv("CLAWMETRY_ROLE", raising=False)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.delenv("CLAWSCOPE_ROLE", raising=False)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # On a dev box with the daemon running, get_store() returns a proxy to the
     # LIVE DuckDB (see get_store: _daemon_registered branch). Force a local
@@ -49,7 +49,7 @@ def store(tmp_path, monkeypatch):
 
 @pytest.fixture
 def parse():
-    from clawmetry import sync
+    from clawscope import sync
     return sync.parse_connector_health_line
 
 
@@ -128,13 +128,13 @@ def test_ingest_is_idempotent_on_retail(store):
 def _verdict(monkeypatch, rows):
     """Run _connector_liveness with telegram enabled + crafted signals.
 
-    The enabled-channels reader + classifier live in clawmetry.connector_health
+    The enabled-channels reader + classifier live in clawscope.connector_health
     (shared with the daemon snapshot builder); _connector_liveness imports them
     at call time, so patching the source module takes effect.
     """
     import routes.health as h
     import routes.local_query as lq
-    import clawmetry.connector_health as ch
+    import clawscope.connector_health as ch
     monkeypatch.setattr(ch, "enabled_channels_from_config", lambda *a, **k: ["telegram"])
     monkeypatch.setattr(lq, "local_store_via_daemon", lambda method, **kw: rows)
     out = h._connector_liveness()

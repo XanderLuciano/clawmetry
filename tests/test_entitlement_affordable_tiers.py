@@ -27,9 +27,9 @@ from flask import Flask
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -234,7 +234,7 @@ def test_helper_grace_enforce_row_identity(monkeypatch, ent):
     move when the resolver flips modes."""
     grace_out = ent.affordable_tiers(features=["fleet"])
 
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     importlib.reload(ent)
     ent.invalidate()
     enforce_out = ent.affordable_tiers(features=["fleet"])

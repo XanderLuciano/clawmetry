@@ -11,7 +11,7 @@ helper still returned a populated wrapper object. Result: every real-v3
 user's ``/api/sessions/<id>/export.json`` was empty.
 
 This file seeds DuckDB with the SAME daemon-normalised event shapes that
-``clawmetry/sync.py::_parse_v3_event`` writes and asserts:
+``clawscope/sync.py::_parse_v3_event`` writes and asserts:
 
 1. Populated v3 store returns ``_source='local_store'`` with one
    ``messages[]`` row per billable turn (assistant + user) and correct
@@ -38,11 +38,11 @@ from flask import Flask
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)

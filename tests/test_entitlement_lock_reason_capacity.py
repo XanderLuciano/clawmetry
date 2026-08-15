@@ -1,9 +1,9 @@
 """Tests for the capacity-axis branches of
-:meth:`clawmetry.entitlements.Entitlement.lock_reason`.
+:meth:`clawscope.entitlements.Entitlement.lock_reason`.
 
 Closes the symmetry with
-:func:`clawmetry.entitlements.min_tier_for_channel_count` and
-:func:`clawmetry.entitlements.min_tier_for_retention_window` so the dashboard
+:func:`clawscope.entitlements.min_tier_for_channel_count` and
+:func:`clawscope.entitlements.min_tier_for_retention_window` so the dashboard
 can render "you have 5 channels -- Available in Starter" / "30-day window
 exceeds your free cap -- Available in Starter" copy off the same helper that
 already answers the feature= and runtime= axes.
@@ -22,9 +22,9 @@ import pytest
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -50,14 +50,14 @@ def test_grace_retention_overflow_is_unlocked(ent):
 
 
 def test_channels_within_free_cap_is_unlocked_on_oss(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     assert en.lock_reason("3", kind="channels") is None
 
 
 def test_channels_over_free_cap_on_oss_names_starter(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     reason = en.lock_reason("5", kind="channels")
@@ -72,14 +72,14 @@ def test_channels_over_free_cap_on_oss_names_starter(ent, monkeypatch):
 
 
 def test_retention_within_free_cap_is_unlocked_on_oss(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     assert en.lock_reason("7", kind="retention_days") is None
 
 
 def test_retention_thirty_days_on_oss_names_starter(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     reason = en.lock_reason("30", kind="retention_days")
@@ -89,7 +89,7 @@ def test_retention_thirty_days_on_oss_names_starter(ent, monkeypatch):
 
 
 def test_retention_ninety_days_on_oss_names_pro(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     reason = en.lock_reason("90", kind="retention_days")
@@ -98,7 +98,7 @@ def test_retention_ninety_days_on_oss_names_pro(ent, monkeypatch):
 
 
 def test_retention_year_on_oss_names_enterprise(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     reason = en.lock_reason("365", kind="retention_days")
@@ -110,21 +110,21 @@ def test_retention_year_on_oss_names_enterprise(ent, monkeypatch):
 
 
 def test_starter_unlocks_unlimited_channels(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     starter = ent._build(ent.TIER_CLOUD_STARTER, "cloud", node_limit=1, expiry=None)
     assert starter.lock_reason("21", kind="channels") is None
 
 
 def test_starter_unlocks_thirty_day_retention(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     starter = ent._build(ent.TIER_CLOUD_STARTER, "cloud", node_limit=1, expiry=None)
     assert starter.lock_reason("30", kind="retention_days") is None
 
 
 def test_starter_still_locks_ninety_day_retention_with_pro_message(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     starter = ent._build(ent.TIER_CLOUD_STARTER, "cloud", node_limit=1, expiry=None)
     reason = starter.lock_reason("90", kind="retention_days")
@@ -136,7 +136,7 @@ def test_starter_still_locks_ninety_day_retention_with_pro_message(ent, monkeypa
 
 
 def test_expired_channels_overflow_says_expired(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     expired = ent._build(ent.TIER_PRO, "license", node_limit=1, expiry=1.0)
     assert expired.expired is True
@@ -146,7 +146,7 @@ def test_expired_channels_overflow_says_expired(ent, monkeypatch):
 
 
 def test_expired_retention_overflow_says_expired(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     expired = ent._build(ent.TIER_PRO, "license", node_limit=1, expiry=1.0)
     reason = expired.lock_reason("30", kind="retention_days")
@@ -158,7 +158,7 @@ def test_expired_retention_overflow_says_expired(ent, monkeypatch):
 
 
 def test_non_int_channels_returns_none(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     assert en.lock_reason("abc", kind="channels") is None
@@ -166,7 +166,7 @@ def test_non_int_channels_returns_none(ent, monkeypatch):
 
 
 def test_non_int_retention_returns_none(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     assert en.lock_reason("abc", kind="retention_days") is None
@@ -174,7 +174,7 @@ def test_non_int_retention_returns_none(ent, monkeypatch):
 
 def test_zero_channels_returns_none(ent, monkeypatch):
     """Zero / negative counts are trivially satisfied; no lock to explain."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     assert en.lock_reason("0", kind="channels") is None
@@ -182,7 +182,7 @@ def test_zero_channels_returns_none(ent, monkeypatch):
 
 
 def test_zero_retention_returns_none(ent, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     assert en.lock_reason("0", kind="retention_days") is None
@@ -197,7 +197,7 @@ def test_numeric_input_requires_explicit_kind(ent, monkeypatch):
     A bare digit string is neither, so without an explicit ``kind`` the helper
     silently returns None -- matching the pre-existing "unknown ids err on the
     un-locked side" contract."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     en = ent.get_entitlement(force=True)
     assert en.lock_reason("21") is None

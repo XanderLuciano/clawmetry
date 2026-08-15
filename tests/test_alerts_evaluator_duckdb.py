@@ -5,7 +5,7 @@ Background
 The OSS alerts evaluator path (``dashboard._get_budget_status``) historically
 summed only the in-process ``metrics_store["cost"]`` ring buffer, which is
 fed exclusively by the optional OTLP exporter. On the typical OSS install —
-``pip install clawmetry`` with no ``[otel]`` extra — that buffer is empty
+``pip install clawscope`` with no ``[otel]`` extra — that buffer is empty
 forever and ``daily_spent`` is permanently 0, so threshold rules like
 "alert when daily spend > $5" silently NEVER fire on real spend.
 
@@ -38,12 +38,12 @@ if _REPO_ROOT not in sys.path:
 def fresh_store(tmp_path, monkeypatch):
     """Fresh DuckDB ``LocalStore`` against a tmp file."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     store = ls.get_store()
     yield ls, store
@@ -61,7 +61,7 @@ def dashboard_module(fresh_store, monkeypatch, tmp_path):
 
     Issue #1453: stub out the daemon-proxy by default so tests don't leak
     into the developer's real running sync daemon (which holds the writer
-    lock on the user's actual DuckDB at ~/.clawmetry/events.duckdb).
+    lock on the user's actual DuckDB at ~/.clawscope/events.duckdb).
     Individual tests that want to exercise the proxy path override this
     via their own ``monkeypatch.setattr``.
     """
@@ -175,7 +175,7 @@ def test_evaluator_sums_cost_from_duckdb_when_otlp_empty(
     ]
     for ev in events:
         store.ingest(ev)
-    # CLAWMETRY_LOCAL_FLUSH_BATCH=1 flushes per ingest; belt-and-braces:
+    # CLAWSCOPE_LOCAL_FLUSH_BATCH=1 flushes per ingest; belt-and-braces:
     store._flush_now()
 
     # Sanity: store really has these rows. If query_aggregates returns
@@ -287,7 +287,7 @@ def test_duckdb_cost_since_prefers_daemon_proxy(
     monkeypatch.setattr(lq, "local_store_via_daemon", fake_proxy)
 
     # If the proxy works, get_store() must NOT be called. Wrap it to count.
-    import clawmetry.local_store as _ls
+    import clawscope.local_store as _ls
     real_get_store = _ls.get_store
     def counting_get_store(*a, **kw):
         calls["direct"] += 1
@@ -334,7 +334,7 @@ def test_budget_status_stays_fast_when_direct_path_is_slow(
 
     # Booby-trap the direct path: if the route ever falls through here,
     # this sleep would blow the latency budget loudly.
-    import clawmetry.local_store as _ls
+    import clawscope.local_store as _ls
     def slow_get_store(*a, **kw):
         time.sleep(3.0)
         raise RuntimeError("should not be reached — daemon proxy fast path "

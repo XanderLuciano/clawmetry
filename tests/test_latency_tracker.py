@@ -1,9 +1,9 @@
-"""Unit tests for clawmetry/latency_tracker.py (issue #1283)."""
+"""Unit tests for clawscope/latency_tracker.py (issue #1283)."""
 from __future__ import annotations
 
 import time
 
-from clawmetry import latency_tracker
+from clawscope import latency_tracker
 
 
 def setup_function(_):

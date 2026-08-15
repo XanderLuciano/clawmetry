@@ -1,11 +1,11 @@
-"""Regression test for the dead-code-after-__main__ bug in clawmetry/sync.py.
+"""Regression test for the dead-code-after-__main__ bug in clawscope/sync.py.
 
 Background
 ----------
-Between 0.12.179 and 0.12.x (this fix), `clawmetry/sync.py` had module-level
+Between 0.12.179 and 0.12.x (this fix), `clawscope/sync.py` had module-level
 constants and functions defined AFTER the `if __name__ == "__main__":` block.
 Because that block calls `run_daemon()` which never returns, every `python -m
-clawmetry.sync` invocation skipped those definitions, and the daemon then
+clawscope.sync` invocation skipped those definitions, and the daemon then
 NameError'd every ~15s on `ALERTS_EVAL_INTERVAL_SEC` (PRD #779 alerts evaluator)
 and silently stopped running `sync_autonomy`.
 
@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-SYNC_PY = Path(__file__).resolve().parent.parent / "clawmetry" / "sync.py"
+SYNC_PY = Path(__file__).resolve().parent.parent / "clawscope" / "sync.py"
 
 
 def _read_source_lines() -> list[str]:
@@ -44,7 +44,7 @@ def test_main_block_is_last_top_level_statement():
             break
 
     assert main_idx is not None, (
-        '`if __name__ == "__main__":` block not found in clawmetry/sync.py'
+        '`if __name__ == "__main__":` block not found in clawscope/sync.py'
     )
 
     # Everything after main_idx must be either:
@@ -65,7 +65,7 @@ def test_main_block_is_last_top_level_statement():
 
     assert not offenders, (
         "Found top-level statement(s) AFTER `if __name__ == \"__main__\":` block. "
-        "These will NEVER execute when running `python -m clawmetry.sync` because "
+        "These will NEVER execute when running `python -m clawscope.sync` because "
         "run_daemon() is an infinite loop. Move them ABOVE the __main__ block:\n"
         + "\n".join(f"  line {ln}: {src!r}" for ln, src in offenders[:10])
     )
@@ -73,11 +73,11 @@ def test_main_block_is_last_top_level_statement():
 
 def test_alerts_and_autonomy_symbols_importable():
     """Direct-import sanity check: these names must resolve when the module is imported."""
-    import clawmetry.sync as sync  # noqa: WPS433 (intentional late import)
+    import clawscope.sync as sync  # noqa: WPS433 (intentional late import)
 
     for attr in ("ALERTS_EVAL_INTERVAL_SEC", "evaluate_alerts", "sync_autonomy"):
         assert hasattr(sync, attr), (
-            f"clawmetry.sync.{attr} is missing — alerts evaluator / autonomy "
+            f"clawscope.sync.{attr} is missing — alerts evaluator / autonomy "
             f"sync would silently fail."
         )
 
@@ -92,7 +92,7 @@ def test_subprocess_can_resolve_alerts_constant():
         [
             sys.executable,
             "-c",
-            "import clawmetry.sync as s; "
+            "import clawscope.sync as s; "
             "assert s.ALERTS_EVAL_INTERVAL_SEC == 60, s.ALERTS_EVAL_INTERVAL_SEC; "
             "assert callable(s.evaluate_alerts); "
             "assert callable(s.sync_autonomy); "

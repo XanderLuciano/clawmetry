@@ -8,7 +8,7 @@ new ``daemon`` block on ``/api/system-health``. We test the parser directly
 Why this matters: shipped 2026-05-13 because the 0.12.179 NameError
 (``ALERTS_EVAL_INTERVAL_SEC``) was logging 4×/min on every install with no
 in-product surface. The user only noticed by manually tailing
-``~/.clawmetry/sync.log``.
+``~/.clawscope/sync.log``.
 """
 from __future__ import annotations
 
@@ -42,15 +42,15 @@ def _fmt_ts(epoch):
 
 
 def _err(epoch, msg="Sync cycle error: name 'ALERTS_EVAL_INTERVAL_SEC' is not defined"):
-    return f"{_fmt_ts(epoch)} [clawmetry-sync] ERROR {msg}"
+    return f"{_fmt_ts(epoch)} [clawscope-sync] ERROR {msg}"
 
 
 def _info(epoch, msg="✓ Cloud sync activated — uploads resumed."):
-    return f"{_fmt_ts(epoch)} [clawmetry-sync] INFO {msg}"
+    return f"{_fmt_ts(epoch)} [clawscope-sync] INFO {msg}"
 
 
 def _warn(epoch, msg="pending_query dispatch failed"):
-    return f"{_fmt_ts(epoch)} [clawmetry-sync] WARNING {msg}"
+    return f"{_fmt_ts(epoch)} [clawscope-sync] WARNING {msg}"
 
 
 def _write_log(tmp_path, lines):
@@ -64,7 +64,7 @@ def _write_log(tmp_path, lines):
 
 class TestLineRegex:
     def test_matches_real_error_line(self):
-        line = "2026-05-13 09:33:53,864 [clawmetry-sync] ERROR Sync cycle error: name 'X' is not defined"
+        line = "2026-05-13 09:33:53,864 [clawscope-sync] ERROR Sync cycle error: name 'X' is not defined"
         m = _DAEMON_LOG_LINE_RE.match(line)
         assert m is not None
         assert m.group("level") == "ERROR"
@@ -72,7 +72,7 @@ class TestLineRegex:
         assert m.group("msg").startswith("Sync cycle error:")
 
     def test_matches_warning_line(self):
-        line = "2026-05-13 09:33:54,014 [clawmetry-sync] WARNING pending_query dispatch failed (id=q_brain)"
+        line = "2026-05-13 09:33:54,014 [clawscope-sync] WARNING pending_query dispatch failed (id=q_brain)"
         m = _DAEMON_LOG_LINE_RE.match(line)
         assert m is not None
         assert m.group("level") == "WARNING"
@@ -240,8 +240,8 @@ class TestComputeDaemonHealth:
 
 
 class TestEnvOverride:
-    def test_clawmetry_home_env_var_changes_default_path(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("CLAWMETRY_HOME", str(tmp_path))
+    def test_clawscope_home_env_var_changes_default_path(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("CLAWSCOPE_HOME", str(tmp_path))
         # No log written — should be log_present=False but pointed at our tmp.
         out = compute_daemon_health()
         assert out["log_path"] == str(tmp_path / "sync.log")

@@ -4,7 +4,7 @@ Closes the explicit MOAT gap surfaced in the real-OpenClaw E2E pipeline:
 the transcript endpoint used to read JSONL directly, bypassing DuckDB.
 
 Pattern matches test_sessions_local_fastpath.py:
-- CLAWMETRY_LOCAL_STORE_READ=1 + populated events → returns from DuckDB
+- CLAWSCOPE_LOCAL_STORE_READ=1 + populated events → returns from DuckDB
 - Flag unset → falls through to legacy JSONL path
 - No events for the session → falls through (so the JSONL path can still serve)
 """
@@ -21,11 +21,11 @@ from flask import Flask
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.sessions as sessions_mod
     importlib.reload(sessions_mod)
@@ -128,7 +128,7 @@ def test_transcript_fast_path_falls_back_when_session_empty(app, tmp_path, monke
 
 def test_transcript_fast_path_off_when_flag_unset(app, monkeypatch):
     a, ls = app
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
     store = ls.get_store()
     sid = "sess-off"
     store.ingest(_ev("o1", sid, "user", "should not be served from duckdb",

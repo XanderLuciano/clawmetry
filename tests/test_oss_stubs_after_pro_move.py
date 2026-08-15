@@ -1,7 +1,7 @@
-"""Tests for the OSS 402-stub behavior after Pro impls moved to clawmetry-pro.
+"""Tests for the OSS 402-stub behavior after Pro impls moved to clawscope-pro.
 
-These pin the shape OSS-only installs see when clawmetry-pro is NOT
-loaded. The corresponding full-impl tests now live in clawmetry-pro
+These pin the shape OSS-only installs see when clawscope-pro is NOT
+loaded. The corresponding full-impl tests now live in clawscope-pro
 (``tests/test_sinks_payloads.py`` and the moved
 ``tests/test_runtime_ingest.py``).
 
@@ -16,16 +16,16 @@ What this file covers:
   - GET/POST /api/v1/engines returns 402 upgrade_required
   - GET/POST /api/v1/engines/<path> returns 402 upgrade_required
 
-* ``clawmetry/otel_push.py`` (OSS delegating shim):
+* ``clawscope/otel_push.py`` (OSS delegating shim):
   - forward_event() is a no-op when pro is unavailable
   - stats() returns {"running": False, "reason": ...}
   - reset_for_tests() is a no-op when pro is unavailable
 
 * ``dashboard._build_pagerduty_payload`` / ``_build_opsgenie_payload``:
-  - Return {} when ``clawmetry_pro.sinks`` is not importable
+  - Return {} when ``clawscope_pro.sinks`` is not importable
 
 * ``dashboard._send_webhook_alert("...", ..., "pagerduty")``:
-  - No-op when ``clawmetry_pro.sinks`` is not importable
+  - No-op when ``clawscope_pro.sinks`` is not importable
 """
 from __future__ import annotations
 
@@ -41,9 +41,9 @@ from flask import Flask
 
 @pytest.fixture
 def app_with_stub(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as _ent
+    import clawscope.entitlements as _ent
     importlib.reload(_ent)
     _ent.invalidate()
     from routes import runtime_ingest as _ri
@@ -68,7 +68,7 @@ def test_start_run_returns_402(app_with_stub):
         body = r.get_json()
         assert body["error"] == "upgrade_required"
         assert body["feature"] == "custom_runtime_ingest"
-        assert "clawmetry-pro" in body["hint"]
+        assert "clawscope-pro" in body["hint"]
 
 
 def test_append_events_returns_402(app_with_stub):
@@ -108,15 +108,15 @@ def test_engines_subpath_returns_402(app_with_stub):
 
 
 def _hide_pro(monkeypatch):
-    """Force ``from clawmetry_pro import otel_push`` to raise ImportError."""
-    monkeypatch.setitem(sys.modules, "clawmetry_pro", None)
-    monkeypatch.setitem(sys.modules, "clawmetry_pro.otel_push", None)
-    monkeypatch.setitem(sys.modules, "clawmetry_pro.sinks", None)
+    """Force ``from clawscope_pro import otel_push`` to raise ImportError."""
+    monkeypatch.setitem(sys.modules, "clawscope_pro", None)
+    monkeypatch.setitem(sys.modules, "clawscope_pro.otel_push", None)
+    monkeypatch.setitem(sys.modules, "clawscope_pro.sinks", None)
 
 
 def test_otel_push_forward_event_noop_when_pro_absent(monkeypatch):
     _hide_pro(monkeypatch)
-    import clawmetry.otel_push as _otelp
+    import clawscope.otel_push as _otelp
     importlib.reload(_otelp)
     # Must not raise.
     _otelp.forward_event({"id": "e1", "event_type": "x"})
@@ -124,7 +124,7 @@ def test_otel_push_forward_event_noop_when_pro_absent(monkeypatch):
 
 def test_otel_push_stats_reports_not_running(monkeypatch):
     _hide_pro(monkeypatch)
-    import clawmetry.otel_push as _otelp
+    import clawscope.otel_push as _otelp
     importlib.reload(_otelp)
     s = _otelp.stats()
     assert s["running"] is False
@@ -133,7 +133,7 @@ def test_otel_push_stats_reports_not_running(monkeypatch):
 
 def test_otel_push_reset_is_safe(monkeypatch):
     _hide_pro(monkeypatch)
-    import clawmetry.otel_push as _otelp
+    import clawscope.otel_push as _otelp
     importlib.reload(_otelp)
     _otelp.reset_for_tests()  # no-op, no raise
 

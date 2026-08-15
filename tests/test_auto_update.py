@@ -1,6 +1,6 @@
 """Auto-update gating: default ON for the supervised sync-daemon role
 (0.12.494+), opt-in for the dashboard role; never re-triggers pip once a
-restart is pending; honours the CLAWMETRY_AUTO_UPDATE kill switch and the
+restart is pending; honours the CLAWSCOPE_AUTO_UPDATE kill switch and the
 release-age stability rail.
 
 The upgrade itself goes through the same vetted path as the manual "Update
@@ -19,7 +19,7 @@ def _uc():
 
 def _as_daemon(uc, monkeypatch):
     """Run the checker as the supervised sync daemon (the default-on role)."""
-    monkeypatch.delenv("CLAWMETRY_AUTO_UPDATE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_AUTO_UPDATE", raising=False)
     uc._process_role = "daemon"
     monkeypatch.setattr(uc, "_daemon_supervised", lambda: True)
 
@@ -149,19 +149,19 @@ def test_auto_update_default_is_on(monkeypatch):
 def test_env_kill_switch_blocks_auto_update(monkeypatch):
     uc = _uc()
     _as_daemon(uc, monkeypatch)
-    monkeypatch.setenv("CLAWMETRY_AUTO_UPDATE", "0")
+    monkeypatch.setenv("CLAWSCOPE_AUTO_UPDATE", "0")
     monkeypatch.setattr(uc, "_get_update_check_config", lambda: {"auto_update": True})
     calls = []
     _mock_self_update(monkeypatch, calls)
     uc._maybe_auto_update("0.12.1", "0.12.2")
-    assert calls == [], "CLAWMETRY_AUTO_UPDATE=0 must hard-disable auto-update"
+    assert calls == [], "CLAWSCOPE_AUTO_UPDATE=0 must hard-disable auto-update"
 
 
 def test_dashboard_role_requires_explicit_opt_in(monkeypatch):
     """The default-on policy is daemon-only: a dashboard process (often a
     foreground terminal) must not pip-install + exit on the DEFAULT."""
     uc = _uc()
-    monkeypatch.delenv("CLAWMETRY_AUTO_UPDATE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_AUTO_UPDATE", raising=False)
     assert uc._process_role == "dashboard"  # reload resets the role
     monkeypatch.setattr(uc, "_get_update_check_config", lambda: {"auto_update": True})
     calls = []
@@ -180,7 +180,7 @@ def test_unsupervised_daemon_defers_restart(monkeypatch):
     """A daemon with no launchd/systemd supervisor installs the new wheel but
     must NOT exit (nothing would respawn it → ingest stops)."""
     uc = _uc()
-    monkeypatch.delenv("CLAWMETRY_AUTO_UPDATE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_AUTO_UPDATE", raising=False)
     uc._process_role = "daemon"
     monkeypatch.setattr(uc, "_daemon_supervised", lambda: False)
     monkeypatch.setattr(uc, "_get_update_check_config", lambda: {"auto_update": True})
@@ -203,12 +203,12 @@ def test_supervised_daemon_restarts(monkeypatch):
 
 
 def test_entitled_plan_enables_auto_update(monkeypatch):
-    import clawmetry.sync as S
+    import clawscope.sync as S
     import routes.update_check as uc
     state = {"auto_update": False}
     monkeypatch.setattr(uc, "_get_update_check_config", lambda: dict(state))
     monkeypatch.setattr(uc, "_set_update_check_config", lambda upd: state.update(upd))
-    monkeypatch.delenv("CLAWMETRY_AUTO_UPDATE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_AUTO_UPDATE", raising=False)
     # free / inactive → unchanged
     S._sync_auto_update_with_plan("cloud_free"); assert state["auto_update"] is False
     S._sync_auto_update_with_plan(None);         assert state["auto_update"] is False
@@ -218,14 +218,14 @@ def test_entitled_plan_enables_auto_update(monkeypatch):
 
 
 def test_entitled_plan_respects_optout_and_never_disables(monkeypatch):
-    import clawmetry.sync as S
+    import clawscope.sync as S
     import routes.update_check as uc
     state = {"auto_update": False}
     monkeypatch.setattr(uc, "_get_update_check_config", lambda: dict(state))
     monkeypatch.setattr(uc, "_set_update_check_config", lambda upd: state.update(upd))
-    monkeypatch.setenv("CLAWMETRY_AUTO_UPDATE", "0")
+    monkeypatch.setenv("CLAWSCOPE_AUTO_UPDATE", "0")
     S._sync_auto_update_with_plan("cloud_pro");  assert state["auto_update"] is False  # opt-out
     # never auto-DISABLES a user's manual choice on downgrade
-    monkeypatch.delenv("CLAWMETRY_AUTO_UPDATE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_AUTO_UPDATE", raising=False)
     state["auto_update"] = True
     S._sync_auto_update_with_plan("cloud_free"); assert state["auto_update"] is True

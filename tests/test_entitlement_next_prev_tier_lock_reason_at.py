@@ -1,5 +1,5 @@
 """Tests for the two directional scalar what-if helpers projecting
-:func:`clawmetry.entitlements.lock_reason_at` onto the rung above /
+:func:`clawscope.entitlements.lock_reason_at` onto the rung above /
 below a caller-supplied source tier, and the two companion
 ``/api/entitlement/{next,previous}-tier-lock-reason-at`` endpoints.
 
@@ -71,9 +71,9 @@ _ENVELOPE_KEYS = {
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -197,7 +197,7 @@ def test_next_tier_lock_reason_at_grace_and_enforce_match(ent, monkeypatch):
     grace_body = ent.next_tier_lock_reason_at(
         ent.TIER_OSS, "custom_alerts", kind="feature"
     )
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     importlib.reload(ent)
     ent.invalidate()
     enforce_body = ent.next_tier_lock_reason_at(

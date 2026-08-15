@@ -108,7 +108,7 @@ def _compute_metric(metric, window_sec, agent_id):
         time.time() - window_sec, tz=timezone.utc
     ).strftime("%Y-%m-%dT%H:%M:%S")
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         conn = store._conn
         af = " AND agent_type = ?" if agent_id else ""

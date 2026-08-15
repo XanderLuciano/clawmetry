@@ -1,7 +1,7 @@
 """routes/local_query.py — coherent local query API over the DuckDB store.
 
 Implements phase 1A of issue #960 (epic #964). Adds an `/api/local/*` HTTP
-surface over `clawmetry.local_store`. Two transports will share these
+surface over `clawscope.local_store`. Two transports will share these
 shapes:
 
 * **Local HTTP** — what's in this file. Bound to `127.0.0.1:8900` by the
@@ -40,7 +40,7 @@ bp_local_query = Blueprint("local_query", __name__)
 # whitelisted here.
 #
 # Issue #2987 (Query Spine P1): the allowlist is now DERIVED from the
-# declared q/1 contract registry in ``clawmetry/query_contract.py`` —
+# declared q/1 contract registry in ``clawscope/query_contract.py`` —
 # one source of truth shared by this module, ``docs/QUERY_CONTRACT.md``
 # (generated), and the drift CI test. Adding a shape means adding a
 # "live" registry entry (with its arg schema + trust class) first; a
@@ -49,7 +49,7 @@ bp_local_query = Blueprint("local_query", __name__)
 #   events/sessions/aggregates/transcript/spans/traces/external_calls/
 #   search -> their LocalStore method names, health -> None (special:
 #   ``_dispatch`` calls ``store.health()`` directly).
-from clawmetry.query_contract import live_shapes as _qc_live_shapes
+from clawscope.query_contract import live_shapes as _qc_live_shapes
 
 _SHAPES = _qc_live_shapes()
 
@@ -66,7 +66,7 @@ def _store():
     case ``_dispatch()`` proxies to the daemon's local_server first;
     this fallback only fires in single-process mode.
     """
-    from clawmetry import local_store
+    from clawscope import local_store
     return local_store.get_store(read_only=True)
 
 
@@ -75,7 +75,7 @@ def _store():
 import json as _json
 import os as _os
 
-_DISCOVERY_PATH = _os.path.expanduser("~/.clawmetry/local_query.json")
+_DISCOVERY_PATH = _os.path.expanduser("~/.clawscope/local_query.json")
 _PROXY_TIMEOUT_SECS = 5.0
 # The daemon's local_server is threaded, but DuckDB serializes queries on its
 # single connection — so heavy reads (e.g. query_events) under a page-load
@@ -114,7 +114,7 @@ def _urlopen_retry(req):
 
 
 def _read_discovery():
-    """Read ``~/.clawmetry/local_query.json`` if present + still valid.
+    """Read ``~/.clawscope/local_query.json`` if present + still valid.
     Returns ``{port, token}`` or None."""
     try:
         with open(_DISCOVERY_PATH) as fh:
@@ -142,7 +142,7 @@ def _proxy_dispatch(shape: str, args: dict):
     # Loop-break: if local_server is running in THIS process we ARE the
     # daemon — proxying would just hit our own handler and recurse.
     try:
-        from clawmetry import local_server as _ls
+        from clawscope import local_server as _ls
         if _ls.is_running():
             raise RuntimeError("dispatch is in-daemon; skipping proxy")
     except ImportError:
@@ -311,7 +311,7 @@ def _dispatch(shape: str, args: dict) -> dict:
 
     Arg coercion: callers are NOT required to pre-filter ``args``. Cloud-side
     callers (heartbeat-piggyback ``pending_queries`` from
-    ``clawmetry-cloud/routes/cloud.py``) sometimes attach metadata like
+    ``clawscope-cloud/routes/cloud.py``) sometimes attach metadata like
     ``node_id`` for cloud-side routing that the local DuckDB-backed
     ``LocalStore`` methods don't accept. Without coercion that surfaced as
     a TypeError per heartbeat (one of the root causes behind the 2026-05-18
@@ -648,7 +648,7 @@ _DAEMON_METHODS = frozenset({
     "get_asset",
     "ingest_asset",
     "update_asset_status",
-    # Issue #1364: surface clawmetry/proxy.py LoopDetector signals on the
+    # Issue #1364: surface clawscope/proxy.py LoopDetector signals on the
     # dashboard. Read by routes/health.py:/api/loop-signals via the daemon
     # proxy so the dashboard process never opens DuckDB writable.
     "query_recent_loop_signals",
@@ -696,8 +696,8 @@ _DAEMON_METHODS = frozenset({
     # + the Brain-tab Progress badge.
     "query_forward_progress",
     # Weekly Insights Digest (feat/insights-v1): one allowlisted entry-point
-    # for the 10 hand-authored canned-query templates in clawmetry/insights.py.
-    # SQL goes through clawmetry/dives_sql_safety.validate_sql() inside the
+    # for the 10 hand-authored canned-query templates in clawscope/insights.py.
+    # SQL goes through clawscope/dives_sql_safety.validate_sql() inside the
     # method — SELECT/WITH only, no DDL/DML, no file/HTTP/attach functions.
     "raw_select_safe",
     # Issue #1615 — decision sampling workflow. Four review-queue methods
@@ -731,7 +731,7 @@ _DAEMON_METHODS = frozenset({
     "query_guardrail_events",
     "ingest_guardrail_event",
     "query_nemoclaw_metrics",
-    # Issue #2200 — tamper-evident hash chain verifier. `clawmetry
+    # Issue #2200 — tamper-evident hash chain verifier. `clawscope
     # verify-integrity` calls this through the daemon proxy when a daemon
     # is running (the daemon holds DuckDB's process-level writer lock so
     # the CLI cannot open the file directly, even read-only). Without
@@ -864,7 +864,7 @@ def local_store_via_daemon(method_name: str, **kwargs):
     # Loop-break: when local_server is hosted in THIS process (the daemon)
     # the proxy hop is pointless — talk to the LocalStore directly.
     try:
-        from clawmetry import local_server as _ls_srv
+        from clawscope import local_server as _ls_srv
         if _ls_srv.is_running():
             return None
     except ImportError:

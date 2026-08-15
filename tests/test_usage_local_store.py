@@ -1,7 +1,7 @@
 """Tests for epic #964 — local-store fast paths on the Usage tab routes.
 
 Covers the 8 routes engineer-6 migrated under
-``CLAWMETRY_LOCAL_STORE_READ=1``:
+``CLAWSCOPE_LOCAL_STORE_READ=1``:
 
   * /api/usage
   * /api/usage/anomalies
@@ -123,21 +123,21 @@ def _seed_anomaly_session(store):
 
 def _build_app(tmp_path, monkeypatch, *, enable_fast_path: bool):
     """Build an isolated Flask app + populated tmp DuckDB."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     if enable_fast_path:
-        monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     else:
-        monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+        monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Steer the daemon-proxy discovery away from the real install so the
     # ``_ls_call`` helper falls through to the in-process LocalStore (which
     # is what these tests are actually exercising). Without this, a running
-    # ``com.clawmetry.sync`` daemon serves the request from
-    # ``~/.clawmetry/clawmetry.duckdb`` instead of our tmp_path store.
+    # ``com.clawscope.sync`` daemon serves the request from
+    # ``~/.clawscope/clawmetry.duckdb`` instead of our tmp_path store.
     import routes.local_query as lq
     monkeypatch.setattr(lq, "_DISCOVERY_PATH", str(tmp_path / "no-such-discovery.json"))
     lq._invalidate_daemon_cache()
@@ -165,12 +165,12 @@ def legacy_path_app(tmp_path, monkeypatch):
     """Env flag UNSET — the fast path must be skipped completely. We still
     populate the store so the legacy path being chosen is provable (the
     response lacks the ``_source: local_store`` tag despite data existing)."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")  # for seeding writes
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")  # for seeding writes
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     monkeypatch.setattr(lq, "_DISCOVERY_PATH", str(tmp_path / "no-such-discovery.json"))
@@ -181,7 +181,7 @@ def legacy_path_app(tmp_path, monkeypatch):
     _seed_anomaly_session(store)
 
     # Now drop the flag so the route handlers must take the legacy path.
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
     import routes.usage as usage_mod
     importlib.reload(usage_mod)
 
@@ -515,7 +515,7 @@ def _ingest_v3_assistant(store, *, sid, ts, ev_id,
     """Insert one ``assistant``-typed event whose ``data.message.usage``
     carries the Anthropic-SDK envelope real OpenClaw v3 + Claude Code
     installs emit. Matches the fixture pulled from
-    ``~/.clawmetry/clawmetry.duckdb`` on 2026-05-16 (issue #1394).
+    ``~/.clawscope/clawmetry.duckdb`` on 2026-05-16 (issue #1394).
     """
     store.ingest({
         "id":         ev_id,
@@ -766,7 +766,7 @@ def test_usage_v3_subagent_assistant_event(fast_path_app):
 def test_extract_usage_splits_v3_assistant_shape():
     """v3 ``assistant`` event carries the Anthropic-SDK envelope. All four
     splits should round-trip from ``data.message.usage``."""
-    from clawmetry.local_store import _extract_usage_splits
+    from clawscope.local_store import _extract_usage_splits
 
     data = {
         "message": {
@@ -790,7 +790,7 @@ def test_extract_usage_splits_v3_model_completed_shape():
     with input/output/total — no cache split. Cache buckets must
     fall through to 0 (caller pairs this row with the richer
     ``assistant`` sibling for the splits)."""
-    from clawmetry.local_store import _extract_usage_splits
+    from clawscope.local_store import _extract_usage_splits
 
     data = {
         "type":      "model.completed",
@@ -808,7 +808,7 @@ def test_extract_usage_splits_v3_model_completed_shape():
 def test_extract_usage_splits_openclaw_native_shape():
     """OpenClaw native v3 ``message`` event uses camelCase
     ``usage.cacheRead`` / ``cacheWrite`` (no ``_input_tokens`` suffix)."""
-    from clawmetry.local_store import _extract_usage_splits
+    from clawscope.local_store import _extract_usage_splits
 
     data = {
         "message": {
@@ -829,7 +829,7 @@ def test_extract_usage_splits_openclaw_native_shape():
 
 def test_extract_usage_splits_returns_zero_dict_on_empty():
     """No usage anywhere → all-zero dict (caller treats as "skip row")."""
-    from clawmetry.local_store import _extract_usage_splits
+    from clawscope.local_store import _extract_usage_splits
 
     assert _extract_usage_splits({}) == {
         "input_tokens": 0, "output_tokens": 0,

@@ -14,7 +14,7 @@ Proves the full local data path:
 
     OpenClaw-shaped event
         → daemon ingest helper (sync._local_ingest_session_batch)
-        → local DuckDB write (clawmetry.local_store)
+        → local DuckDB write (clawscope.local_store)
         → relay shape query (routes/local_query.relay_dispatch)
         → HTTP /api/local/* endpoint (routes/local_query.bp_local_query)
         → row-count + content equality at every layer
@@ -22,7 +22,7 @@ Proves the full local data path:
 The test is **fully self-contained**: no live daemon, no real WebSocket, no
 network. It drives the same in-process functions the daemon uses, against an
 **isolated** DuckDB file (tmp_path fixture) so it never touches the user's
-real ``~/.clawmetry/clawmetry.duckdb``.
+real ``~/.clawscope/clawmetry.duckdb``.
 
 Why drive the helpers in-process instead of spawning a real daemon:
 
@@ -202,22 +202,22 @@ def pipeline(tmp_path, monkeypatch):
 
       * Fresh DuckDB file at ``tmp_path/clawmetry.duckdb`` (NEVER touches the
         user's real store).
-      * Reloaded ``clawmetry.local_store`` so module-level ``DB_PATH`` picks up
+      * Reloaded ``clawscope.local_store`` so module-level ``DB_PATH`` picks up
         the env override.
-      * Reloaded ``clawmetry.sync`` so its late-imports of ``local_store``
+      * Reloaded ``clawscope.sync`` so its late-imports of ``local_store``
         also resolve to the isolated instance.
       * Reloaded ``routes.local_query`` blueprint registered on a Flask test
         app so the HTTP layer is exercised too.
     """
     db_path = tmp_path / "clawmetry.duckdb"
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
     # Tight flush window so ingest→assert doesn't sleep all day.
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     importlib.reload(sync)
     import routes.local_query as lq
     importlib.reload(lq)

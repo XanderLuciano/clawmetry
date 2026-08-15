@@ -49,12 +49,12 @@ def test_openclaw_gateway_token_is_not_pinned_to_ci_test_token():
         )
 
 
-def test_clawmetry_token_reads_openclaw_gateway_token_env():
+def test_clawscope_token_reads_openclaw_gateway_token_env():
     for step in _load_steps():
         env = step.get("env", {})
-        if "CLAWMETRY_TOKEN" not in env:
+        if "CLAWSCOPE_TOKEN" not in env:
             continue
 
         assert (
-            env["CLAWMETRY_TOKEN"] == "${{ env.OPENCLAW_GATEWAY_TOKEN }}"
-        ), "CLAWMETRY_TOKEN must read from env.OPENCLAW_GATEWAY_TOKEN"
+            env["CLAWSCOPE_TOKEN"] == "${{ env.OPENCLAW_GATEWAY_TOKEN }}"
+        ), "CLAWSCOPE_TOKEN must read from env.OPENCLAW_GATEWAY_TOKEN"

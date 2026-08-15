@@ -50,12 +50,12 @@ def _iso(dt: datetime) -> str:
 
 @pytest.fixture
 def flow_runs_app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.infra as infra_mod
     importlib.reload(infra_mod)
@@ -149,10 +149,10 @@ def test_flow_runs_falls_back_to_direct_open_when_daemon_unreachable(
 @pytest.fixture
 def health_app(tmp_path, monkeypatch):
     """Isolated Flask app with the health blueprint and a tmp DuckDB."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
     # Match the existing fixture's dashboard stubbing.
     import sys
@@ -161,12 +161,12 @@ def health_app(tmp_path, monkeypatch):
     if mod is None:
         mod = types.ModuleType("dashboard")
         sys.modules["dashboard"] = mod
-    monkeypatch.setattr(mod, "SESSIONS_DIR", "/nonexistent/clawmetry-test-sessions", raising=False)
+    monkeypatch.setattr(mod, "SESSIONS_DIR", "/nonexistent/clawscope-test-sessions", raising=False)
     monkeypatch.setattr(mod, "_load_gw_config", lambda: {}, raising=False)
     monkeypatch.setattr(mod, "_detect_gateway_port", lambda: 18789, raising=False)
     monkeypatch.setattr(mod, "_gw_invoke", lambda *a, **kw: None, raising=False)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.health as hp
     importlib.reload(hp)

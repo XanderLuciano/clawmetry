@@ -8,7 +8,7 @@ in the trace wherever a retry occurred.
 """
 from __future__ import annotations
 
-from clawmetry.adapters.openclaw import OpenClawAdapter
+from clawscope.adapters.openclaw import OpenClawAdapter
 
 
 def test_retry_event_produces_span_with_reason_and_turn_kind():

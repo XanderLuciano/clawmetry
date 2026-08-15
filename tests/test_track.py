@@ -1,5 +1,5 @@
 """
-Tests for clawmetry.track (GH #374 — zero-config HTTP interceptor).
+Tests for clawscope.track (GH #374 — zero-config HTTP interceptor).
 
 Validates:
 - Provider detection from URL
@@ -18,7 +18,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 # Disable auto-patching during test collection so we control activation
-os.environ["CLAWMETRY_NO_INTERCEPT"] = "1"
+os.environ["CLAWSCOPE_NO_INTERCEPT"] = "1"
 
 
 # ---------------------------------------------------------------------------
@@ -52,7 +52,7 @@ def _make_gemini_response(inp: int, out: int) -> bytes:
 
 class TestProviderDetection(unittest.TestCase):
     def _detect(self, url: str):
-        from clawmetry.providers_pricing import PROVIDER_MAP
+        from clawscope.providers_pricing import PROVIDER_MAP
         for hostname, info in PROVIDER_MAP.items():
             if hostname in url:
                 return info["name"]
@@ -92,7 +92,7 @@ class TestProviderDetection(unittest.TestCase):
 
 class TestCostParsing(unittest.TestCase):
     def setUp(self):
-        from clawmetry.providers_pricing import estimate_cost_usd
+        from clawscope.providers_pricing import estimate_cost_usd
         self.estimate = estimate_cost_usd
 
     def test_anthropic_cost_positive(self):
@@ -145,7 +145,7 @@ class TestCostParsing(unittest.TestCase):
 class TestResponseParsing(unittest.TestCase):
     def _parse(self, provider: str, body: bytes):
         """Call interceptor._handle_response and return what it recorded."""
-        from clawmetry import interceptor
+        from clawscope import interceptor
         # Reset ledger for isolation
         with interceptor._lock:
             interceptor._ledger["calls"] = 0
@@ -196,7 +196,7 @@ class TestResponseParsing(unittest.TestCase):
         self.assertEqual(ledger["calls"], 0)
 
     def test_non_llm_url_ignored(self):
-        from clawmetry import interceptor
+        from clawscope import interceptor
         with interceptor._lock:
             interceptor._ledger["calls"] = 0
         body = _make_anthropic_response("claude-3-5-sonnet-20241022", 100, 50)
@@ -211,7 +211,7 @@ class TestResponseParsing(unittest.TestCase):
 
 class TestAccumulatorTotals(unittest.TestCase):
     def test_multiple_calls_accumulate(self):
-        from clawmetry import interceptor
+        from clawscope import interceptor
         with interceptor._lock:
             interceptor._ledger["calls"] = 0
             interceptor._ledger["cost_usd"] = 0.0
@@ -230,7 +230,7 @@ class TestAccumulatorTotals(unittest.TestCase):
             self.assertGreater(interceptor._ledger["cost_usd"], 0)
 
     def test_multi_provider_accumulate(self):
-        from clawmetry import interceptor
+        from clawscope import interceptor
         with interceptor._lock:
             interceptor._ledger["calls"] = 0
             interceptor._ledger["providers"] = {}
@@ -252,21 +252,21 @@ class TestAccumulatorTotals(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# clawmetry.track module
+# clawscope.track module
 # ---------------------------------------------------------------------------
 
 class TestTrackModule(unittest.TestCase):
     def test_import_does_not_raise(self):
-        """track.py must be importable without error (even with CLAWMETRY_NO_INTERCEPT=1)."""
+        """track.py must be importable without error (even with CLAWSCOPE_NO_INTERCEPT=1)."""
         try:
             import importlib
-            import clawmetry.track
-            importlib.reload(clawmetry.track)
+            import clawscope.track
+            importlib.reload(clawscope.track)
         except Exception as e:
-            self.fail(f"import clawmetry.track raised: {e}")
+            self.fail(f"import clawscope.track raised: {e}")
 
     def test_get_stats_returns_dict(self):
-        from clawmetry.track import get_stats
+        from clawscope.track import get_stats
         stats = get_stats()
         # When NO_INTERCEPT=1 the interceptor is not patched but get_stats still returns a dict
         self.assertIsInstance(stats, dict)
@@ -274,8 +274,8 @@ class TestTrackModule(unittest.TestCase):
     def test_import_idempotent(self):
         """Importing track.py multiple times must not raise."""
         try:
-            import clawmetry.track  # noqa: F401
-            import clawmetry.track  # noqa: F401
+            import clawscope.track  # noqa: F401
+            import clawscope.track  # noqa: F401
         except Exception as e:
             self.fail(f"double import raised: {e}")
 
@@ -287,7 +287,7 @@ class TestTrackModule(unittest.TestCase):
 class TestGracefulDegradation(unittest.TestCase):
     def test_patch_all_without_httpx_does_not_raise(self):
         """patch_all() should not raise if httpx is absent."""
-        from clawmetry import interceptor
+        from clawscope import interceptor
         # Temporarily hide httpx
         with patch.dict(sys.modules, {"httpx": None}):
             try:
@@ -299,7 +299,7 @@ class TestGracefulDegradation(unittest.TestCase):
 
     def test_patch_all_without_requests_does_not_raise(self):
         """patch_all() should not raise if requests is absent."""
-        from clawmetry import interceptor
+        from clawscope import interceptor
         with patch.dict(sys.modules, {"requests": None}):
             try:
                 interceptor._patched["requests"] = False

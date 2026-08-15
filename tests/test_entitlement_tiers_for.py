@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.entitlements.tiers_for_feature`` /
+"""Tests for ``clawscope.entitlements.tiers_for_feature`` /
 ``tiers_for_runtime`` + ``GET /api/entitlement/tiers-for``.
 
 Inverse of :func:`min_tier_for_feature` / :func:`min_tier_for_runtime`:
@@ -30,9 +30,9 @@ from flask import Flask
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()

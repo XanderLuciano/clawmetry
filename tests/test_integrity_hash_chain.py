@@ -12,11 +12,11 @@ import pytest
 
 @pytest.fixture
 def store_with_integrity(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_INTEGRITY", "1")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_INTEGRITY", "1")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     s = ls.LocalStore()
     s.start()
@@ -26,11 +26,11 @@ def store_with_integrity(tmp_path, monkeypatch):
 
 @pytest.fixture
 def store_no_integrity(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_INTEGRITY", "0")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_INTEGRITY", "0")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     s = ls.LocalStore()
     s.start()
@@ -124,7 +124,7 @@ class TestIntegrityEnabled:
         assert result["status"] == "valid", "Cost backfill must not break the chain"
 
     def test_verify_detects_tampered_immutable_field(self, store_with_integrity):
-        import clawmetry.local_store as ls
+        import clawscope.local_store as ls
         s = store_with_integrity
         s.ingest(_ev())
         _flush(s)
@@ -166,14 +166,14 @@ class TestIntegrityEnabled:
 
 def test_integrity_on_by_default(tmp_path, monkeypatch):
     """The tamper-evident chain is a Free, always-on feature: with no
-    CLAWMETRY_INTEGRITY env var set it must default ON and stamp new events
+    CLAWSCOPE_INTEGRITY env var set it must default ON and stamp new events
     (regression for the Security integrity card showing a perpetual 'empty'
     state because the chain was opt-in / off by default)."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.delenv("CLAWMETRY_INTEGRITY", raising=False)
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.delenv("CLAWSCOPE_INTEGRITY", raising=False)
+    import clawscope.local_store as ls
     importlib.reload(ls)
     assert ls._INTEGRITY_ENABLED is True, "integrity must be ON by default"
     s = ls.LocalStore()

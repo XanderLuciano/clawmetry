@@ -51,14 +51,14 @@ def _wait_flush(store, t=2.0):
 def _build_app(tmp_path, monkeypatch, *, enable_fast_path: bool,
                install_demo_skill: bool = True,
                with_linked: bool = False):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_READ", "1" if enable_fast_path else "0",
+        "CLAWSCOPE_LOCAL_STORE_READ", "1" if enable_fast_path else "0",
     )
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Steer daemon-proxy discovery away from a developer's real install
     # so the helper falls through to the tmp_path in-process LocalStore.

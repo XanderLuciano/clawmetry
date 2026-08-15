@@ -41,11 +41,11 @@ Notes for future maintainers:
   * We monkeypatch ``routes.local_query._DISCOVERY_PATH`` to a non-existent
     file so the in-process Flask test client never crosses the wire to a
     locally running production daemon (which would have different data).
-    Without this, on a developer machine where ``clawmetry`` is installed
+    Without this, on a developer machine where ``clawscope`` is installed
     and running, every ``_ls_call`` would punt to the real daemon and
     return that daemon's rows instead of our hermetic fixtures.
   * Hermetic env: ``tmp_path`` for both DuckDB and the OpenClaw home,
-    ``CLAWMETRY_LOCAL_STORE_*`` env knobs flushed via ``monkeypatch``.
+    ``CLAWSCOPE_LOCAL_STORE_*`` env knobs flushed via ``monkeypatch``.
   * Module reloads: ``local_store`` / ``sync`` / ``local_query`` /
     ``routes/*`` all snapshot env at import time, so we ``importlib.reload``
     them after setting env. Same pattern as ``test_e2e_real_openclaw_pipeline``.
@@ -152,30 +152,30 @@ def env(tmp_path, monkeypatch):
     openclaw_home = tmp_path / "openclaw"
     sessions_dir = openclaw_home / "agents" / "main" / "sessions"
     sessions_dir.mkdir(parents=True)
-    clawmetry_home = tmp_path / "clawmetry"
-    clawmetry_home.mkdir()
-    db_path = clawmetry_home / "events.duckdb"
+    clawscope_home = tmp_path / "clawscope"
+    clawscope_home.mkdir()
+    db_path = clawscope_home / "events.duckdb"
 
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(db_path))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
-    monkeypatch.setenv("CLAWMETRY_HOME", str(clawmetry_home))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(db_path))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_HOME", str(clawscope_home))
     monkeypatch.setenv("OPENCLAW_HOME", str(openclaw_home))
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(openclaw_home))
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(openclaw_home))
     monkeypatch.setenv("OPENCLAW_SESSIONS_DIR", str(sessions_dir))
 
     # Reload modules that snapshot env at import time.
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as sync_mod
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     import routes.local_query as lq
     importlib.reload(lq)
     # Force the daemon-discovery file to a path that doesn't exist so
     # ``_proxy_dispatch`` and ``local_store_via_daemon`` always punt to the
     # in-process store — keeps the test deterministic on machines with a
-    # real ClawMetry daemon running.
+    # real ClawScope daemon running.
     monkeypatch.setattr(
         lq, "_DISCOVERY_PATH", str(tmp_path / "no-such-discovery.json"),
         raising=True,
@@ -207,7 +207,7 @@ def env(tmp_path, monkeypatch):
     yield {
         "openclaw_home":  openclaw_home,
         "sessions_dir":   sessions_dir,
-        "clawmetry_home": clawmetry_home,
+        "clawscope_home": clawscope_home,
         "db_path":        db_path,
         "ls":             ls,
         "sync":           sync_mod,

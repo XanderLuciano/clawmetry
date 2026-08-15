@@ -21,7 +21,7 @@ def _make_mock_dashboard(rpc_return):
 
 
 def _reload_adapter():
-    import clawmetry.adapters.openclaw as oc_mod
+    import clawscope.adapters.openclaw as oc_mod
     importlib.reload(oc_mod)
     return oc_mod
 

@@ -14,7 +14,7 @@ import json
 
 
 def _sync():
-    return importlib.import_module("clawmetry.sync")
+    return importlib.import_module("clawscope.sync")
 
 
 def test_steady_state_phase_churn_does_not_reopen_banner(tmp_path, monkeypatch):

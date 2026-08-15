@@ -55,12 +55,12 @@ def isolated_store(tmp_path, monkeypatch):
     modules so each test can drive whichever entry point it wants
     (``store.ingest`` for direct event writes, ``sync.sync_sessions_recent``
     for the daemon path)."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
-    import clawmetry.local_store as ls
-    import clawmetry.sync as sync
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
+    import clawscope.local_store as ls
+    import clawscope.sync as sync
     importlib.reload(ls)
     importlib.reload(sync)
     yield {"ls": ls, "sync": sync, "tmp_path": tmp_path}
@@ -360,7 +360,7 @@ def test_transcript_renders_openclaw_event_shapes(isolated_store, monkeypatch):
     _wait_drained(store)
 
     # Reload routes/sessions.py so it picks up the same local_store singleton
-    # we've been writing to (it does a late ``from clawmetry import
+    # we've been writing to (it does a late ``from clawscope import
     # local_store`` so a reload is enough — no Flask app needed).
     import routes.sessions as sessions_mod
     importlib.reload(sessions_mod)

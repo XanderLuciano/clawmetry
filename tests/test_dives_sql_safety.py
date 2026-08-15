@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.dives_sql_safety.validate_sql``.
+"""Tests for ``clawscope.dives_sql_safety.validate_sql``.
 
 Covers the Dives SQL safety validator (issue #1000). Two suites:
 
@@ -23,7 +23,7 @@ import pytest
 # Make the package importable when running as `pytest tests/...` from repo root.
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from clawmetry.dives_sql_safety import (  # noqa: E402
+from clawscope.dives_sql_safety import (  # noqa: E402
     MAX_SQL_LENGTH,
     validate_sql,
 )

@@ -31,8 +31,8 @@ def _build_app(tmp_path, monkeypatch):
     # over the real ~/.openclaw on the dev box.
     monkeypatch.setenv("OPENCLAW_HOME", str(fake_home))
     # Force-disable the local-store fast path — irrelevant here, but
-    # keeps the test hermetic if the dev env has CLAWMETRY_LOCAL_STORE_READ=1.
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")
+    # keeps the test hermetic if the dev env has CLAWSCOPE_LOCAL_STORE_READ=1.
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")
 
     import routes.crons as cr
     importlib.reload(cr)

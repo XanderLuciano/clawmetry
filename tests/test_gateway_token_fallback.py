@@ -26,7 +26,7 @@ import dashboard  # noqa: E402
 def isolated_openclaw_dir(tmp_path, monkeypatch):
     """Point dashboard at a clean tmp openclaw dir and strip the env var."""
     monkeypatch.delenv("OPENCLAW_GATEWAY_TOKEN", raising=False)
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(tmp_path))
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(tmp_path))
     # Block the running-process path (Linux /proc) from leaking a token.
     monkeypatch.setattr(
         dashboard.os, "environ", dict(os.environ), raising=False

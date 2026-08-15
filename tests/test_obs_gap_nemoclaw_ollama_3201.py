@@ -12,7 +12,7 @@ import urllib.error
 
 import pytest
 
-from clawmetry.adapters.openclaw import (
+from clawscope.adapters.openclaw import (
     _resolve_ollama_host,
     _list_ollama_models,
     _sandbox_inference_configs,

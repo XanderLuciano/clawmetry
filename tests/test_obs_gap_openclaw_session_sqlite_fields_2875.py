@@ -31,7 +31,7 @@ _FAKE_BASE = {
 
 def _sessions(monkeypatch, extra_fields: dict):
     import dashboard as _d
-    import clawmetry.adapters.openclaw as oc_mod
+    import clawscope.adapters.openclaw as oc_mod
 
     fake = {**_FAKE_BASE, **extra_fields}
     monkeypatch.setattr(_d, "_get_sessions", lambda: [fake])

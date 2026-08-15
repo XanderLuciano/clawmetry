@@ -51,9 +51,9 @@ _ROW_KEYS = {
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -267,10 +267,10 @@ def test_inputs_are_lowercased_and_trimmed(ent):
 
 
 def test_helper_ignores_grace_mode(ent, monkeypatch):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     ent.invalidate()
     row_grace = ent.tier_locks_at(ent.TIER_CLOUD_PRO, ent.TIER_OSS)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     row_enforce = ent.tier_locks_at(ent.TIER_CLOUD_PRO, ent.TIER_OSS)
     assert row_grace == row_enforce

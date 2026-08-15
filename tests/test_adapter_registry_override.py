@@ -1,13 +1,13 @@
 """Tests for the adapter-registry override contract.
 
-The open-core plugin model depends on this: a clawmetry-pro plugin registers
+The open-core plugin model depends on this: a clawscope-pro plugin registers
 its closed adapter at import time, and OSS must let it win rather than clobber
 it with the bundled adapter. These lock the two behaviours that guarantee that:
 later-registration-wins (override by name) and get()-after-register.
 """
 from __future__ import annotations
 
-from clawmetry.adapters import base, registry
+from clawscope.adapters import base, registry
 
 
 class _FakeAdapter(base.AgentAdapter):

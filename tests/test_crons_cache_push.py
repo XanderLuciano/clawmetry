@@ -1,5 +1,5 @@
 """Tests for the cron-list heartbeat-piggyback cache push (closes
-clawmetry-cloud#948 — cloud Crons tab fix).
+clawscope-cloud#948 — cloud Crons tab fix).
 
 Epic #1032 removed the cloud's events-table read for the cron job list and
 left a comment claiming "data now flows via heartbeat-piggyback / DuckDB
@@ -37,21 +37,21 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def sync_with_seeded_crons(tmp_path, monkeypatch):
-    """Reload `clawmetry.sync` + `clawmetry.local_store` against a fresh
+    """Reload `clawscope.sync` + `clawscope.local_store` against a fresh
     DuckDB seeded with a couple of cron jobs in the shape `sync_crons`
     writes via `ingest_cron`. Yields (sync_module, config, seeded_jobs)."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     store = ls.get_store()
@@ -106,17 +106,17 @@ def sync_with_seeded_crons(tmp_path, monkeypatch):
 def sync_with_empty_crons(tmp_path, monkeypatch):
     """Fresh DuckDB with no crons rows — fresh-install / zero-crons case."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as s
+    import clawscope.sync as s
     importlib.reload(s)
 
     config = {
@@ -145,7 +145,7 @@ def test_build_crons_cache_pushes_returns_one_entry(sync_with_seeded_crons):
     entry = pushes[0]
 
     # Key shape: crons:{owner_hash}:{node_id} — must match the cloud
-    # read path (clawmetry-cloud routes/cloud.py:api_cloud_crons).
+    # read path (clawscope-cloud routes/cloud.py:api_cloud_crons).
     expected_owner = s._owner_hash_for_token(config["api_key"])
     assert entry["key"] == f"crons:{expected_owner}:node-cron-test"
 

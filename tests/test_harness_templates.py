@@ -9,10 +9,10 @@ import re
 
 import pytest
 
-from clawmetry import harness_templates as ht
+from clawscope import harness_templates as ht
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP_JS = os.path.join(REPO, "clawmetry", "static", "js", "app.js")
+APP_JS = os.path.join(REPO, "clawscope", "static", "js", "app.js")
 
 
 def test_builtins_registered():

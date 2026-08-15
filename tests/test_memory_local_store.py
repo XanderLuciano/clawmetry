@@ -1,7 +1,7 @@
 """Tests for the bp_memory routes' local-store fast path.
 
 Mirrors test_sessions_local_fastpath.py — opt-in via
-CLAWMETRY_LOCAL_STORE_READ=1; falls through to the legacy filesystem path
+CLAWSCOPE_LOCAL_STORE_READ=1; falls through to the legacy filesystem path
 when the flag is unset OR the local memory_blobs table is empty.
 
 Routes covered:
@@ -10,7 +10,7 @@ Routes covered:
   - /api/memory-analytics — aggregate stats with bloat detection
 
 Schema-method coverage:
-  - clawmetry.local_store.LocalStore.query_memory_blobs() — newest-first,
+  - clawscope.local_store.LocalStore.query_memory_blobs() — newest-first,
     filter by agent_type/agent_id/path_prefix, decoded blob payload.
 """
 
@@ -29,11 +29,11 @@ from flask import Flask
 def app(tmp_path, monkeypatch):
     """Flask app with bp_memory registered, fresh DuckDB per test, fast-path
     flag enabled."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.infra as infra_mod
     importlib.reload(infra_mod)
@@ -53,11 +53,11 @@ def app_no_flag(tmp_path, monkeypatch):
     handler must fall through to the filesystem path. WORKSPACE pointed
     at an empty tmp dir so the legacy code returns an empty list rather
     than reading the developer's real ~/.openclaw."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")  # force legacy path
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")  # force legacy path
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import dashboard as _d
     monkeypatch.setattr(_d, "WORKSPACE", str(tmp_path), raising=False)
@@ -234,9 +234,9 @@ def test_memory_analytics_disabled_without_flag(app_no_flag):
 def store(tmp_path, monkeypatch):
     """Fresh isolated DuckDB per test for direct query_memory_blobs() tests
     (no Flask wiring)."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     s = ls.LocalStore()
     s.start()

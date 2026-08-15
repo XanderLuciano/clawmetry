@@ -1,9 +1,9 @@
 """Audit P0 #5 — `_read_cloud_token` falls back to the daemon's own config.
 
 Before this fix, ``dashboard._read_cloud_token`` only looked at
-``~/.openclaw/openclaw.json:clawmetry.cloudToken`` (written by
-``clawmetry connect``). On machines where the daemon was paired via
-``python -m clawmetry.sync`` (which writes ``~/.clawmetry/config.json``)
+``~/.openclaw/openclaw.json:clawscope.cloudToken`` (written by
+``clawscope connect``). On machines where the daemon was paired via
+``python -m clawscope.sync`` (which writes ``~/.clawscope/config.json``)
 the dashboard never saw the bearer and the entire Alerts UI 401'd via
 ``/api/cloud-proxy/*`` even though cloud sync was live.
 
@@ -39,12 +39,12 @@ def _write_openclaw(home, token):
     p = home / ".openclaw"
     p.mkdir(parents=True, exist_ok=True)
     (p / "openclaw.json").write_text(
-        json.dumps({"clawmetry": {"cloudToken": token}})
+        json.dumps({"clawscope": {"cloudToken": token}})
     )
 
 
 def _write_daemon(home, api_key):
-    p = home / ".clawmetry"
+    p = home / ".clawscope"
     p.mkdir(parents=True, exist_ok=True)
     (p / "config.json").write_text(json.dumps({"api_key": api_key}))
 
@@ -56,7 +56,7 @@ def test_openclaw_sidecar_only_present(tmp_path, reload_dashboard):
     assert reload_dashboard._read_cloud_token() == "openclaw-sidecar-token-xyz"
 
 
-def test_clawmetry_config_only_present(tmp_path, reload_dashboard):
+def test_clawscope_config_only_present(tmp_path, reload_dashboard):
     """Audit P0 #5 — daemon-only paired machine now resolves to the
     ``api_key`` instead of returning None and trapping the Alerts UI."""
     _write_daemon(tmp_path, "cm_551daemonkey")
@@ -71,7 +71,7 @@ def test_neither_present_returns_falsy(tmp_path, reload_dashboard):
 
 def test_openclaw_wins_when_both_present(tmp_path, reload_dashboard):
     """If both sources exist, the OpenClaw sidecar token wins so an
-    explicit ``clawmetry connect`` write isn't shadowed by the daemon
+    explicit ``clawscope connect`` write isn't shadowed by the daemon
     pairing key."""
     _write_openclaw(tmp_path, "openclaw-wins")
     _write_daemon(tmp_path, "cm_should-not-be-used")

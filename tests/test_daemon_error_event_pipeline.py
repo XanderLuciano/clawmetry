@@ -1,7 +1,7 @@
 """Tests for the daemon-error → DuckDB → health-card pipeline (PRD #1133 layer 4).
 
 PR #1139 surfaced daemon errors on the System Health card by parsing
-``~/.clawmetry/sync.log`` text on every ``/api/system-health`` call — a
+``~/.clawscope/sync.log`` text on every ``/api/system-health`` call — a
 DuckDB-first-rule violation. This follow-up:
 
   1. Has the daemon ALSO write each ERROR-level log record into the local
@@ -41,7 +41,7 @@ import pytest
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    """Fresh DuckDB per test + reloaded ``clawmetry.sync`` + ``routes.health``
+    """Fresh DuckDB per test + reloaded ``clawscope.sync`` + ``routes.health``
     so handler installation and read-side both target the tmp file.
 
     The Python ``logging`` module returns the SAME logger instance across
@@ -50,27 +50,27 @@ def env(tmp_path, monkeypatch):
     test to avoid handler instances pointing at the previous test's
     DuckDB store leaking into the current test.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "clawmetry.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
     # Also point the daemon's CONFIG_DIR at tmp so load_config() in the
     # handler's node_id resolution doesn't pull the dev machine's real
-    # ~/.clawmetry/config.json (which would leak the host's node_id into
+    # ~/.clawscope/config.json (which would leak the host's node_id into
     # rows that the read side then ignores).
     monkeypatch.setenv("HOME", str(tmp_path))
 
     # Strip pre-existing daemon-error handlers from prior tests (logging
     # loggers survive importlib.reload).
-    daemon_log = logging.getLogger("clawmetry-sync")
+    daemon_log = logging.getLogger("clawscope-sync")
     pre_existing = list(daemon_log.handlers)
     for h in pre_existing:
         if type(h).__name__ == "_DaemonErrorDuckDBHandler":
             daemon_log.removeHandler(h)
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
-    import clawmetry.sync as sync_mod
+    import clawscope.sync as sync_mod
     importlib.reload(sync_mod)
     import routes.health as hp
     importlib.reload(hp)
@@ -122,8 +122,8 @@ class TestHandler:
         assert len(rows) == 1
         ev = rows[0]
         assert ev["event_type"] == "daemon.error"
-        assert ev["agent_id"] == "clawmetry-daemon"
-        assert ev["agent_type"] == "clawmetry"
+        assert ev["agent_id"] == "clawscope-daemon"
+        assert ev["agent_type"] == "clawscope"
         assert ev["data"]["message"].startswith("Sync cycle error:")
 
     def test_exception_info_is_captured(self, env):
@@ -218,7 +218,7 @@ class TestPipeline:
         assert msgs == ["first cycle error", "second cycle error", "third cycle error"]
         for r in rows:
             assert r["event_type"] == "daemon.error"
-            assert r["agent_id"] == "clawmetry-daemon"
+            assert r["agent_id"] == "clawscope-daemon"
 
     def test_handler_swallows_local_store_exceptions(self, env, monkeypatch):
         """If local_store.ingest() raises (writer locked, DuckDB closed,
@@ -257,8 +257,8 @@ class TestComputeDaemonHealth:
             store.ingest({
                 "id": f"ev-recent-{i}",
                 "node_id": "test-node",
-                "agent_id": "clawmetry-daemon",
-                "agent_type": "clawmetry",
+                "agent_id": "clawscope-daemon",
+                "agent_type": "clawscope",
                 "event_type": "daemon.error",
                 "ts": ts.isoformat(),
                 "data": {"message": last_msg if i == 0 else f"recent err {i}"},
@@ -268,8 +268,8 @@ class TestComputeDaemonHealth:
             store.ingest({
                 "id": f"ev-old-{i}",
                 "node_id": "test-node",
-                "agent_id": "clawmetry-daemon",
-                "agent_type": "clawmetry",
+                "agent_id": "clawscope-daemon",
+                "agent_type": "clawscope",
                 "event_type": "daemon.error",
                 "ts": ts.isoformat(),
                 "data": {"message": f"old err {i}"},
@@ -295,7 +295,7 @@ class TestComputeDaemonHealth:
         log_path = tmp_path / "sync.log"
         ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S,000")
         log_path.write_text(
-            f"{ts} [clawmetry-sync] ERROR fallback-source probe\n", encoding="utf-8"
+            f"{ts} [clawscope-sync] ERROR fallback-source probe\n", encoding="utf-8"
         )
         out = hp.compute_daemon_health(log_path=str(log_path))
         # No DuckDB rows → fallback path tagged _source='sync_log'.

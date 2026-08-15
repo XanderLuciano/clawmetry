@@ -12,7 +12,7 @@ import time
 import pytest
 
 pytest.importorskip("opentelemetry.proto.collector.logs.v1.logs_service_pb2",
-                    reason="opentelemetry-proto not installed (pip install clawmetry[otel])")
+                    reason="opentelemetry-proto not installed (pip install clawscope[otel])")
 
 from opentelemetry.proto.collector.logs.v1 import logs_service_pb2  # noqa: E402
 from opentelemetry.proto.logs.v1 import logs_pb2  # noqa: E402

@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from clawmetry.adapters.openclaw import _openshell_sandbox_logs
+from clawscope.adapters.openclaw import _openshell_sandbox_logs
 
 
 # -- _openshell_sandbox_logs --------------------------------------------------

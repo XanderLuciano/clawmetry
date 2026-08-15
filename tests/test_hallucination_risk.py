@@ -4,8 +4,8 @@ The score combines three signals (temperature, token entropy, response
 length) into a Low / Medium / High label that the Brain tab paints next
 to every assistant chip. These tests pin the contract for:
 
-  1. ``clawmetry.risk.compute_hallucination_risk`` — pure scoring fn.
-  2. ``clawmetry.risk.is_llm_event``               — event-type filter.
+  1. ``clawscope.risk.compute_hallucination_risk`` — pure scoring fn.
+  2. ``clawscope.risk.is_llm_event``               — event-type filter.
   3. ``/api/brain-history``                        — risk field on the wire.
 
 Parametrized matrix in ``test_compute_hallucination_risk_table`` keeps
@@ -21,7 +21,7 @@ import time
 import pytest
 from flask import Flask
 
-from clawmetry.risk import (
+from clawscope.risk import (
     compute_hallucination_risk,
     is_llm_event,
     session_has_high_risk,
@@ -209,12 +209,12 @@ def brain_app(tmp_path, monkeypatch):
     we can assert risk-field presence on the same code path the
     dashboard hits in production.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)

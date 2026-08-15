@@ -1,4 +1,4 @@
-"""Pure-unit tests for ``clawmetry.alert_evaluator`` (PRD #779 PR-D pt2).
+"""Pure-unit tests for ``clawscope.alert_evaluator`` (PRD #779 PR-D pt2).
 
 No DuckDB, no network, no daemon globals — exercises the evaluator's three
 condition types + dedup memo + degenerate inputs. Runs in <1s.
@@ -16,7 +16,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 
-from clawmetry import alert_evaluator  # noqa: E402
+from clawscope import alert_evaluator  # noqa: E402
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────

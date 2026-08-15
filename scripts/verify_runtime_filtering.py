@@ -10,8 +10,8 @@ filter that hard-codes one runtime (or no-ops on an aggregate) is caught.
 Usage:
     python3 scripts/verify_runtime_filtering.py [--node NODE_ID] [--base URL]
 
-Auth/node resolve from (in order): CLI flags, env (CLAWMETRY_API_KEY /
-CLAWMETRY_NODE_ID / CLAWMETRY_API_BASE), then ~/.clawmetry/config.json.
+Auth/node resolve from (in order): CLI flags, env (CLAWSCOPE_API_KEY /
+CLAWSCOPE_NODE_ID / CLAWSCOPE_API_BASE), then ~/.clawscope/config.json.
 
 Exit 0 = all runtimes scope correctly; 1 = at least one leak/mismatch; 2 = setup
 error (no key/node). Never throws past main()."""
@@ -26,7 +26,7 @@ import urllib.request
 
 def _load_config() -> dict:
     try:
-        p = os.path.expanduser("~/.clawmetry/config.json")
+        p = os.path.expanduser("~/.clawscope/config.json")
         with open(p, "r", encoding="utf-8") as fh:
             return json.load(fh) or {}
     except Exception:
@@ -54,16 +54,16 @@ def _session_count(resp) -> int | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--node", default=os.environ.get("CLAWMETRY_NODE_ID", ""))
-    ap.add_argument("--base", default=os.environ.get("CLAWMETRY_API_BASE", "https://app.clawmetry.com"))
-    ap.add_argument("--key", default=os.environ.get("CLAWMETRY_API_KEY", ""))
+    ap.add_argument("--node", default=os.environ.get("CLAWSCOPE_NODE_ID", ""))
+    ap.add_argument("--base", default=os.environ.get("CLAWSCOPE_API_BASE", "https://app.clawmetry.com"))
+    ap.add_argument("--key", default=os.environ.get("CLAWSCOPE_API_KEY", ""))
     args = ap.parse_args()
 
     cfg = _load_config()
     api_key = args.key or cfg.get("api_key", "")
     node = args.node or cfg.get("node_id", "")
     if not api_key or not node:
-        print("ERROR: need an api_key and node_id (flags, env, or ~/.clawmetry/config.json)")
+        print("ERROR: need an api_key and node_id (flags, env, or ~/.clawscope/config.json)")
         return 2
 
     print(f"[verify-runtime-filtering] node={node} base={args.base}")

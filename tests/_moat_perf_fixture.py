@@ -241,19 +241,19 @@ def seed_store(tmp_path, monkeypatch):
 
     Reload + isolation pattern mirrors
     ``tests/test_duckdb_fastpath_v3_invariants.py::store`` so the daemon
-    discovery shim doesn't leak through to ``~/.clawmetry/local_query.json``.
+    discovery shim doesn't leak through to ``~/.clawscope/local_query.json``.
     """
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1000")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1000")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
     # Block daemon proxy so the fast-path helpers hit OUR isolated store,
-    # not whatever ~/.clawmetry/local_query.json points at on the dev box.
+    # not whatever ~/.clawscope/local_query.json points at on the dev box.
     monkeypatch.setattr(lq, "_read_discovery", lambda: None)
 
     store = ls.get_store()

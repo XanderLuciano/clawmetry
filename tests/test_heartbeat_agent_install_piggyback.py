@@ -29,17 +29,17 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def sync_mod(tmp_path, monkeypatch):
-    """Reload ``clawmetry.sync`` in a clean env so module-level caches
+    """Reload ``clawscope.sync`` in a clean env so module-level caches
     (``_agent_install_cache``) reset between tests."""
     # Point detection at an empty temp dir by default — each test overrides
     # for the variant it's exercising.
     monkeypatch.setenv("OPENCLAW_HOME", str(tmp_path / "no-openclaw"))
     monkeypatch.setenv("HOME", str(tmp_path / "fake-home"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
 
-    sys.modules.pop("clawmetry.local_store", None)
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as s
+    sys.modules.pop("clawscope.local_store", None)
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as s
     importlib.reload(s)
     # Force a fresh cache evaluation per test.
     s._agent_install_cache["ts"] = 0.0

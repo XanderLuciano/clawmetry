@@ -19,7 +19,7 @@ session JSONL on a real machine:
 
 from __future__ import annotations
 
-from clawmetry.providers_pricing import estimate_event_cost_usd
+from clawscope.providers_pricing import estimate_event_cost_usd
 from routes.tracing import _build_spans, _event_cost, _summarize_trace
 
 

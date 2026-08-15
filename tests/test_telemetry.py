@@ -1,4 +1,4 @@
-"""Tests for clawmetry/telemetry.py — first-run anonymous install ping.
+"""Tests for clawscope/telemetry.py — first-run anonymous install ping.
 
 These tests stub the network layer entirely so nothing actually leaves
 the box. The telemetry module is intentionally fault-tolerant, so we
@@ -18,8 +18,8 @@ import pytest
 @pytest.fixture
 def telemetry(monkeypatch, tmp_path):
     """Reload telemetry with CONFIG_DIR pointed at a tmp path so the
-    test never touches the user's real ~/.clawmetry/."""
-    from clawmetry import telemetry as t
+    test never touches the user's real ~/.clawscope/."""
+    from clawscope import telemetry as t
     importlib.reload(t)
     monkeypatch.setattr(t, "CONFIG_DIR", tmp_path)
     monkeypatch.setattr(t, "INSTALL_ID_FILE", tmp_path / "install_id")
@@ -29,13 +29,13 @@ def telemetry(monkeypatch, tmp_path):
     for k in ("CI", "GITHUB_ACTIONS", "GITLAB_CI", "CIRCLECI", "TRAVIS",
               "BUILDKITE", "JENKINS_URL", "TEAMCITY_VERSION",
               "BITBUCKET_BUILD_NUMBER", "CODEBUILD_BUILD_ID", "DRONE",
-              "AGENT_NAME", "CLAWMETRY_NO_TELEMETRY", "DO_NOT_TRACK"):
+              "AGENT_NAME", "CLAWSCOPE_NO_TELEMETRY", "DO_NOT_TRACK"):
         monkeypatch.delenv(k, raising=False)
     return t
 
 
 def test_optout_via_env(telemetry, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_NO_TELEMETRY", "1")
+    monkeypatch.setenv("CLAWSCOPE_NO_TELEMETRY", "1")
     assert telemetry._is_optout() is True
     assert telemetry.maybe_ping("0.0.0") is None
 
@@ -49,7 +49,7 @@ def test_optout_via_do_not_track(telemetry, monkeypatch):
 def test_optout_env_falsy_values_are_off(telemetry, monkeypatch):
     """Empty / 0 / false should NOT be treated as opt-out."""
     for val in ("", "0", "false", "False"):
-        monkeypatch.setenv("CLAWMETRY_NO_TELEMETRY", val)
+        monkeypatch.setenv("CLAWSCOPE_NO_TELEMETRY", val)
         assert telemetry._is_optout() is False, f"unexpected opt-out for {val!r}"
 
 
@@ -140,7 +140,7 @@ def test_pinged_marker_prevents_double_post(telemetry):
 
 
 def test_maybe_ping_optout_returns_none(telemetry, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_NO_TELEMETRY", "1")
+    monkeypatch.setenv("CLAWSCOPE_NO_TELEMETRY", "1")
     with patch("urllib.request.urlopen") as urlopen:
         result = telemetry.maybe_ping("0.0.0")
         # No thread spawned, no network call.

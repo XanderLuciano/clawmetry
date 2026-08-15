@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Clawbert — the ClawMetry mascot, ported verbatim from
+// Clawbert — the ClawScope mascot, ported verbatim from
 // frontend/src/mascot.tsx. Inline SVG so it can be tinted, posed, and reused
 // anywhere in the system.
 

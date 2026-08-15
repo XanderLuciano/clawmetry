@@ -1,5 +1,5 @@
 #!/bin/bash
-# ClawMetry — One-line installer (macOS + Linux)
+# ClawScope — One-line installer (macOS + Linux)
 # Usage: curl -fsSL https://clawmetry.com/install.sh | bash
 set -e
 
@@ -12,7 +12,7 @@ DIM='\033[2m'
 NC='\033[0m'
 
 echo ""
-echo -e "  ${BOLD}🦞 ClawMetry${NC}  ${DIM}Observability for your AI agents${NC}"
+echo -e "  ${BOLD}🦞 ClawScope${NC}  ${DIM}Observability for your AI agents${NC}"
 echo -e "  $(printf '%.0s─' {1..50})"
 echo ""
 
@@ -20,7 +20,7 @@ echo ""
 _T0=$(date +%s)
 
 # ── Spinner helper for silent stages ────────────────────────────────────────
-# Curl-bash users used to stare at "Installing clawmetry from PyPI…" for 5+
+# Curl-bash users used to stare at "Installing clawscope from PyPI…" for 5+
 # seconds with no feedback while pip ran. ``_step`` wraps any silent command
 # with a labeled spinner that shows elapsed-vs-expected seconds, surfaces
 # captured stdout+stderr if the command fails, and obeys ``set -e``.
@@ -35,7 +35,7 @@ _step() {
   local label="$1"; shift
   local expected="$1"; shift
   local logfile
-  logfile=$(mktemp -t clawmetry-step.XXXXXX 2>/dev/null || mktemp)
+  logfile=$(mktemp -t clawscope-step.XXXXXX 2>/dev/null || mktemp)
 
   # Non-interactive output: plain log line, foreground exec, no spinner.
   if ! [ -t 1 ]; then
@@ -113,16 +113,16 @@ _step() {
 # do nothing for daemons that the user started by hand. We track the
 # pre-existing daemon here so the post-install cleanup block (further down)
 # can ``pkill -f`` it after the new code is in place.
-CLAWMETRY_RESTART_AFTER=0
-_existing_pids=$(pgrep -f "clawmetry\.sync|clawmetry --port|clawmetry$" 2>/dev/null || true)
+CLAWSCOPE_RESTART_AFTER=0
+_existing_pids=$(pgrep -f "clawscope\.sync|clawscope --port|clawscope$" 2>/dev/null || true)
 if [ -n "$_existing_pids" ]; then
   _count=$(echo "$_existing_pids" | wc -l | tr -d ' ')
-  echo -e "  ${DIM}↻ Detected ${_count} existing clawmetry process(es) — will restart after upgrade:${NC}"
+  echo -e "  ${DIM}↻ Detected ${_count} existing clawscope process(es) — will restart after upgrade:${NC}"
   for _p in $_existing_pids; do
     _cmd=$(ps -p "$_p" -o command= 2>/dev/null | cut -c1-90 || echo "(gone)")
     echo -e "    ${DIM}  pid $_p: $_cmd${NC}"
   done
-  CLAWMETRY_RESTART_AFTER=1
+  CLAWSCOPE_RESTART_AFTER=1
 fi
 
 # ── Detect OS ───────────────────────────────────────────────────────────────
@@ -132,7 +132,7 @@ OS="$(uname -s)"
 case "$OS" in
   Darwin)
     echo -e "  → Detected macOS"
-    INSTALL_DIR="$HOME/.clawmetry"
+    INSTALL_DIR="$HOME/.clawscope"
     BIN_DIR="$HOME/.local/bin"
     USE_SUDO=""
     if ! command -v python3 &>/dev/null; then
@@ -147,7 +147,7 @@ case "$OS" in
     ;;
   Linux)
     echo -e "  → Detected Linux"
-    INSTALL_DIR="/opt/clawmetry"
+    INSTALL_DIR="/opt/clawscope"
     BIN_DIR="/usr/local/bin"
     USE_SUDO="sudo"
     if command -v apt-get &>/dev/null; then
@@ -169,15 +169,15 @@ case "$OS" in
 esac 
 
 # ── Early exit: already up to date ──────────────────────────────────────────
-if [ -x "$INSTALL_DIR/bin/clawmetry" ]; then
-  _CURRENT=$("$INSTALL_DIR/bin/clawmetry" --version 2>/dev/null | awk '{print $NF}')
+if [ -x "$INSTALL_DIR/bin/clawscope" ]; then
+  _CURRENT=$("$INSTALL_DIR/bin/clawscope" --version 2>/dev/null | awk '{print $NF}')
   _LATEST=$("$INSTALL_DIR/bin/python3" -c "
 import json, urllib.request
-r = urllib.request.urlopen('https://pypi.org/pypi/clawmetry/json', timeout=2)
+r = urllib.request.urlopen('https://pypi.org/pypi/clawscope/json', timeout=2)
 print(json.loads(r.read())['info']['version'])
 " 2>/dev/null)
   if [ -n "$_CURRENT" ] && [ "$_CURRENT" = "$_LATEST" ] && [ -n "$_existing_pids" ]; then
-    echo -e "  ${GREEN}${BOLD}✓ ClawMetry $_CURRENT already up to date${NC}"
+    echo -e "  ${GREEN}${BOLD}✓ ClawScope $_CURRENT already up to date${NC}"
     exit 0
   fi
 fi
@@ -191,13 +191,13 @@ _CM_CFG_BAK=""
 if [ -f "$INSTALL_DIR/config.json" ]; then
   _CM_CFG_BAK=$(mktemp)
   cp "$INSTALL_DIR/config.json" "$_CM_CFG_BAK"
-elif [ -f "$HOME/.clawmetry/config.json" ] && [ "$INSTALL_DIR" = "$HOME/.clawmetry" ]; then
+elif [ -f "$HOME/.clawscope/config.json" ] && [ "$INSTALL_DIR" = "$HOME/.clawscope" ]; then
   _CM_CFG_BAK=$(mktemp)
-  cp "$HOME/.clawmetry/config.json" "$_CM_CFG_BAK"
+  cp "$HOME/.clawscope/config.json" "$_CM_CFG_BAK"
 fi
 
 # Upgrade in place when a venv already exists — do NOT `rm -rf "$INSTALL_DIR"`.
-# That directory also holds the user's DuckDB store (~/.clawmetry/clawmetry.duckdb),
+# That directory also holds the user's DuckDB store (~/.clawscope/clawmetry.duckdb),
 # config.json, sync.pid and the LIVE sync daemon's working files. A blanket wipe
 # (a) silently destroys local history on every upgrade, and (b) races the running
 # daemon, which keeps recreating DuckDB WAL/tmp files mid-delete so the final
@@ -253,8 +253,8 @@ if command -v uv >/dev/null 2>&1; then
   # index that doesn't list the just-published version), leaving the
   # daemon on the OLD wheel even after the launchctl kicks below fire.
   # Verified locally on 2026-05-15 via PR #1260 → 0.12.197 publish race.
-  _step "Installing clawmetry from PyPI (uv)" 5 \
-    $USE_SUDO "$_UV_BIN" pip install --python "$INSTALL_DIR/bin/python3" --quiet --upgrade --refresh clawmetry
+  _step "Installing clawscope from PyPI (uv)" 5 \
+    $USE_SUDO "$_UV_BIN" pip install --python "$INSTALL_DIR/bin/python3" --quiet --upgrade --refresh clawscope
 else
   # pip path is much slower (~30s for the install alone) — make sure the
   # spinner conveys that so users don't think the script is wedged.
@@ -264,8 +264,8 @@ else
   fi
   _step "Upgrading pip" 5 \
     $USE_SUDO "$INSTALL_DIR/bin/pip" install --upgrade pip
-  _step "Installing clawmetry from PyPI (pip)" 30 \
-    $USE_SUDO "$INSTALL_DIR/bin/pip" install --no-cache-dir --upgrade clawmetry
+  _step "Installing clawscope from PyPI (pip)" 30 \
+    $USE_SUDO "$INSTALL_DIR/bin/pip" install --no-cache-dir --upgrade clawscope
 fi
 
 # Restore data files stashed aside for the venv rebuild (DuckDB store, config,
@@ -284,10 +284,10 @@ fi
 
 # Create symlink
 mkdir -p "$BIN_DIR" 2>/dev/null || $USE_SUDO mkdir -p "$BIN_DIR"
-$USE_SUDO ln -sf "$INSTALL_DIR/bin/clawmetry" "$BIN_DIR/clawmetry"
+$USE_SUDO ln -sf "$INSTALL_DIR/bin/clawscope" "$BIN_DIR/clawscope"
 
-CLAWMETRY_BIN="$BIN_DIR/clawmetry"
-CLAWMETRY_VERSION=$("$INSTALL_DIR/bin/python3" -c "import importlib.metadata; print(importlib.metadata.version('clawmetry'))" 2>/dev/null || echo "installed")
+CLAWSCOPE_BIN="$BIN_DIR/clawscope"
+CLAWSCOPE_VERSION=$("$INSTALL_DIR/bin/python3" -c "import importlib.metadata; print(importlib.metadata.version('clawscope'))" 2>/dev/null || echo "installed")
 
 # ── Restart launchd jobs (macOS) ─────────────────────────────────────────────
 # After a venv reinstall, the dashboard/sync daemons launched at boot are
@@ -296,15 +296,15 @@ CLAWMETRY_VERSION=$("$INSTALL_DIR/bin/python3" -c "import importlib.metadata; pr
 # restarts them cleanly. Issue #1127.
 #
 # We also detect any plist whose ProgramArguments[0] points at a stale path
-# (e.g. a previous Homebrew clawmetry or ~/.local) and rewrite it to the
+# (e.g. a previous Homebrew clawscope or ~/.local) and rewrite it to the
 # fresh venv binary so the next reboot picks up the right interpreter.
 if [ "$OS" = "Darwin" ]; then
   echo -e "  → Refreshing macOS launchd jobs..."
   _LA_DIR="$HOME/Library/LaunchAgents"
   _UID=$(id -u)
   _DARWIN_PLIST_FOUND=0
-  # Step 1: rewrite stale ProgramArguments[0] in any com.clawmetry.* plist.
-  for _plist in "$_LA_DIR"/com.clawmetry.*.plist; do
+  # Step 1: rewrite stale ProgramArguments[0] in any com.clawscope.* plist.
+  for _plist in "$_LA_DIR"/com.clawscope.*.plist; do
     [ -f "$_plist" ] || continue
     _DARWIN_PLIST_FOUND=1
     _current=$(/usr/libexec/PlistBuddy -c "Print :ProgramArguments:0" "$_plist" 2>/dev/null || echo "")
@@ -314,13 +314,13 @@ if [ "$OS" = "Darwin" ]; then
         # Already pointing at the fresh venv — no rewrite needed.
         ;;
       *)
-        # Sync daemon plists invoke `python3 -m clawmetry.sync`; the
-        # dashboard plist runs the `clawmetry` console script. Pick the
+        # Sync daemon plists invoke `python3 -m clawscope.sync`; the
+        # dashboard plist runs the `clawscope` console script. Pick the
         # matching target binary inside the new venv.
-        if [ "$_label" = "com.clawmetry.sync" ] || [[ "$_current" == *python* ]]; then
+        if [ "$_label" = "com.clawscope.sync" ] || [[ "$_current" == *python* ]]; then
           _new="$INSTALL_DIR/bin/python3"
         else
-          _new="$INSTALL_DIR/bin/clawmetry"
+          _new="$INSTALL_DIR/bin/clawscope"
         fi
         if [ -n "$_current" ] && [ "$_current" != "$_new" ]; then
           /usr/libexec/PlistBuddy -c "Set :ProgramArguments:0 $_new" "$_plist" 2>/dev/null || true
@@ -328,20 +328,20 @@ if [ "$OS" = "Darwin" ]; then
         ;;
     esac
 
-    # Issue #1310 — ensure CLAWMETRY_ENABLE_WS_TAP=1 is set on the sync
+    # Issue #1310 — ensure CLAWSCOPE_ENABLE_WS_TAP=1 is set on the sync
     # plist so Telegram/Signal/Slack channel messages reach DuckDB. The
     # gateway WS tap was flipped opt-in by PR #1228 (gateway_tap.py:589
     # gated on this env var); without it operators see an empty Brain
     # feed despite active channel traffic. Idempotent — Add fails if the
     # key already exists, then Set updates it. Sync plist only.
-    if [ "$_label" = "com.clawmetry.sync" ]; then
+    if [ "$_label" = "com.clawscope.sync" ]; then
       /usr/libexec/PlistBuddy -c "Add :EnvironmentVariables dict" "$_plist" 2>/dev/null || true
-      /usr/libexec/PlistBuddy -c "Add :EnvironmentVariables:CLAWMETRY_ENABLE_WS_TAP string 1" "$_plist" 2>/dev/null \
-        || /usr/libexec/PlistBuddy -c "Set :EnvironmentVariables:CLAWMETRY_ENABLE_WS_TAP 1" "$_plist" 2>/dev/null || true
+      /usr/libexec/PlistBuddy -c "Add :EnvironmentVariables:CLAWSCOPE_ENABLE_WS_TAP string 1" "$_plist" 2>/dev/null \
+        || /usr/libexec/PlistBuddy -c "Set :EnvironmentVariables:CLAWSCOPE_ENABLE_WS_TAP 1" "$_plist" 2>/dev/null || true
     fi
   done
 
-  # Step 2: kickstart any registered com.clawmetry.* job in the BACKGROUND.
+  # Step 2: kickstart any registered com.clawscope.* job in the BACKGROUND.
   #
   # ``launchctl kickstart -k`` is *synchronous* — it blocks until the daemon
   # process is alive again. For NemoClaw sandbox plists that run
@@ -354,7 +354,7 @@ if [ "$OS" = "Darwin" ]; then
   #
   # `|| true` so systems without launchd running (CI containers, Linux
   # subprocess) don't abort the installer.
-  for _plist in "$_LA_DIR"/com.clawmetry.*.plist; do
+  for _plist in "$_LA_DIR"/com.clawscope.*.plist; do
     [ -f "$_plist" ] || continue
     _label=$(basename "$_plist" .plist)
     ( launchctl kickstart -k "gui/$_UID/$_label" >/dev/null 2>&1 || true ) &
@@ -369,17 +369,17 @@ if [ "$OS" = "Darwin" ]; then
   fi
 
   # Cross-platform sanity: no plist means user installed via pip directly
-  # without running `clawmetry connect`, so there is no managed daemon to
+  # without running `clawscope connect`, so there is no managed daemon to
   # restart. Print a manual hint instead of staying silent.
   if [ "$_DARWIN_PLIST_FOUND" = "0" ]; then
-    echo -e "  ${DIM}Hint: no managed daemon found. If clawmetry was already running,${NC}"
-    echo -e "  ${DIM}restart it with: pkill -f clawmetry && nohup clawmetry &${NC}"
+    echo -e "  ${DIM}Hint: no managed daemon found. If clawscope was already running,${NC}"
+    echo -e "  ${DIM}restart it with: pkill -f clawscope && nohup clawscope &${NC}"
   fi
 fi
 
 # ── Restart user daemon (Linux + WSL) ────────────────────────────────────────
 # Same stale-venv problem as macOS (#1182). Linux uses systemd --user units
-# registered as `clawmetry-sync.service` (see clawmetry/cli.py::_register_systemd).
+# registered as `clawscope-sync.service` (see clawscope/cli.py::_register_systemd).
 # WSL ships without systemd by default, so we fall back to a pkill hint.
 if [ "$OS" = "Linux" ]; then
   echo -e "  → Refreshing systemd user services..."
@@ -389,7 +389,7 @@ if [ "$OS" = "Linux" ]; then
   fi
 
   _RESTARTED=0
-  # Prefer systemd --user when both systemctl is present AND a clawmetry unit
+  # Prefer systemd --user when both systemctl is present AND a clawscope unit
   # is registered. `list-unit-files` enumerates installed units even when none
   # are running, which is what we want here.
   #
@@ -400,18 +400,18 @@ if [ "$OS" = "Linux" ]; then
   # fire-and-forget pattern. (#1215)
   if [ "$_IS_WSL" = "0" ] && command -v systemctl >/dev/null 2>&1; then
     # root over SSH usually has no `systemctl --user` D-Bus session, so
-    # clawmetry/cli.py::_register_systemd installs a SYSTEM service for root.
+    # clawscope/cli.py::_register_systemd installs a SYSTEM service for root.
     # Restart that one for root; the --user unit for everyone else.
-    if [ "$(id -u)" = "0" ] && systemctl list-unit-files 2>/dev/null | grep -q '^clawmetry-sync\.service'; then
+    if [ "$(id -u)" = "0" ] && systemctl list-unit-files 2>/dev/null | grep -q '^clawscope-sync\.service'; then
       systemctl daemon-reload >/dev/null 2>&1 || true
-      if systemctl restart --no-block clawmetry-sync.service >/dev/null 2>&1; then
-        echo -e "  ${DIM}↺ clawmetry-sync (system) restarting in background${NC}"
+      if systemctl restart --no-block clawscope-sync.service >/dev/null 2>&1; then
+        echo -e "  ${DIM}↺ clawscope-sync (system) restarting in background${NC}"
         _RESTARTED=1
       fi
-    elif systemctl --user list-unit-files 2>/dev/null | grep -q '^clawmetry-sync\.service'; then
+    elif systemctl --user list-unit-files 2>/dev/null | grep -q '^clawscope-sync\.service'; then
       systemctl --user daemon-reload >/dev/null 2>&1 || true
-      if systemctl --user restart --no-block clawmetry-sync.service >/dev/null 2>&1; then
-        echo -e "  ${DIM}↺ clawmetry-sync restarting in background${NC}"
+      if systemctl --user restart --no-block clawscope-sync.service >/dev/null 2>&1; then
+        echo -e "  ${DIM}↺ clawscope-sync restarting in background${NC}"
         _RESTARTED=1
       fi
     fi
@@ -421,37 +421,37 @@ if [ "$OS" = "Linux" ]; then
     if [ "$_IS_WSL" = "1" ]; then
       echo -e "  ${DIM}WSL detected — systemd user services not available by default.${NC}"
     else
-      echo -e "  ${DIM}Hint: no systemd user unit found for clawmetry.${NC}"
+      echo -e "  ${DIM}Hint: no systemd user unit found for clawscope.${NC}"
     fi
-    echo -e "  ${DIM}If clawmetry was already running, restart it with:${NC}"
-    echo -e "  ${DIM}  pkill -f clawmetry && nohup clawmetry &${NC}"
+    echo -e "  ${DIM}If clawscope was already running, restart it with:${NC}"
+    echo -e "  ${DIM}  pkill -f clawscope && nohup clawscope &${NC}"
   fi
 fi
 
 # ── Post-install: kill stray pre-existing daemons ───────────────────────────
 # The launchctl/systemd blocks above only restart OS-managed jobs. If the
-# user originally started clawmetry by hand (``pip install clawmetry &&
-# clawmetry --port 8900``), that pid is still attached to the OLD venv we
+# user originally started clawscope by hand (``pip install clawscope &&
+# clawscope --port 8900``), that pid is still attached to the OLD venv we
 # just deleted — and now races the freshly-installed daemon for the DuckDB
 # write lock. ``pkill -f`` here ensures the OLD daemon exits so the NEW one
 # (which the launchctl/systemd block above will respawn, or which the user
-# will respawn with ``clawmetry``) takes over cleanly.
+# will respawn with ``clawscope``) takes over cleanly.
 #
 # Guarded by the pre-flight detect so we don't kill a daemon that wasn't
 # there when the installer started — that case would either (a) be the
 # launchctl/systemd job we just kickstarted, or (b) be unrelated.
-if [ "$CLAWMETRY_RESTART_AFTER" = "1" ]; then
+if [ "$CLAWSCOPE_RESTART_AFTER" = "1" ]; then
   echo -e "  → Killing stray pre-existing daemon(s)..."
-  pkill -f "clawmetry\.sync" >/dev/null 2>&1 || true
+  pkill -f "clawscope\.sync" >/dev/null 2>&1 || true
   # No sleep here — the freshly-spawned daemon's DuckDB open already retries
-  # on lock contention (clawmetry/local_store.py), so install.sh doesn't
+  # on lock contention (clawscope/local_store.py), so install.sh doesn't
   # need to babysit the kernel. Saves 1s of fixed dead time. (#1215)
   echo -e "  ${DIM}  ↺ Stray daemon(s) signalled${NC}"
 fi
 
 echo ""
 _ELAPSED=$(( $(date +%s) - _T0 ))
-echo -e "  ${GREEN}${BOLD}✓ ClawMetry $CLAWMETRY_VERSION installed${NC} ${DIM}(${_ELAPSED}s total)${NC}"
+echo -e "  ${GREEN}${BOLD}✓ ClawScope $CLAWSCOPE_VERSION installed${NC} ${DIM}(${_ELAPSED}s total)${NC}"
 echo ""
 echo -e "  $(printf '%.0s─' {1..50})"
 echo ""
@@ -472,21 +472,21 @@ if command -v nemoclaw &>/dev/null; then
   PRESET_SCRIPT=$("$INSTALL_DIR/bin/python3" -c "
 import importlib.resources
 try:
-    pkg = importlib.resources.files('clawmetry') / 'resources' / 'add-nemoclaw-clawmetry-preset.sh'
+    pkg = importlib.resources.files('clawscope') / 'resources' / 'add-nemoclaw-clawscope-preset.sh'
     print(str(pkg))
 except Exception:
     pass
 " 2>/dev/null || true)
 
   if [ -n "$PRESET_SCRIPT" ] && [ -f "$PRESET_SCRIPT" ]; then
-    echo -e "  → Applying ClawMetry preset to NemoClaw sandboxes..."
+    echo -e "  → Applying ClawScope preset to NemoClaw sandboxes..."
     bash "$PRESET_SCRIPT" >/dev/null 2>&1 \
       && echo -e "  ${GREEN}${BOLD}✓ NemoClaw preset applied${NC}" \
       || echo -e "  ${DIM}⚠  Preset incomplete. Run manually: bash $PRESET_SCRIPT${NC}"
     echo ""
   fi
 
-  # Step 2: Auto-install ClawMetry inside sandbox + interactive connect
+  # Step 2: Auto-install ClawScope inside sandbox + interactive connect
   SANDBOX_NAMES=$(nemoclaw list 2>/dev/null | awk '
     /^  Sandboxes:/ { in_list=1; next }
     /^  \* = default sandbox/ { in_list=0; next }
@@ -498,29 +498,29 @@ except Exception:
     CLUSTER_CONTAINER=$(docker ps --format '{{.Names}}' 2>/dev/null | grep 'openshell-cluster' | head -1)
 
     if [ -n "$CLUSTER_CONTAINER" ]; then
-      # Step 2a: Install ClawMetry inside all sandboxes via kubectl exec
+      # Step 2a: Install ClawScope inside all sandboxes via kubectl exec
       echo "$SANDBOX_NAMES" | while IFS= read -r sb; do
         [ -z "$sb" ] && continue
-        echo -e "  → Installing ClawMetry inside sandbox ${BOLD}${sb}${NC}..."
+        echo -e "  → Installing ClawScope inside sandbox ${BOLD}${sb}${NC}..."
 
         # Always upgrade to latest
         echo -e "  ${DIM}→ Upgrading to latest...${NC}"
         if docker exec "$CLUSTER_CONTAINER" kubectl exec -n openshell "$sb" -- \
-          pip install --break-system-packages --quiet --upgrade clawmetry 2>/dev/null; then
+          pip install --break-system-packages --quiet --upgrade clawscope 2>/dev/null; then
           NEW_VER=$(docker exec "$CLUSTER_CONTAINER" kubectl exec -n openshell "$sb" -- \
-            clawmetry --version 2>/dev/null | grep -o '[0-9]*\.[0-9]*\.[0-9]*' || true)
-          echo -e "  ${GREEN}${BOLD}✓ ClawMetry ${NEW_VER} installed${NC}"
+            clawscope --version 2>/dev/null | grep -o '[0-9]*\.[0-9]*\.[0-9]*' || true)
+          echo -e "  ${GREEN}${BOLD}✓ ClawScope ${NEW_VER} installed${NC}"
         else
           echo -e "  ${DIM}⚠  Auto-install failed. Install manually:${NC}"
           echo -e "    ${GREEN}nemoclaw $sb connect${NC}"
-          echo -e "    ${GREEN}pip install --break-system-packages --upgrade clawmetry${NC}"
+          echo -e "    ${GREEN}pip install --break-system-packages --upgrade clawscope${NC}"
         fi
       done
 
       echo ""
 
       # Step 2b: OTP on HOST (--key-only: saves key+enc_key, no daemon — host has no OpenClaw)
-      HOST_CONFIG="$HOME/.clawmetry/config.json"
+      HOST_CONFIG="$HOME/.clawscope/config.json"
       HOST_API_KEY=""
       HOST_ENC_KEY=""
 
@@ -537,19 +537,19 @@ except Exception:
       _read_host_config
 
       if [ -n "$HOST_API_KEY" ]; then
-        echo -e "  ${GREEN}${BOLD}✓ ClawMetry Cloud already authenticated${NC}"
+        echo -e "  ${GREEN}${BOLD}✓ ClawScope Cloud already authenticated${NC}"
       elif [ -z "$HOST_API_KEY" ]; then
-        echo -e "  ${BOLD}Authenticate with ClawMetry Cloud${NC}"
+        echo -e "  ${BOLD}Authenticate with ClawScope Cloud${NC}"
         echo -e "  ${DIM}Enter your email to get a one-time code.${NC}"
         echo ""
 
         if (exec </dev/tty) 2>/dev/null; then
           # --key-only: OTP flow without starting daemon on host (no OpenClaw on host)
-          "$CLAWMETRY_BIN" connect --key-only </dev/tty || true
+          "$CLAWSCOPE_BIN" connect --key-only </dev/tty || true
           _read_host_config
         else
           echo -e "  ${DIM}Run to authenticate:${NC}"
-          echo -e "    ${GREEN}clawmetry connect --key-only${NC}"
+          echo -e "    ${GREEN}clawscope connect --key-only${NC}"
         fi
       fi
 
@@ -558,11 +558,11 @@ except Exception:
         echo ""
         echo "$SANDBOX_NAMES" | while IFS= read -r sb; do
           [ -z "$sb" ] && continue
-          echo -e "  → Connecting sandbox ${BOLD}${sb}${NC} to ClawMetry Cloud..."
+          echo -e "  → Connecting sandbox ${BOLD}${sb}${NC} to ClawScope Cloud..."
 
           # Check if already connected with the CURRENT API key
           SB_KEY=$(docker exec "$CLUSTER_CONTAINER" kubectl exec -n openshell "$sb" -- \
-            bash -c 'test -f /root/.clawmetry/config.json && python3 -c "import json; print(json.load(open(\"/root/.clawmetry/config.json\")).get(\"api_key\",\"\"))" 2>/dev/null || echo ""' 2>/dev/null || true)
+            bash -c 'test -f /root/.clawscope/config.json && python3 -c "import json; print(json.load(open(\"/root/.clawscope/config.json\")).get(\"api_key\",\"\"))" 2>/dev/null || echo ""' 2>/dev/null || true)
 
           if [ -n "$SB_KEY" ] && [ "$SB_KEY" = "$HOST_API_KEY" ]; then
             echo -e "  ${GREEN}${BOLD}✓ Sandbox $sb already connected${NC}"
@@ -571,9 +571,9 @@ except Exception:
             if [ -n "$SB_KEY" ] && [ "$SB_KEY" != "$HOST_API_KEY" ]; then
               docker exec "$CLUSTER_CONTAINER" kubectl exec -n openshell "$sb" -- \
                 bash -s >/dev/null 2>&1 << 'CLEAR_SCRIPT'
-rm -f /root/.clawmetry/config.json /sandbox/.clawmetry/config.json
+rm -f /root/.clawscope/config.json /sandbox/.clawscope/config.json
 # Reset sync state so events re-upload under new account
-for state_file in /root/.clawmetry/sync-state.json /sandbox/.clawmetry/sync-state.json; do
+for state_file in /root/.clawscope/sync-state.json /sandbox/.clawscope/sync-state.json; do
   if [ -f "$state_file" ]; then
     python3 -c "import json; p='$state_file'; s=json.load(open(p)); s['last_event_ids']={} ; json.dump(s,open(p,'w'))"
   fi
@@ -589,24 +589,24 @@ CLEAR_SCRIPT
 python3 - << PYEOF
 import json, os, shutil
 cfg = {'api_key':'$HOST_API_KEY','node_id':'$sb','platform':'Linux','connected_at':'$CONNECT_TS','encryption_key':'$HOST_ENC_KEY'}
-for d in ['/root/.clawmetry', '/sandbox/.clawmetry']:
+for d in ['/root/.clawscope', '/sandbox/.clawscope']:
     os.makedirs(d, exist_ok=True)
     json.dump(cfg, open(d + '/config.json', 'w'))
 # chown sandbox home to sandbox user
-os.system('chown -R sandbox:sandbox /sandbox/.clawmetry 2>/dev/null')
+os.system('chown -R sandbox:sandbox /sandbox/.clawscope 2>/dev/null')
 PYEOF
 " 2>/dev/null || true
 
             # Connect non-interactively (OTP skipped — key matches saved config)
             if docker exec "$CLUSTER_CONTAINER" kubectl exec -n openshell "$sb" -- \
-              clawmetry connect --key "$HOST_API_KEY" --enc-key "$HOST_ENC_KEY" --node-id "$sb" --no-daemon >/dev/null 2>&1; then
+              clawscope connect --key "$HOST_API_KEY" --enc-key "$HOST_ENC_KEY" --node-id "$sb" --no-daemon >/dev/null 2>&1; then
               echo -e "  ${GREEN}${BOLD}✓ Sandbox $sb connected (node: $sb)${NC}"
               # Ensure daemon survives kubectl exec session end via supervisord if available
               docker exec "$CLUSTER_CONTAINER" kubectl exec -n openshell "$sb" -- \
-                bash -c 'command -v supervisorctl >/dev/null 2>&1 && supervisorctl start clawmetry-sync >/dev/null 2>&1 || true' 2>/dev/null || true
+                bash -c 'command -v supervisorctl >/dev/null 2>&1 && supervisorctl start clawscope-sync >/dev/null 2>&1 || true' 2>/dev/null || true
             else
               echo -e "  ${DIM}⚠  Could not connect sandbox $sb automatically.${NC}"
-              echo -e "  ${DIM}Connect manually: nemoclaw $sb connect → clawmetry connect${NC}"
+              echo -e "  ${DIM}Connect manually: nemoclaw $sb connect → clawscope connect${NC}"
             fi
           fi
         done
@@ -617,8 +617,8 @@ PYEOF
         [ -z "$sb" ] && continue
         echo -e "  → Starting supervisor in sandbox ${BOLD}${sb}${NC}..."
 
-        # Ensure PyPI + ClawMetry policies applied before pip install
-        for _pol in clawmetry pypi; do
+        # Ensure PyPI + ClawScope policies applied before pip install
+        for _pol in clawscope pypi; do
           printf '%s\ny\n' "$_pol" | nemoclaw "$sb" policy-add >/dev/null 2>&1 || true
         done
         # Wait for network policy to propagate inside sandbox
@@ -647,25 +647,25 @@ PYEOF
                 break
               fi
             done
-            # Fallback: use the clawmetry config path (guaranteed to exist after connect)
+            # Fallback: use the clawscope config path (guaranteed to exist after connect)
             if [ -z "$_oc_dir" ]; then
-              _clawmetry_config=$(cat /sandbox/.clawmetry/config.json 2>/dev/null || cat /root/.clawmetry/config.json 2>/dev/null || echo "")
+              _clawscope_config=$(cat /sandbox/.clawscope/config.json 2>/dev/null || cat /root/.clawscope/config.json 2>/dev/null || echo "")
               _oc_dir="/sandbox/.openclaw-data"
               echo "WARN: openclaw sessions not found; defaulting to $_oc_dir"
             fi
-            echo "INFO: CLAWMETRY_OPENCLAW_DIR=$_oc_dir"
+            echo "INFO: CLAWSCOPE_OPENCLAW_DIR=$_oc_dir"
 
-            # Resolve the clawmetry config path
-            if [ -f /sandbox/.clawmetry/config.json ]; then
-              _cm_config="/sandbox/.clawmetry/config.json"
-              _cm_log="/sandbox/.clawmetry/sync.log"
+            # Resolve the clawscope config path
+            if [ -f /sandbox/.clawscope/config.json ]; then
+              _cm_config="/sandbox/.clawscope/config.json"
+              _cm_log="/sandbox/.clawscope/sync.log"
             else
-              _cm_config="/root/.clawmetry/config.json"
-              _cm_log="/root/.clawmetry/sync.log"
+              _cm_config="/root/.clawscope/config.json"
+              _cm_log="/root/.clawscope/sync.log"
             fi
 
             # Resolve sync.py path
-            SYNC_PATH=$(python3 -c "import clawmetry.sync, os; print(os.path.abspath(clawmetry.sync.__file__))")
+            SYNC_PATH=$(python3 -c "import clawscope.sync, os; print(os.path.abspath(clawscope.sync.__file__))")
 
             # Write supervisord configs
             mkdir -p /etc/supervisor/conf.d /var/log/supervisor /var/run
@@ -685,8 +685,8 @@ serverurl=unix:///var/run/supervisor.sock
 files = /etc/supervisor/conf.d/*.conf
 SUPEOF
 
-            cat > /etc/supervisor/conf.d/clawmetry-sync.conf << PROGEOF
-[program:clawmetry-sync]
+            cat > /etc/supervisor/conf.d/clawscope-sync.conf << PROGEOF
+[program:clawscope-sync]
 command=python3 ${SYNC_PATH}
 autostart=true
 autorestart=true
@@ -695,7 +695,7 @@ startsecs=3
 stdout_logfile=${_cm_log}
 stderr_logfile=${_cm_log}
 stdout_logfile_maxbytes=10MB
-environment=HOME="/sandbox",CLAWMETRY_CONFIG="${_cm_config}",CLAWMETRY_OPENCLAW_DIR="${_oc_dir}"
+environment=HOME="/sandbox",CLAWSCOPE_CONFIG="${_cm_config}",CLAWSCOPE_OPENCLAW_DIR="${_oc_dir}"
 PROGEOF
 
             # Verify conf files were actually written before proceeding
@@ -703,18 +703,18 @@ PROGEOF
               echo "ERROR: failed to write /etc/supervisor/supervisord.conf" >&2
               exit 1
             fi
-            if [ ! -f /etc/supervisor/conf.d/clawmetry-sync.conf ]; then
-              echo "ERROR: failed to write /etc/supervisor/conf.d/clawmetry-sync.conf" >&2
+            if [ ! -f /etc/supervisor/conf.d/clawscope-sync.conf ]; then
+              echo "ERROR: failed to write /etc/supervisor/conf.d/clawscope-sync.conf" >&2
               exit 1
             fi
 
             # Kill ALL stray sync.py daemons before supervisord takes over
-            kill "$(cat /root/.clawmetry/sync.pid 2>/dev/null)" 2>/dev/null || true
-            kill "$(cat /sandbox/.clawmetry/sync.pid 2>/dev/null)" 2>/dev/null || true
-            rm -f /root/.clawmetry/sync.pid /sandbox/.clawmetry/sync.pid
+            kill "$(cat /root/.clawscope/sync.pid 2>/dev/null)" 2>/dev/null || true
+            kill "$(cat /sandbox/.clawscope/sync.pid 2>/dev/null)" 2>/dev/null || true
+            rm -f /root/.clawscope/sync.pid /sandbox/.clawscope/sync.pid
             for _f in /proc/[0-9]*/cmdline; do
               _p="${_f%/cmdline}"; _p="${_p#/proc/}"
-              if grep -qa "sync.py" "$_f" 2>/dev/null && grep -qa "clawmetry" "$_f" 2>/dev/null; then
+              if grep -qa "sync.py" "$_f" 2>/dev/null && grep -qa "clawscope" "$_f" 2>/dev/null; then
                 kill "$_p" 2>/dev/null || true
               fi
             done
@@ -750,46 +750,46 @@ SANDBOX_SCRIPT
     else
       # No cluster container found, fall back to manual instructions
       FIRST_SANDBOX=$(echo "$SANDBOX_NAMES" | head -1)
-      echo -e "  ${BOLD}Next: install ClawMetry inside sandbox ${FIRST_SANDBOX}${NC}"
+      echo -e "  ${BOLD}Next: install ClawScope inside sandbox ${FIRST_SANDBOX}${NC}"
       echo ""
       echo -e "  ${DIM}Connect to the sandbox and run:${NC}"
       echo ""
       echo -e "    ${GREEN}nemoclaw $FIRST_SANDBOX connect${NC}"
-      echo -e "    ${GREEN}pip install --break-system-packages clawmetry${NC}"
-      echo -e "    ${GREEN}clawmetry connect${NC}"
-      echo -e "    ${GREEN}clawmetry --host 0.0.0.0 --port 8900 &${NC}"
+      echo -e "    ${GREEN}pip install --break-system-packages clawscope${NC}"
+      echo -e "    ${GREEN}clawscope connect${NC}"
+      echo -e "    ${GREEN}clawscope --host 0.0.0.0 --port 8900 &${NC}"
       echo ""
     fi
     echo ""
   else
     echo -e "  ${DIM}No NemoClaw sandboxes found yet.${NC}"
-    echo -e "  ${DIM}Once you create a sandbox, install ClawMetry inside:${NC}"
+    echo -e "  ${DIM}Once you create a sandbox, install ClawScope inside:${NC}"
     echo -e "    ${GREEN}nemoclaw <sandbox-name> connect${NC}"
-    echo -e "    ${GREEN}pip install --break-system-packages clawmetry${NC}"
+    echo -e "    ${GREEN}pip install --break-system-packages clawscope${NC}"
     echo ""
   fi
 fi
 
 # ── Onboarding ───────────────────────────────────────────────────────────────
-# Runs: clawmetry onboard (skipped when NemoClaw is detected — onboard happens inside sandbox)
+# Runs: clawscope onboard (skipped when NemoClaw is detected — onboard happens inside sandbox)
 
-# Local-only opt-out: CLAWMETRY_LOCAL_ONLY=1 means "never create a cloud
+# Local-only opt-out: CLAWSCOPE_LOCAL_ONLY=1 means "never create a cloud
 # account, nothing leaves this machine." Write the persistent marker now so it
 # holds even when onboard is skipped; onboard itself also defaults to local.
-case "${CLAWMETRY_LOCAL_ONLY:-}" in
+case "${CLAWSCOPE_LOCAL_ONLY:-}" in
   1|true|yes|on|TRUE|YES|ON)
-    mkdir -p "$HOME/.clawmetry" 2>/dev/null || true
-    touch "$HOME/.clawmetry/nocloud" 2>/dev/null || true
-    echo -e "  ${DIM}Local-only mode (CLAWMETRY_LOCAL_ONLY set): no cloud account will be created.${NC}"
+    mkdir -p "$HOME/.clawscope" 2>/dev/null || true
+    touch "$HOME/.clawscope/nocloud" 2>/dev/null || true
+    echo -e "  ${DIM}Local-only mode (CLAWSCOPE_LOCAL_ONLY set): no cloud account will be created.${NC}"
     ;;
 esac
 
-if [ "${CLAWMETRY_SKIP_ONBOARD:-}" = "1" ] || [ "$NEMOCLAW_DETECTED" = "1" ]; then
-  [ "$NEMOCLAW_DETECTED" = "1" ] || echo -e "  ${DIM}Skipping onboard (CLAWMETRY_SKIP_ONBOARD=1)${NC}"
+if [ "${CLAWSCOPE_SKIP_ONBOARD:-}" = "1" ] || [ "$NEMOCLAW_DETECTED" = "1" ]; then
+  [ "$NEMOCLAW_DETECTED" = "1" ] || echo -e "  ${DIM}Skipping onboard (CLAWSCOPE_SKIP_ONBOARD=1)${NC}"
 elif (exec </dev/tty) 2>/dev/null; then
-  "$CLAWMETRY_BIN" onboard </dev/tty || true
+  "$CLAWSCOPE_BIN" onboard </dev/tty || true
 else
-  "$CLAWMETRY_BIN" onboard || true
+  "$CLAWSCOPE_BIN" onboard || true
 fi
 
 # ── PATH reminder if needed ──────────────────────────────────────────────────

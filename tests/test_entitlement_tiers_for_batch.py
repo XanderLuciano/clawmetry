@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.entitlements.tiers_for_batch`` +
+"""Tests for ``clawscope.entitlements.tiers_for_batch`` +
 ``GET /api/entitlement/tiers-for-batch``.
 
 Plural sibling of :func:`tiers_for_feature` / :func:`tiers_for_runtime`.
@@ -26,9 +26,9 @@ from flask import Flask
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -262,7 +262,7 @@ def test_api_envelope_reports_grace_in_oss_default(client):
 
 
 def test_api_resolver_failure_returns_grace_envelope(monkeypatch, client):
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     def boom(*_, **__):
         raise RuntimeError("synthetic resolver failure")

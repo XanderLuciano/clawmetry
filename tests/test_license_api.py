@@ -45,14 +45,14 @@ def _payload(tier="pro", nodes=3, exp_delta=365 * 86400):
 
 @pytest.fixture
 def app(monkeypatch, tmp_path):
-    import clawmetry.license as _lic
+    import clawscope.license as _lic
 
     priv, pub_pem = _keypair()
     monkeypatch.setattr(_lic, "_PUBLIC_KEY_PEM", pub_pem)
     license_path = str(tmp_path / "license.key")
     monkeypatch.setattr(_lic, "LICENSE_PATH", license_path)
-    monkeypatch.delenv("CLAWMETRY_LICENSE_SERVER", raising=False)
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_LICENSE_SERVER", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
 
     from routes.entitlement import bp_entitlement
 
@@ -241,9 +241,9 @@ def test_deactivate_idempotent_when_no_license(app):
 def test_activate_route_records_audit(app, monkeypatch, tmp_path):
     """A successful POST /api/license/activate records a license.activate
     audit entry tagged with the requesting actor (X-Actor header)."""
-    import clawmetry.audit as A
+    import clawscope.audit as A
 
-    monkeypatch.setenv("CLAWMETRY_AUDIT_DB", str(tmp_path / "audit.db"))
+    monkeypatch.setenv("CLAWSCOPE_AUDIT_DB", str(tmp_path / "audit.db"))
     A._initialised.clear()
 
     tok = app.lic._encode_token(_payload("pro", nodes=4), app.priv)
@@ -268,9 +268,9 @@ def test_deactivate_route_records_audit(app, monkeypatch, tmp_path):
     """A successful POST /api/license/deactivate records a license.deactivate
     audit entry. Pins behavior parity with the inline-removal path it
     replaced — the route used to bypass audit entirely."""
-    import clawmetry.audit as A
+    import clawscope.audit as A
 
-    monkeypatch.setenv("CLAWMETRY_AUDIT_DB", str(tmp_path / "audit.db"))
+    monkeypatch.setenv("CLAWSCOPE_AUDIT_DB", str(tmp_path / "audit.db"))
     A._initialised.clear()
 
     tok = app.lic._encode_token(_payload("pro", nodes=9), app.priv)

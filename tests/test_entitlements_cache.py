@@ -1,4 +1,4 @@
-"""Tests for the entitlement cache in ``clawmetry/entitlements.py``.
+"""Tests for the entitlement cache in ``clawscope/entitlements.py``.
 
 ``get_entitlement()`` caches its result for ``_CACHE_TTL_SECS`` so the FLYWHEEL
 performance budget is preserved (no per-request license/cloud-plan re-read).
@@ -9,7 +9,7 @@ the cache on every call (perf failure). These tests pin the contract:
   * ``force=True``                                bypasses the cache
   * ``invalidate()``                              clears the cache
   * ``time.time()`` advancing past TTL            triggers a re-resolve
-  * ``CLAWMETRY_ENFORCE`` flipping between calls  busts the cache immediately
+  * ``CLAWSCOPE_ENFORCE`` flipping between calls  busts the cache immediately
   * a failure inside the resolver                 falls back to OSS-free and
                                                   is never re-raised
   * concurrent ``get_entitlement()`` callers      see consistent results +
@@ -29,9 +29,9 @@ import pytest
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Reload entitlements with HOME pointed at an empty tmp dir + enforce off."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -93,11 +93,11 @@ def test_cache_holds_within_ttl_window(ent, monkeypatch):
 
 
 def test_enforce_flag_flip_busts_cache(ent, monkeypatch):
-    """When ``CLAWMETRY_ENFORCE`` flips ON, the cache must bust immediately."""
+    """When ``CLAWSCOPE_ENFORCE`` flips ON, the cache must bust immediately."""
     a = ent.get_entitlement(force=True)
     assert a.grace is True
 
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     b = ent.get_entitlement()
     assert b.grace is False
     assert a is not b
@@ -105,11 +105,11 @@ def test_enforce_flag_flip_busts_cache(ent, monkeypatch):
 
 def test_enforce_flag_flip_back_busts_cache(ent, monkeypatch):
     """Turning enforce OFF must immediately re-resolve to the grace shape."""
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     a = ent.get_entitlement(force=True)
     assert a.grace is False
 
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     b = ent.get_entitlement()
     assert b.grace is True
     assert a is not b
@@ -120,7 +120,7 @@ def test_installed_cloud_plan_visible_after_invalidate(ent, tmp_path):
     a = ent.get_entitlement(force=True)
     assert a.tier == ent.TIER_OSS
 
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro", "node_limit": 3}))
     ent.invalidate()

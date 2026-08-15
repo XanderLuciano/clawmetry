@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.entitlements.feature_spec_path(from, to, feature)``
+"""Tests for ``clawscope.entitlements.feature_spec_path(from, to, feature)``
 + the ``GET /api/entitlement/feature-spec-path`` endpoint.
 
 Single-feature sibling of :func:`tier_spec_path` (full slim spec per
@@ -48,9 +48,9 @@ from flask import Flask
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -313,7 +313,7 @@ def test_grace_and_enforce_yield_identical_rows(ent, monkeypatch):
     grace_rows = ent.feature_spec_path(
         ent.TIER_OSS, ent.TIER_ENTERPRISE, "custom_alerts"
     )
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     enforced_rows = ent.feature_spec_path(
         ent.TIER_OSS, ent.TIER_ENTERPRISE, "custom_alerts"

@@ -52,18 +52,18 @@ def _wait_flush(store, timeout=2.0):
 
 
 def _build_app(tmp_path, monkeypatch, *, enable_fast_path: bool = True):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_READ", "1" if enable_fast_path else "0"
+        "CLAWSCOPE_LOCAL_STORE_READ", "1" if enable_fast_path else "0"
     )
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Issue #1538: isolate the fixture from a contributor's locally-
-    # running clawmetry daemon. Without this, ``_ls_call`` proxies
-    # through ``~/.clawmetry/local_query.json`` and the daemon queries
+    # running clawscope daemon. Without this, ``_ls_call`` proxies
+    # through ``~/.clawscope/local_query.json`` and the daemon queries
     # its OWN production DuckDB instead of our tmp_path fixture.
     import routes.local_query as lq
     monkeypatch.setattr(
@@ -105,7 +105,7 @@ def _ingest_v3_assistant(store, *, sid, ts, ev_id, cost_usd,
                           input_tokens=6, output_tokens=7,
                           model="claude-opus-4-7"):
     """The ``assistant`` Anthropic-SDK envelope row the daemon writes
-    for every real LLM turn (see ``clawmetry/sync.py``)."""
+    for every real LLM turn (see ``clawscope/sync.py``)."""
     store.ingest({
         "id":         ev_id,
         "node_id":    "agent+test",
@@ -340,7 +340,7 @@ def test_expensive_ops_populated_from_duckdb(fast_path_app):
 # ── gate: env flag OFF ────────────────────────────────────────────────────
 
 def test_falls_through_when_local_store_disabled(legacy_path_app):
-    """With ``CLAWMETRY_LOCAL_STORE_READ=0`` the fast path must be
+    """With ``CLAWSCOPE_LOCAL_STORE_READ=0`` the fast path must be
     skipped — no ``_source`` tag, even if the store has rows. So the
     audit can see the gate is respected."""
     a, ls, _m = legacy_path_app

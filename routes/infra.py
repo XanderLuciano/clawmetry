@@ -33,7 +33,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, Response, jsonify, request
-from clawmetry.config import is_local_store_read_enabled, hide_clawmetry_session
+from clawscope.config import is_local_store_read_enabled, hide_clawscope_session
 
 bp_logs = Blueprint('logs', __name__)
 bp_memory = Blueprint('memory', __name__)
@@ -796,7 +796,7 @@ def api_flow_runs():
         # DuckDB process lock — but in that scenario the daemon proxy above
         # should always succeed. Logging here surfaces drift if it doesn't.
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             runs = store.query_flow_runs(
                 agent_id=agent_id, since=since, until=until, limit=limit,
@@ -849,7 +849,7 @@ def api_flow_lanes():
 
     if runs is None:
         try:
-            from clawmetry import local_store as _ls
+            from clawscope import local_store as _ls
             store = _ls.get_store(read_only=True)
             runs = store.query_flow_runs(since=active_since, limit=50)
         except Exception:
@@ -926,7 +926,7 @@ def api_logs_stream():
 # ── Memory files ───────────────────────────────────────────────────────────
 #
 # Local-store fast path (DuckDB MOAT mandate): when
-# CLAWMETRY_LOCAL_STORE_READ=1 AND the local memory_blobs table has rows for
+# CLAWSCOPE_LOCAL_STORE_READ=1 AND the local memory_blobs table has rows for
 # this agent, serve directly from DuckDB. Falls through to the legacy
 # filesystem path otherwise (so a fresh install with no local store, or a
 # user who hasn't enabled the gate, sees the same data as before — zero-
@@ -956,7 +956,7 @@ def _try_local_store_memory_files():
         rows = None
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_memory_blobs(limit=500)
         except Exception:
@@ -1004,7 +1004,7 @@ def _try_local_store_file(path: str):
         rows = None
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             # query_memory_blobs has no exact-path filter (path_prefix is the
             # closest), so use prefix=path to narrow then exact-match below.
@@ -1410,10 +1410,10 @@ def _extract_memory_accesses(rows, limit=200):
     """
     accesses = []
     for ev in rows or []:
-        # Hide ClawMetry's own helper sessions (clawmetry-selfevolve /
-        # clawmetry-mem-probe …) — their memory reads are plumbing, not the
-        # user's activity. Override: CLAWMETRY_SHOW_INTERNAL_SESSIONS=1.
-        if hide_clawmetry_session(ev.get("session_id")):
+        # Hide ClawScope's own helper sessions (clawscope-selfevolve /
+        # clawscope-mem-probe …) — their memory reads are plumbing, not the
+        # user's activity. Override: CLAWSCOPE_SHOW_INTERNAL_SESSIONS=1.
+        if hide_clawscope_session(ev.get("session_id")):
             continue
         data = ev.get("data")
         if not isinstance(data, dict):
@@ -1476,7 +1476,7 @@ def api_memory_access():
         # Single-process fallback (tests/dev with no sync daemon), mirroring
         # routes.sessions._try_local_store_transcript.
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_events(limit=12000)
         except Exception:
@@ -1520,7 +1520,7 @@ def api_security_threats():
     if threats:
         try:
             from routes.local_query import local_store_via_daemon
-            from clawmetry import local_store as _ls_mod
+            from clawscope import local_store as _ls_mod
             for t in threats:
                 ts_key = (t.get("time") or "").replace(":", "").replace("-", "")[:15]
                 src_key = (t.get("source") or "").replace("/", "_")[:32]
@@ -1633,7 +1633,7 @@ def _integrity_status() -> dict:
         # Single-process fallback (tests / dev with no daemon). read_only is
         # fine: verify_integrity only reads, and _fetch serialises internally.
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             raw = store.verify_integrity()
         except Exception:
@@ -1666,7 +1666,7 @@ def api_security_integrity():
 
     Returns ``{ok, status, chain_length, pre_chain, first_break, error}``.
     This is a node-wide / Free (always-on) integrity check — the same chain
-    the ``clawmetry verify-integrity`` CLI walks. Never 500s."""
+    the ``clawscope verify-integrity`` CLI walks. Never 500s."""
     try:
         return jsonify(_integrity_status())
     except Exception as e:  # never break the tab over a verify
@@ -1978,7 +1978,7 @@ def api_cost_optimization():
     when DuckDB holds weeks of real usage rows. When the local store has
     data, swap in its values for the data-derived slice (costs +
     expensiveOps). Falls back to the legacy in-memory ring on empty store
-    or when ``CLAWMETRY_LOCAL_STORE_READ`` is off.
+    or when ``CLAWSCOPE_LOCAL_STORE_READ`` is off.
     """
     import dashboard as _d
     try:
@@ -2225,7 +2225,7 @@ def api_automation_analysis():
         })
 
 
-def _try_local_store_session_history_tokens(exclude_clawmetry: bool = True):
+def _try_local_store_session_history_tokens(exclude_clawscope: bool = True):
     """Tier-1 DuckDB fast path for /api/context-anatomy session-history bucket.
 
     Replaces a 5-file × N-line JSONL scan (the single hottest blocking
@@ -2237,14 +2237,14 @@ def _try_local_store_session_history_tokens(exclude_clawmetry: bool = True):
       * the events table has no message events with non-zero usage yet
 
     Args:
-        exclude_clawmetry: filter out ClawMetry-internal plumbing
-            sessions (clawmetry-selfevolve, clawmetry-fix, …). Default
+        exclude_clawscope: filter out ClawScope-internal plumbing
+            sessions (clawscope-selfevolve, clawscope-fix, …). Default
             True so the value drives a user-facing "context window
             usage" gauge — see ``query_context_window_peek``.
     """
     kwargs = {"scan_sessions": 5}
-    if not exclude_clawmetry:
-        kwargs["exclude_clawmetry"] = False
+    if not exclude_clawscope:
+        kwargs["exclude_clawscope"] = False
     result = None
     try:
         from routes.local_query import local_store_via_daemon
@@ -2255,7 +2255,7 @@ def _try_local_store_session_history_tokens(exclude_clawmetry: bool = True):
         # Single-process boots (tests, dev mode) never hit the daemon —
         # open the local store directly.
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             result = store.query_context_window_peek(**kwargs)
         except Exception:

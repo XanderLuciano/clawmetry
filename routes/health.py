@@ -47,7 +47,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, Response, jsonify, request
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 
 bp_health = Blueprint('health', __name__)
 
@@ -55,7 +55,7 @@ bp_health = Blueprint('health', __name__)
 # ---------------------------------------------------------------------------
 # Daemon-log error-rate parser (PRD #1133 layer 4 — read side only)
 #
-# Reads the tail of ``~/.clawmetry/sync.log`` and counts ERROR-level lines in
+# Reads the tail of ``~/.clawscope/sync.log`` and counts ERROR-level lines in
 # rolling 5-min and 1-hour windows so the System Health card can warn the
 # user when the cloud-sync daemon is silently failing (e.g. the
 # ``ALERTS_EVAL_INTERVAL_SEC`` NameError that was logging 4×/min on every
@@ -67,7 +67,7 @@ bp_health = Blueprint('health', __name__)
 # ---------------------------------------------------------------------------
 
 # Lines look like:
-#   2026-05-13 09:33:52,180 [clawmetry-sync] ERROR Sync cycle error: ...
+#   2026-05-13 09:33:52,180 [clawscope-sync] ERROR Sync cycle error: ...
 # Capture the timestamp + the message body (everything after the level).
 _DAEMON_LOG_LINE_RE = re.compile(
     r"^(?P<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?:[,.]\d+)?\s+"
@@ -81,8 +81,8 @@ DAEMON_LOG_TAIL_LINES = 1000
 
 
 def _default_daemon_log_path():
-    """Return the canonical sync.log path. Honours ``CLAWMETRY_HOME`` for tests."""
-    home = os.environ.get("CLAWMETRY_HOME") or os.path.expanduser("~/.clawmetry")
+    """Return the canonical sync.log path. Honours ``CLAWSCOPE_HOME`` for tests."""
+    home = os.environ.get("CLAWSCOPE_HOME") or os.path.expanduser("~/.clawscope")
     return os.path.join(home, "sync.log")
 
 
@@ -104,7 +104,7 @@ def _ls_call(method_name, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:
@@ -204,7 +204,7 @@ def _try_local_store_daemon_health(now_ts: float, log_path: str):
         rows = local_store_via_daemon(
             "query_events",
             event_type="daemon.error",
-            agent_id="clawmetry-daemon",
+            agent_id="clawscope-daemon",
             since=cutoff_1h_iso,
             limit=5000,
         )
@@ -213,11 +213,11 @@ def _try_local_store_daemon_health(now_ts: float, log_path: str):
     if rows is None:
         # Single-process fallback (tests / dev mode).
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_events(
                 event_type="daemon.error",
-                agent_id="clawmetry-daemon",
+                agent_id="clawscope-daemon",
                 since=cutoff_1h_iso,
                 limit=5000,
             )
@@ -337,9 +337,9 @@ def compute_daemon_health(log_path=None, now=None):
 
     Source order:
       1. DuckDB ``events`` table (event_type='daemon.error') — populated
-         by the daemon-side handler in ``clawmetry/sync.py``. This is the
+         by the daemon-side handler in ``clawscope/sync.py``. This is the
          DuckDB-first canonical path.
-      2. ``~/.clawmetry/sync.log`` tail-parser — fallback for fresh
+      2. ``~/.clawscope/sync.log`` tail-parser — fallback for fresh
          installs that don't yet have ``daemon.error`` rows but DO have
          pre-existing ERROR lines in the log file.
     """
@@ -624,7 +624,7 @@ def compute_gateway_health(
 # ---------------------------------------------------------------------------
 # Epic #964 — DuckDB local-store fast paths.
 #
-# Each helper below is opt-in via CLAWMETRY_LOCAL_STORE_READ=1 and returns
+# Each helper below is opt-in via CLAWSCOPE_LOCAL_STORE_READ=1 and returns
 # ``None`` on any failure (missing module, empty table, unexpected exception)
 # so the legacy code path runs unchanged. Response shapes match the existing
 # contracts; the only addition is a ``_source: "local_store"`` marker so
@@ -688,7 +688,7 @@ def _try_local_store_reliability(window_days: int):
     # Single-process fallback (tests/dev mode where daemon isn't running).
     if hb_rows is None and ev_rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             hb_rows = store.query_heartbeats(since=since_iso, limit=10000)
             ev_rows = store.query_events(since=since_iso, limit=10000)
@@ -890,7 +890,7 @@ def _try_local_store_heatmap(n_days: int):
     # Single-process fallback: open the DuckDB ourselves (tests / dev mode).
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_events(since=since_iso, limit=50000)
         except Exception:
@@ -952,7 +952,7 @@ def api_heatmap():
         n_days = 7
 
     # Epic #964 / Issue #1088 — opt-in DuckDB fast path. When
-    # CLAWMETRY_LOCAL_STORE_READ=1 AND the store has events in the window,
+    # CLAWSCOPE_LOCAL_STORE_READ=1 AND the store has events in the window,
     # serve from DuckDB via the daemon HTTP proxy (cross-process safe).
     # Falls through to the JSONL/log scan otherwise.
     if is_local_store_read_enabled():
@@ -1251,7 +1251,7 @@ def api_system_health():
     }
 
     # --- DAEMON ERROR-RATE (PRD #1133 layer 4) ---
-    # Tails ~/.clawmetry/sync.log so the user notices silent NameError-class
+    # Tails ~/.clawscope/sync.log so the user notices silent NameError-class
     # daemon bugs without having to ssh in and `tail -f` the log.
     try:
         daemon_health = compute_daemon_health()
@@ -1349,7 +1349,7 @@ def api_system_health():
 # Freshness window for the DuckDB fast path. The sync daemon captures one
 # ``gateway.metric`` sample every 30s and dedupes near-identical samples for
 # up to 5 min (GATEWAY_METRIC_INTERVAL_SEC + GATEWAY_METRIC_DEDUP_WINDOW_SEC
-# in clawmetry/sync.py). 10 min keeps us safely past the dedupe horizon
+# in clawscope/sync.py). 10 min keeps us safely past the dedupe horizon
 # while still flagging "DuckDB has nothing recent → defer to live psutil".
 _GATEWAY_HEALTH_FAST_PATH_MAX_AGE_SEC = 600
 
@@ -1371,7 +1371,7 @@ def _try_local_store_gateway_health():
         recent samples written by the sibling daemon on the host where
         the gateway actually lives.
       * The sync daemon already writes ``gateway.metric`` events every
-        30s (clawmetry/sync.py::capture_gateway_metric) with the exact
+        30s (clawscope/sync.py::capture_gateway_metric) with the exact
         ``{pid, uptime_seconds, rss_mb, cpu_pct}`` quartet we need.
 
     Returns the canonical ``compute_gateway_health()`` shape with the
@@ -1437,7 +1437,7 @@ def api_gateway_health():
 
     Issue #1565 Tier-1: prefer the DuckDB fast path (recent
     ``gateway.metric`` event written by the sync daemon) when
-    ``CLAWMETRY_LOCAL_STORE_READ=1``. Falls through to the live psutil/ps
+    ``CLAWSCOPE_LOCAL_STORE_READ=1``. Falls through to the live psutil/ps
     probe when DuckDB has no recent sample or the env gate is off.
     """
     if is_local_store_read_enabled():
@@ -1530,7 +1530,7 @@ def _channel_ingest_recent():
     if rows is None:
         # Single-process fallback (tests/dev with no sync daemon).
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_channel_summary()
         except Exception:
@@ -1569,7 +1569,7 @@ def _channel_ingest_recent():
 # long-poll wedged but outbound (crons) kept working, so health stayed green.
 # The daemon records connector.health signals (sync.sync_connector_health
 # _from_logs); the classifier is shared with the cloud snapshot builder in
-# ``clawmetry/connector_health.py`` so the local UI and cloud never disagree.
+# ``clawscope/connector_health.py`` so the local UI and cloud never disagree.
 def _connector_liveness():
     """Per-enabled-channel inbound-poll verdict for the System Health UI.
 
@@ -1578,7 +1578,7 @@ def _connector_liveness():
     Reads connector.health signals via the daemon proxy (DuckDB-first);
     returns ``[]`` on any failure — never blocks /api/system-health.
     """
-    from clawmetry.connector_health import (
+    from clawscope.connector_health import (
         enabled_channels_from_config, classify_connector_liveness,
     )
     enabled = enabled_channels_from_config()
@@ -1592,7 +1592,7 @@ def _connector_liveness():
         rows = None
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_connector_health(since_hours=24)
         except Exception:
@@ -1878,7 +1878,7 @@ def api_health():
                 "id": "otel",
                 "status": "warning",
                 "color": "yellow",
-                "detail": "Not installed - pip install clawmetry[otel]",
+                "detail": "Not installed - pip install clawscope[otel]",
             }
         )
 
@@ -1891,7 +1891,7 @@ def api_diagnostics():
     """Surface detected configuration for the Diagnostics panel (GH#28).
 
     Returns a snapshot of the auto-detected config so users can verify what
-    ClawMetry found without digging through env vars or config files.
+    ClawScope found without digging through env vars or config files.
 
     Shape::
 
@@ -1991,7 +1991,7 @@ def _try_local_store_service_status():
         except Exception:
             pass
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             return getattr(store, method)(**kwargs)
         except Exception:
@@ -2085,7 +2085,7 @@ def api_service_status():
             {"name": "telegram", "connected": true},
             {"name": "discord",  "connected": false}
           ],
-          "sync": true,             # bool: clawmetry sync process running
+          "sync": true,             # bool: clawscope sync process running
           "resources": "ok"         # "ok" | "warn" | "critical"
         }
     """
@@ -2142,12 +2142,12 @@ def api_service_status():
         except Exception:
             pass
 
-    # ── Sync daemon (is clawmetry running?) ──────────────────────────────────
+    # ── Sync daemon (is clawscope running?) ──────────────────────────────────
     sync_up = False
     try:
         if sys.platform != "win32":
             result = subprocess.run(
-                ["pgrep", "-f", "clawmetry"],
+                ["pgrep", "-f", "clawscope"],
                 capture_output=True,
                 text=True,
                 timeout=3,
@@ -2230,7 +2230,7 @@ def _try_local_store_heartbeat_status(node_id=None):
         rows = None
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_heartbeats(limit=1, node_id=node_id) if node_id else store.query_heartbeats(limit=1)
         except Exception:
@@ -2300,7 +2300,7 @@ def api_agent_presence():
     docstring in dashboard.py).
 
     Frontend uses this to render the "No agent detected" page-level empty
-    state when ``no_agent=true``, so users who installed ClawMetry without
+    state when ``no_agent=true``, so users who installed ClawScope without
     an agent see actionable copy + install links instead of an empty
     dashboard that looks broken.
     """
@@ -2602,7 +2602,7 @@ def _try_local_store_sandbox_status():
         rows = None
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_system_snapshots(kind="sandbox", limit=1)
         except Exception:
@@ -2831,7 +2831,7 @@ def _try_local_store_loop_detection(window: int, min_repeats: int):
         rows = []
     if not rows:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             for et in ("tool_call", "toolCall"):
                 try:
@@ -2966,7 +2966,7 @@ def api_loop_detection():
 
 
 # ---------------------------------------------------------------------------
-# Loop-detection signals from clawmetry/proxy.py LoopDetector (issue #1364)
+# Loop-detection signals from clawscope/proxy.py LoopDetector (issue #1364)
 #
 # Distinct from /api/loop-detection above (which scans tool_call sequences
 # in session JSONL). This endpoint serves the persisted signals that the
@@ -3207,7 +3207,7 @@ def _try_local_store_mcp_stats():
         rows = None
     if rows is None:
         try:
-            from clawmetry import local_store
+            from clawscope import local_store
             store = local_store.get_store(read_only=True)
             rows = store.query_events(event_type="mcp_call", limit=10000)
         except Exception:
@@ -3303,11 +3303,11 @@ def api_mcp_stats():
 def api_handler_latency():
     """Issue #1283 — per-endpoint p50/p95 from a 5-minute rolling buffer.
 
-    Operator dashboard for ClawMetry's own handler latency. Lets us catch
+    Operator dashboard for ClawScope's own handler latency. Lets us catch
     the next /api/sessions-class regression in seconds, not weeks.
     """
     try:
-        from clawmetry import latency_tracker
+        from clawscope import latency_tracker
     except Exception:
         return jsonify({"endpoints": [], "endpoint_count": 0, "_source": "unavailable"})
 
@@ -3400,7 +3400,7 @@ def _try_local_store_version_health(window_days: int) -> dict | None:
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         rows = store.query_version_health(window_days=window_days)
         return {
@@ -3491,7 +3491,7 @@ def api_authority_violations():
 
     if rows is None:
         try:
-            from clawmetry import local_store as _ls
+            from clawscope import local_store as _ls
             rows = _ls.get_store().query_authority_violations(
                 session_id=session_id, since=since, limit=limit
             )
@@ -3536,7 +3536,7 @@ def api_security_threats_history():
 
     if rows is None:
         try:
-            from clawmetry import local_store as _ls
+            from clawscope import local_store as _ls
             rows = _ls.get_store().query_security_events(
                 session_id=session_id, severity=severity, since=since, limit=limit
             )
@@ -3587,7 +3587,7 @@ def api_audit_log():
 
     if rows is None:
         try:
-            from clawmetry import local_store as _ls
+            from clawscope import local_store as _ls
             rows = _ls.get_store().query_audit_log(
                 actor=actor, action=action, session_id=session_id,
                 since=since, limit=limit,

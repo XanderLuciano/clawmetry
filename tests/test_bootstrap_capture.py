@@ -4,7 +4,7 @@ Three surfaces:
   1. DuckDB schema — ``bootstrap_archive`` is reachable via
      ``ingest_bootstrap_archive`` + ``query_bootstrap_archive``. Round-trip,
      dedup, and re-capture-on-content-change semantics.
-  2. Capture helper — ``clawmetry.sync.capture_bootstrap_if_present`` finds
+  2. Capture helper — ``clawscope.sync.capture_bootstrap_if_present`` finds
      BOOTSTRAP.md under the configured workspace, snapshots it into DuckDB,
      and no-ops on a re-tick. A subsequent edit of the file results in a NEW
      row (preserving the full first-contact history when OpenClaw
@@ -32,16 +32,16 @@ if _REPO_ROOT not in sys.path:
 
 @pytest.fixture
 def fresh_store(tmp_path, monkeypatch):
-    """Reload `clawmetry.local_store` against a fresh DuckDB file. Yields
+    """Reload `clawscope.local_store` against a fresh DuckDB file. Yields
     (module, store); closes on teardown."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
 
     store = ls.get_store()
@@ -67,7 +67,7 @@ def fake_openclaw_workspace(tmp_path, monkeypatch):
         "Hello, agent. You are OpenClaw. Negotiating identity…\n"
     )
     # `sync._get_openclaw_dir()` reads this env var.
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(oc_dir))
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(oc_dir))
     # Also seed a session JSONL so the capture links a first_session_id.
     sessions_dir = oc_dir / "agents" / "main" / "sessions"
     sessions_dir.mkdir(parents=True)
@@ -164,11 +164,11 @@ def test_capture_writes_to_store_when_bootstrap_present(
     reads it, persists it to the local store."""
     ls, store = fresh_store
     # Make sync.py see this test's reloaded local_store module too. The
-    # capture helper does ``from clawmetry import local_store`` internally,
+    # capture helper does ``from clawscope import local_store`` internally,
     # which goes through the reloaded module via sys.modules.
-    sys.modules["clawmetry.local_store"] = ls
+    sys.modules["clawscope.local_store"] = ls
 
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     importlib.reload(sync)
     # After reload `sync.capture_bootstrap_if_present` will resolve the
     # patched _get_openclaw_dir via the monkeypatched env var.
@@ -189,11 +189,11 @@ def test_capture_writes_to_store_when_bootstrap_present(
 def test_capture_is_noop_when_bootstrap_absent(fresh_store, tmp_path, monkeypatch):
     """No BOOTSTRAP.md on disk → helper returns False, store stays empty."""
     ls, store = fresh_store
-    sys.modules["clawmetry.local_store"] = ls
+    sys.modules["clawscope.local_store"] = ls
 
     # Point at a directory that has no BOOTSTRAP.md anywhere.
-    monkeypatch.setenv("CLAWMETRY_OPENCLAW_DIR", str(tmp_path / "empty-oc"))
-    import clawmetry.sync as sync
+    monkeypatch.setenv("CLAWSCOPE_OPENCLAW_DIR", str(tmp_path / "empty-oc"))
+    import clawscope.sync as sync
     importlib.reload(sync)
 
     config = {"node_id": "node-test"}
@@ -206,8 +206,8 @@ def test_capture_dedups_on_second_tick(
 ):
     """First tick captures; second tick on unchanged file is a no-op."""
     ls, store = fresh_store
-    sys.modules["clawmetry.local_store"] = ls
-    import clawmetry.sync as sync
+    sys.modules["clawscope.local_store"] = ls
+    import clawscope.sync as sync
     importlib.reload(sync)
 
     config = {"node_id": "node-test"}
@@ -223,8 +223,8 @@ def test_capture_reruns_on_content_change(
     """Simulate OpenClaw deleting + re-creating BOOTSTRAP.md with new content
     (re-negotiated identity). Capture helper writes a SECOND row."""
     ls, store = fresh_store
-    sys.modules["clawmetry.local_store"] = ls
-    import clawmetry.sync as sync
+    sys.modules["clawscope.local_store"] = ls
+    import clawscope.sync as sync
     importlib.reload(sync)
 
     config = {"node_id": "node-test"}
@@ -243,8 +243,8 @@ def test_capture_reruns_on_content_change(
 def test_capture_skips_without_node_id(fresh_store, fake_openclaw_workspace):
     """No node_id in config → helper short-circuits (can't dedup without it)."""
     ls, store = fresh_store
-    sys.modules["clawmetry.local_store"] = ls
-    import clawmetry.sync as sync
+    sys.modules["clawscope.local_store"] = ls
+    import clawscope.sync as sync
     importlib.reload(sync)
 
     assert sync.capture_bootstrap_if_present({}, paths={}, store=store) is False
@@ -254,8 +254,8 @@ def test_capture_skips_empty_file(fresh_store, fake_openclaw_workspace, monkeypa
     """Empty / whitespace-only BOOTSTRAP.md is meaningless — wait for content."""
     fake_openclaw_workspace.write_text("   \n  \n")
     ls, store = fresh_store
-    sys.modules["clawmetry.local_store"] = ls
-    import clawmetry.sync as sync
+    sys.modules["clawscope.local_store"] = ls
+    import clawscope.sync as sync
     importlib.reload(sync)
 
     config = {"node_id": "node-test"}
@@ -271,10 +271,10 @@ def flask_client(fresh_store, monkeypatch):
     """A minimal Flask app wired only to bp_bootstrap. Avoids pulling in the
     full dashboard.py so unit tests stay fast."""
     ls, store = fresh_store
-    sys.modules["clawmetry.local_store"] = ls
+    sys.modules["clawscope.local_store"] = ls
 
     # Stub load_config so the route's node_id_filter returns a stable value.
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     monkeypatch.setattr(sync, "load_config", lambda: {"node_id": "node-test"})
 
     sys.modules.pop("routes.bootstrap", None)

@@ -11,7 +11,7 @@ OpenClaw sub-agent as a standalone tool. `_classify_runtime` attaches:
 import os
 import time
 
-import clawmetry.sync as s
+import clawscope.sync as s
 
 
 def _touch(path, age_days):

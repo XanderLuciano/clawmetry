@@ -24,7 +24,7 @@ slice; this handler is the cold floor.
 from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
-from clawmetry.config import is_local_store_read_enabled
+from clawscope.config import is_local_store_read_enabled
 
 bp_inventory = Blueprint("inventory", __name__)
 
@@ -42,7 +42,7 @@ def _ls_call(method_name, **kwargs):
     except Exception:
         pass
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         store = local_store.get_store(read_only=True)
         return getattr(store, method_name)(**kwargs)
     except Exception:
@@ -59,7 +59,7 @@ def _build_local_inventory():
     node-wide dict (``{nodeId, agents, nodeWideToolGroups, nodeWideEval,
     total}``) or ``None`` when there is no store to read."""
     try:
-        from clawmetry import sync as _sync
+        from clawscope import sync as _sync
     except Exception:
         return None
 
@@ -86,7 +86,7 @@ def _build_local_inventory():
 
     # Detected family runtimes (display name / running / workspace).
     try:
-        from clawmetry.adapters import registry
+        from clawscope.adapters import registry
         detected = [
             r.to_dict() for r in registry.detect_all()
             if getattr(r, "detected", False)
@@ -114,7 +114,7 @@ def _build_local_inventory():
         agent_meta = {}
     node_id = ""
     try:
-        from clawmetry import local_store
+        from clawscope import local_store
         node_id = local_store.get_store(read_only=True)._node_id()
     except Exception:
         node_id = ""

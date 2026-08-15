@@ -9,8 +9,8 @@ import unittest
 from unittest.mock import MagicMock, patch
 from pathlib import Path
 
-os.environ["CLAWMETRY_NO_INTERCEPT"] = "1"
-os.environ["CLAWMETRY_DASHBOARD"] = "1"
+os.environ["CLAWSCOPE_NO_INTERCEPT"] = "1"
+os.environ["CLAWSCOPE_DASHBOARD"] = "1"
 
 # We test the helper functions directly by importing from dashboard
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
@@ -60,12 +60,12 @@ network_policies:
     def test_single_host(self):
         yaml = """
 network_policies:
-  clawmetry_cloud:
+  clawscope_cloud:
     - app.clawmetry.com
 """
         result = self._parse(yaml)
         self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]['name'], 'clawmetry_cloud')
+        self.assertEqual(result[0]['name'], 'clawscope_cloud')
         self.assertIn('app.clawmetry.com', result[0]['hosts'])
 
     def test_malformed_yaml_does_not_raise(self):
@@ -119,13 +119,13 @@ class TestDetectNemoclaw(unittest.TestCase):
 
 class TestGovernanceEndpointStub(unittest.TestCase):
     """In vanilla OSS the NeMo governance impl is gone — it moved to the
-    closed-source ``clawmetry-pro`` package. The OSS ``bp_nemoclaw`` stub
+    closed-source ``clawscope-pro`` package. The OSS ``bp_nemoclaw`` stub
     now returns HTTP 402 ``upgrade_required`` on every governance endpoint.
 
     These tests register the OSS stub blueprint directly (the same blueprint
-    dashboard.py registers when ``clawmetry_pro.is_loaded()`` is False) and
+    dashboard.py registers when ``clawscope_pro.is_loaded()`` is False) and
     assert the 402 upgrade contract. The real behaviour is covered by
-    clawmetry-pro's own test suite."""
+    clawscope-pro's own test suite."""
 
     def setUp(self):
         from flask import Flask

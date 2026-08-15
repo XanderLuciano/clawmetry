@@ -1,6 +1,6 @@
-"""Tests for ``clawmetry tier`` — the scriptable entitlement read-out.
+"""Tests for ``clawscope tier`` — the scriptable entitlement read-out.
 
-The CLI subcommand is a thin shell around :func:`clawmetry.entitlements.get_entitlement`,
+The CLI subcommand is a thin shell around :func:`clawscope.entitlements.get_entitlement`,
 so these tests pin the *contract* surface:
 
 * a default (no-flag) invocation prints a human-readable block,
@@ -23,7 +23,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import clawmetry.cli as cli
+import clawscope.cli as cli
 
 
 @pytest.fixture
@@ -32,13 +32,13 @@ def grace_oss(monkeypatch, tmp_path):
 
     Mirrors the fixture in ``tests/test_entitlements.py``: blow away any
     inherited license / cloud plan by repointing ``$HOME`` at an empty dir,
-    drop ``CLAWMETRY_ENFORCE`` and reload :mod:`clawmetry.entitlements` so its
+    drop ``CLAWSCOPE_ENFORCE`` and reload :mod:`clawscope.entitlements` so its
     expanded paths use the patched home. The cache is invalidated on entry
     and exit so neighbouring tests can't poison this one.
     """
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -50,10 +50,10 @@ def grace_oss(monkeypatch, tmp_path):
 
 
 def test_cmd_tier_plain_output(grace_oss, capsys):
-    """Default output is the human-readable block used by ``clawmetry tier``."""
+    """Default output is the human-readable block used by ``clawscope tier``."""
     cli._cmd_tier(SimpleNamespace(as_json=False))
     out = capsys.readouterr().out
-    assert "ClawMetry Tier" in out
+    assert "ClawScope Tier" in out
     assert "Tier:" in out
     assert "Mode:" in out
     # OSS-free + grace is the headline default-install state.
@@ -73,7 +73,7 @@ def test_cmd_tier_plain_lists_free_runtimes(grace_oss, capsys):
 
 
 def test_cmd_tier_json_is_parseable(grace_oss, capsys):
-    """``clawmetry tier --json`` emits the full Entitlement.to_dict()."""
+    """``clawscope tier --json`` emits the full Entitlement.to_dict()."""
     cli._cmd_tier(SimpleNamespace(as_json=True))
     out = capsys.readouterr().out
     doc = json.loads(out)
@@ -97,7 +97,7 @@ def test_cmd_tier_json_never_raises_on_resolver_error(monkeypatch, capsys):
     def _boom(*_a, **_kw):
         raise RuntimeError("entitlement resolver exploded")
 
-    monkeypatch.setattr("clawmetry.entitlements.get_entitlement", _boom)
+    monkeypatch.setattr("clawscope.entitlements.get_entitlement", _boom)
     cli._cmd_tier(SimpleNamespace(as_json=True))
     out = capsys.readouterr().out
     doc = json.loads(out)
@@ -114,19 +114,19 @@ def test_tier_subcommand_is_registered(monkeypatch):
     ``main()`` uses without actually running the dashboard fallback."""
     # Rebuild the same parser shape main() builds. The exact construction is
     # internal to main(), so we just sanity-check that ``--help`` lists tier.
-    monkeypatch.setattr(sys, "argv", ["clawmetry", "tier", "--help"])
+    monkeypatch.setattr(sys, "argv", ["clawscope", "tier", "--help"])
     with pytest.raises(SystemExit) as exc:
         cli.main()
     assert exc.value.code == 0
 
 
 def test_tier_json_flag_is_accepted(monkeypatch, capsys, grace_oss):
-    """``clawmetry tier --json`` reaches ``_cmd_tier`` and prints JSON.
+    """``clawscope tier --json`` reaches ``_cmd_tier`` and prints JSON.
 
     We swap ``argv`` and let ``main()`` route to the dispatcher; an empty
     capsys means routing dropped the command on the floor.
     """
-    monkeypatch.setattr(sys, "argv", ["clawmetry", "tier", "--json"])
+    monkeypatch.setattr(sys, "argv", ["clawscope", "tier", "--json"])
     cli.main()
     out = capsys.readouterr().out
     doc = json.loads(out)

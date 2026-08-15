@@ -8,7 +8,7 @@ the current dashboard *process* witnessed — empty after every restart
 and blind to spend that landed on sibling fleet nodes.
 
 This file seeds DuckDB events via ``LocalStore.ingest`` (the same write
-path ``clawmetry/sync.py`` uses) and asserts:
+path ``clawscope/sync.py`` uses) and asserts:
 
 1. Populated path — anthropic + openai events ingested → fast path
    returns ``_source='local_store'``, splits into separate provider
@@ -22,7 +22,7 @@ path ``clawmetry/sync.py`` uses) and asserts:
    (NOT the synthetic ``event_type='message'`` + ``data.message.usage``
    shape that the original synthetic tests asserted on, per
    feedback_synthetic_tests_missed_real_event_shape.md).
-4. Env gate honoured — with CLAWMETRY_LOCAL_STORE_READ=0 the fast path
+4. Env gate honoured — with CLAWSCOPE_LOCAL_STORE_READ=0 the fast path
    helper isn't called by the route handler.
 """
 
@@ -38,11 +38,11 @@ from flask import Flask
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
@@ -51,7 +51,7 @@ def app(tmp_path, monkeypatch):
 
     # Isolate from a contributor's running daemon (see Issue #1538 pattern in
     # test_subagents_local_store_v3.py): without this, ``_ls_call`` proxies
-    # through ``~/.clawmetry/local_query.json`` and the daemon queries its
+    # through ``~/.clawscope/local_query.json`` and the daemon queries its
     # OWN production DuckDB instead of our tmp_path fixture.
     monkeypatch.setattr(lq, "_read_discovery", lambda: None)
 
@@ -276,16 +276,16 @@ def test_rate_limits_local_store_ignores_non_billable_event_types(app):
 
 
 def test_rate_limits_env_gate_off_bypasses_fast_path(tmp_path, monkeypatch):
-    """With ``CLAWMETRY_LOCAL_STORE_READ=0`` the route MUST NOT call the
+    """With ``CLAWSCOPE_LOCAL_STORE_READ=0`` the route MUST NOT call the
     fast path — even if the store has cost-bearing events available.
     Guards against accidental default-ON regressions
     (feedback_local_store_default_off_killed_moat.md, inverse direction:
     opt-OUT must work too)."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "0")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "0")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)

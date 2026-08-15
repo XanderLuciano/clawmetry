@@ -7,7 +7,7 @@ import os
 
 def _modal_block():
     appjs = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                         "clawmetry", "static", "js", "app.js")
+                         "clawscope", "static", "js", "app.js")
     src = open(appjs).read()
     i = src.find("function _cmShowRuntimePaywall")
     assert i != -1

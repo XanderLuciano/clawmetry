@@ -1,10 +1,10 @@
 """Tests for the license verification-key transparency surface.
 
-The embedded Ed25519 public key in ``clawmetry/license.py`` is the trust
+The embedded Ed25519 public key in ``clawscope/license.py`` is the trust
 anchor for offline Pro/Enterprise license verification. If an attacker
 could swap that constant for their own key on a target install, they
 could mint "valid" license tokens locally. The ``pubkey_fingerprint()``
-helper + the ``GET /api/license/pubkey`` route + the ``clawmetry license
+helper + the ``GET /api/license/pubkey`` route + the ``clawscope license
 fingerprint`` CLI subcommand all surface the SHA-256 of the embedded key
 so an operator can compare it against the canonical fingerprint and
 detect that tampering.
@@ -34,7 +34,7 @@ def _keypair():
 
 @pytest.fixture
 def lic(monkeypatch):
-    import clawmetry.license as L
+    import clawscope.license as L
 
     priv, pub_pem = _keypair()
     monkeypatch.setattr(L, "_PUBLIC_KEY_PEM", pub_pem)

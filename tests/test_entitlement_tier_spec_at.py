@@ -53,13 +53,13 @@ _ROW_KEYS = {
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
     """Fresh entitlements module with HOME pointed at an empty tmp dir
-    so no real ~/.clawmetry/license.key or cloud_plan.json leaks in.
+    so no real ~/.clawscope/license.key or cloud_plan.json leaks in.
     Enforcement off by default (grace mode) -- ``tier_spec_at`` is
     independent of either knob, so the fixture only needs to make sure
     the live resolver does not surprise the test."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -229,18 +229,18 @@ def test_rank_matches_tier_order(ent):
 def test_helper_ignores_grace_mode(ent, monkeypatch):
     """tier_spec_at is decoupled from the resolved entitlement: grace
     mode flips no field on the returned row."""
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     ent.invalidate()
     row_grace = ent.tier_spec_at(ent.TIER_CLOUD_PRO, ent.TIER_CLOUD_STARTER)
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     ent.invalidate()
     row_enforce = ent.tier_spec_at(ent.TIER_CLOUD_PRO, ent.TIER_CLOUD_STARTER)
     assert row_grace == row_enforce
 
 
 def test_helper_ignores_cloud_plan_cache(ent, monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
-    cache = tmp_path / ".clawmetry" / "cloud_plan.json"
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
+    cache = tmp_path / ".clawscope" / "cloud_plan.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"plan": "cloud_pro"}))
     ent.invalidate()

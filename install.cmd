@@ -1,9 +1,9 @@
 @echo off
-REM ClawMetry Installer for Windows (CMD)
+REM ClawScope Installer for Windows (CMD)
 REM Usage: curl -fsSL https://clawmetry.com/install.cmd -o install.cmd && install.cmd && del install.cmd
 
 echo.
-echo   🦞 ClawMetry Installer
+echo   🦞 ClawScope Installer
 echo   Real-time observability for OpenClaw agents
 echo.
 
@@ -30,14 +30,14 @@ if %ERRORLEVEL% NEQ 0 (
     exit /b 1
 )
 
-echo   → Installing clawmetry...
-%PYTHON% -m pip install --upgrade clawmetry >nul 2>&1
+echo   → Installing clawscope...
+%PYTHON% -m pip install --upgrade clawscope >nul 2>&1
 if %ERRORLEVEL% NEQ 0 (
-    %PYTHON% -m pip install --user --upgrade clawmetry >nul 2>&1
+    %PYTHON% -m pip install --user --upgrade clawscope >nul 2>&1
 )
 
-echo   ✓ Installed clawmetry
+echo   ✓ Installed clawscope
 echo.
-echo   Ready! Run 'clawmetry' to start the dashboard.
+echo   Ready! Run 'clawscope' to start the dashboard.
 echo   Then open http://localhost:8900 in your browser.
 echo.

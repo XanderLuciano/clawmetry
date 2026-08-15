@@ -140,7 +140,7 @@ def test_array_body_does_not_raise(client):
 
 
 def _capture_log(caplog: pytest.LogCaptureFixture):
-    caplog.set_level(logging.INFO, logger="clawmetry.routes.entitlement")
+    caplog.set_level(logging.INFO, logger="clawscope.routes.entitlement")
     return caplog
 
 
@@ -224,9 +224,9 @@ def test_endpoint_does_not_consult_entitlement(client):
     entitlement — it is a fire-and-forget client beacon that fires *exactly*
     when the user is locked out, so a paid/Pro/Enterprise install gating it
     would silently drop the event. Verify by monkey-patching
-    ``clawmetry.entitlements.get_entitlement`` to raise and confirming the
+    ``clawscope.entitlements.get_entitlement`` to raise and confirming the
     route still 204s."""
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     original = e.get_entitlement
     e.get_entitlement = lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("nope"))
@@ -256,7 +256,7 @@ def test_event_is_logged_at_info_level(client, caplog):
     assert resp.status_code == 204
     info_records = [
         r for r in caplog.records
-        if r.levelno == logging.INFO and r.name == "clawmetry.routes.entitlement"
+        if r.levelno == logging.INFO and r.name == "clawscope.routes.entitlement"
     ]
     assert info_records, "expected an INFO log line on the entitlement route logger"
     joined = " ".join(r.getMessage() for r in info_records)

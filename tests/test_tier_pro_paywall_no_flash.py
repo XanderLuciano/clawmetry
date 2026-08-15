@@ -61,7 +61,7 @@ def client(monkeypatch):
     """
     a = Flask(
         __name__,
-        template_folder=os.path.join(ROOT, "clawmetry", "templates"),
+        template_folder=os.path.join(ROOT, "clawscope", "templates"),
     )
     a.register_blueprint(bp_auth)
     # Loopback peer so the @before_request auth hook (if any leaks in

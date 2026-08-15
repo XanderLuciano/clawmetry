@@ -2,7 +2,7 @@
 Tests for multi-profile OpenClaw workspace discovery (issue #950).
 
 Builds a tmpdir as a fake $HOME containing three workspaces in the patterns
-clawmetry should detect:
+clawscope should detect:
 
   - $HOME/.openclaw                  (canonical default)
   - $HOME/.openclaw-personal         (suffix-style profile)
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from clawmetry.sync import discover_workspaces
+from clawscope.sync import discover_workspaces
 
 
 def _make_ws(path: Path, agents=("main",)) -> None:
@@ -95,10 +95,10 @@ def test_ignores_random_dotdir(fake_home):
 
 
 def test_curated_workspaces_json(fake_home):
-    """~/.clawmetry/workspaces.json adds user-curated entries."""
+    """~/.clawscope/workspaces.json adds user-curated entries."""
     custom = fake_home / "my-bot"
     _make_ws(custom, agents=("main", "research"))
-    cfg_dir = fake_home / ".clawmetry"
+    cfg_dir = fake_home / ".clawscope"
     cfg_dir.mkdir()
     (cfg_dir / "workspaces.json").write_text(
         json.dumps({"workspaces": [{"name": "bot", "path": str(custom)}]})

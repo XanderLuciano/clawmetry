@@ -1,4 +1,4 @@
-"""Tests for ``clawmetry.entitlements.capacity_diff_path(from, to)`` + the
+"""Tests for ``clawscope.entitlements.capacity_diff_path(from, to)`` + the
 ``GET /api/entitlement/capacity-diff-path`` endpoint.
 
 Capacity-only path companion to :func:`tier_path`. Where the parent helper
@@ -42,9 +42,9 @@ from flask import Flask
 
 @pytest.fixture
 def ent(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -54,9 +54,9 @@ def ent(monkeypatch, tmp_path):
 
 @pytest.fixture
 def enforced(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -455,7 +455,7 @@ def test_api_404_on_resolver_failure(monkeypatch, client):
     """Force the resolver path used by the route to blow up; the route
     must short-circuit to a 404 envelope instead of leaking a 500 to
     the pricing page."""
-    import clawmetry.entitlements as _ent
+    import clawscope.entitlements as _ent
 
     def boom(*_, **__):
         raise RuntimeError("synthetic")

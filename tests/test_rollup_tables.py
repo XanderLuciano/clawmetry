@@ -34,16 +34,16 @@ _R = 8
 @pytest.fixture
 def fresh_store(tmp_path, monkeypatch):
     """Isolated LocalStore factory on a tmp DuckDB path."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "3600")  # manual flush only
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "100000")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "3600")  # manual flush only
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "100000")
 
     made = []
 
     def _make(name: str):
         monkeypatch.setenv(
-            "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / f"{name}.duckdb")
+            "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / f"{name}.duckdb")
         )
-        import clawmetry.local_store as ls
+        import clawscope.local_store as ls
         ls = importlib.reload(ls)
         store = ls.LocalStore()
         made.append(store)

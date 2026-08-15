@@ -1,4 +1,4 @@
-"""Integration tests for ``clawmetry.sync.evaluate_alerts`` (PRD #779 PR-D pt2).
+"""Integration tests for ``clawscope.sync.evaluate_alerts`` (PRD #779 PR-D pt2).
 
 Wires up a real DuckDB ``LocalStore`` (against a tmp file) + a stubbed cloud
 ``_post`` so we can assert:
@@ -33,13 +33,13 @@ if _REPO_ROOT not in sys.path:
 def fresh_store(tmp_path, monkeypatch):
     """Fresh DuckDB LocalStore against a tmp file. Yields (module, store)."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
+        "CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb")
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
 
-    sys.modules.pop("clawmetry.local_store", None)
-    import clawmetry.local_store as ls
+    sys.modules.pop("clawscope.local_store", None)
+    import clawscope.local_store as ls
     importlib.reload(ls)
 
     store = ls.get_store()
@@ -53,10 +53,10 @@ def fresh_store(tmp_path, monkeypatch):
 
 @pytest.fixture
 def sync_module():
-    """Reload sync.py after the local_store reload so any `from clawmetry
+    """Reload sync.py after the local_store reload so any `from clawscope
     import local_store` cached at import time gets the fresh module."""
-    sys.modules.pop("clawmetry.sync", None)
-    import clawmetry.sync as s
+    sys.modules.pop("clawscope.sync", None)
+    import clawscope.sync as s
     importlib.reload(s)
     return s
 
@@ -93,7 +93,7 @@ def _seed_rule_and_events(store, *, threshold=3, n_events=5):
             "ts":          _now_iso(-30 + i),
             "data":        {"i": i},
         })
-    # CLAWMETRY_LOCAL_FLUSH_BATCH=1 means each ingest triggers a flush
+    # CLAWSCOPE_LOCAL_FLUSH_BATCH=1 means each ingest triggers a flush
     # synchronously — no extra step needed before query_events.
     return "rule-int-1"
 
@@ -157,7 +157,7 @@ def test_evaluate_alerts_dispatches_match(fresh_store, sync_module, monkeypatch)
     # reloaded sync module imported a different singleton).
     monkeypatch.setattr(sync_module, "_post", _fake_post)
     # Replace get_store on the module the daemon imports.
-    import clawmetry.local_store as live_ls
+    import clawscope.local_store as live_ls
     monkeypatch.setattr(live_ls, "get_store", lambda **kw: store)
 
     cfg = {"api_key": "cm_test", "node_id": "node-1"}
@@ -196,7 +196,7 @@ def test_evaluate_alerts_swallows_post_exception(fresh_store, sync_module, monke
     real_query = store.query_alert_rules
     monkeypatch.setattr(store, "query_alert_rules",
                         lambda **kw: real_query(limit=kw.get("limit", 200)))
-    import clawmetry.local_store as live_ls
+    import clawscope.local_store as live_ls
     monkeypatch.setattr(live_ls, "get_store", lambda **kw: store)
 
     cfg = {"api_key": "cm_test", "node_id": "node-1"}
@@ -226,7 +226,7 @@ def test_evaluate_alerts_deduped_response_still_counts_as_dispatched(
     real_query = store.query_alert_rules
     monkeypatch.setattr(store, "query_alert_rules",
                         lambda **kw: real_query(limit=kw.get("limit", 200)))
-    import clawmetry.local_store as live_ls
+    import clawscope.local_store as live_ls
     monkeypatch.setattr(live_ls, "get_store", lambda **kw: store)
 
     n = sync_module.evaluate_alerts(

@@ -32,15 +32,15 @@ from flask import Flask
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     """Flask app with bp_config registered, fresh DuckDB per test."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Hermetic isolation: on a dev machine with the sync daemon running,
-    # ~/.clawmetry/local_query.json trips _daemon_registered() and steers
+    # ~/.clawscope/local_query.json trips _daemon_registered() and steers
     # get_store() to a _ProxyStore that forwards into the developer's REAL
     # DuckDB (the test would then read live sessions, not the tmp_path
     # fixture). Force the writer-owner path + stub the discovery hooks so
@@ -223,7 +223,7 @@ def test_query_context_window_peek_v3_assistant_event(app):
     agent turn. The token count lives at
     ``data.message.usage.input_tokens`` — same as the legacy shape —
     but the predicate must also accept the new event_type. Fixture
-    extracted from ``/Users/vivek/.clawmetry/clawmetry.duckdb`` on
+    extracted from ``/Users/vivek/.clawscope/clawmetry.duckdb`` on
     2026-05-15.
     """
     _a, ls = app
@@ -272,7 +272,7 @@ def test_query_context_window_peek_v3_model_completed_event(app):
     ``data.promptCache.lastCallUsage.input`` — a path the legacy
     ``data.message.usage.input_tokens`` walker missed entirely.
     Fixture extracted from
-    ``/Users/vivek/.clawmetry/clawmetry.duckdb`` on 2026-05-15.
+    ``/Users/vivek/.clawscope/clawmetry.duckdb`` on 2026-05-15.
     """
     _a, ls = app
     store = ls.get_store()

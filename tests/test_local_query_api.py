@@ -15,20 +15,20 @@ from flask import Flask
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     """Flask test client wired to a fresh isolated local store."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
 
-    import clawmetry.local_store as ls
+    import clawscope.local_store as ls
     importlib.reload(ls)
     import routes.local_query as lq
     importlib.reload(lq)
 
-    # Issue #1538: isolate fixture from any running clawmetry daemon
+    # Issue #1538: isolate fixture from any running clawscope daemon
     # on the contributor's machine. Without this, _dispatch tries
-    # _proxy_dispatch first; that reads ~/.clawmetry/local_query.json
+    # _proxy_dispatch first; that reads ~/.clawscope/local_query.json
     # and POSTs to the daemon, which then queries ITS production DuckDB
-    # (~/.clawmetry/clawmetry.duckdb) instead of this test's tmp_path
+    # (~/.clawscope/clawmetry.duckdb) instead of this test's tmp_path
     # fixture. CI never had a daemon so CI passed; laptops with the
     # daemon running silently failed 11/16. Force direct-mode always.
     monkeypatch.setattr(lq, "_read_discovery", lambda: None)

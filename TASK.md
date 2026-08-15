@@ -1,8 +1,8 @@
 # TASK: Fix sync daemon + cloud dashboard for System Health, Active Tasks, and realtime sync
 
 ## Context
-ClawMetry is an open-source observability dashboard for OpenClaw AI agents. It has:
-- A local dashboard (dashboard.py, published to PyPI as `clawmetry`)
+ClawScope is an open-source observability dashboard for OpenClaw AI agents. It has:
+- A local dashboard (dashboard.py, published to PyPI as `clawscope`)
 - A sync daemon (packages/clawmetry/sync_patched.py) that ships encrypted data to cloud
 - A cloud dashboard (on another machine at ~/projects/clawmetry-cloud/dashboard.py, accessible via SSH vivek@192.168.178.57)
 

@@ -27,7 +27,7 @@ MAX_ANSWER_TOKENS = 800
 REQUEST_TIMEOUT_SEC = 30
 
 SYSTEM_PROMPT = (
-    "You are ClawMetry Advisor. You help operators of OpenClaw AI agents "
+    "You are ClawScope Advisor. You help operators of OpenClaw AI agents "
     "understand what their agents are doing, why a run cost what it did, "
     "which tools are failing, and what to fix next. "
     "You are reading the operator's own dashboard data. "
@@ -45,7 +45,7 @@ def _read_anthropic_key_from_openclaw_config() -> str | None:
     candidates: list[str] = []
 
     try:
-        ins_path = os.path.join(home, ".clawmetry", "insights_config.json")
+        ins_path = os.path.join(home, ".clawscope", "insights_config.json")
         if os.path.isfile(ins_path):
             with open(ins_path) as f:
                 cfg = json.load(f)

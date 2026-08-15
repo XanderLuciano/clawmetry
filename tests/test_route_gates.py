@@ -15,9 +15,9 @@ from flask import Flask
 
 @pytest.fixture
 def enforce(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAWMETRY_ENFORCE", "1")
+    monkeypatch.setenv("CLAWSCOPE_ENFORCE", "1")
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -27,9 +27,9 @@ def enforce(monkeypatch, tmp_path):
 
 @pytest.fixture
 def grace(monkeypatch, tmp_path):
-    monkeypatch.delenv("CLAWMETRY_ENFORCE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ENFORCE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    import clawmetry.entitlements as e
+    import clawscope.entitlements as e
 
     importlib.reload(e)
     e.invalidate()
@@ -41,7 +41,7 @@ def grace(monkeypatch, tmp_path):
 
 
 def test_gate_decorator_blocks_in_enforce_mode(enforce):
-    from clawmetry._gate import gate
+    from clawscope._gate import gate
 
     app = Flask(__name__)
 
@@ -82,7 +82,7 @@ def test_gate_required_tier_routes_to_correct_upgrade(
     """The 402 response carries ``required_tier`` so the UI can render the
     right upgrade CTA (Starter vs Pro vs Enterprise) without re-deriving
     tier logic in JavaScript."""
-    from clawmetry._gate import gate
+    from clawscope._gate import gate
 
     app = Flask(__name__)
 
@@ -101,7 +101,7 @@ def test_gate_required_tier_routes_to_correct_upgrade(
 def test_gate_required_tier_is_none_for_free_feature(enforce):
     """Free features never produce a 402, but if a caller asks the helper
     directly for one it returns None (no upgrade required)."""
-    from clawmetry._gate import _required_tier
+    from clawscope._gate import _required_tier
 
     assert _required_tier("sessions") is None
     assert _required_tier("usage") is None
@@ -110,8 +110,8 @@ def test_gate_required_tier_is_none_for_free_feature(enforce):
 def test_gate_required_tier_is_none_for_unknown_feature(enforce):
     """Unknown / typo'd feature keys resolve to ``None`` rather than raising.
     Keeps the 402 path graceful when a route uses a key not yet in the
-    catalogue (e.g. a clawmetry-pro plugin's private feature)."""
-    from clawmetry._gate import _required_tier
+    catalogue (e.g. a clawscope-pro plugin's private feature)."""
+    from clawscope._gate import _required_tier
 
     assert _required_tier("totally_unknown_feature_xyz") is None
 
@@ -120,18 +120,18 @@ def test_gate_required_tier_swallows_entitlement_lookup_errors(monkeypatch):
     """If a catalogue read itself raises the helper returns ``None`` rather
     than propagating — the 402 body still serializes and the request path
     stays defensive."""
-    from clawmetry import _gate
+    from clawscope import _gate
 
     class _Boom:
         def __contains__(self, _key):
             raise RuntimeError("boom")
 
-    monkeypatch.setattr("clawmetry.entitlements.FREE_FEATURES", _Boom())
+    monkeypatch.setattr("clawscope.entitlements.FREE_FEATURES", _Boom())
     assert _gate._required_tier("self_evolve") is None
 
 
 def test_gate_decorator_passes_in_grace_mode(grace):
-    from clawmetry._gate import gate
+    from clawscope._gate import gate
 
     app = Flask(__name__)
 
@@ -147,7 +147,7 @@ def test_gate_decorator_passes_in_grace_mode(grace):
 
 
 def test_gate_decorator_allows_free_features_even_when_enforced(enforce):
-    from clawmetry._gate import gate
+    from clawscope._gate import gate
 
     app = Flask(__name__)
 
@@ -165,12 +165,12 @@ def test_gate_decorator_never_raises_when_entitlement_lookup_fails(enforce, monk
     """If the entitlement read itself throws, the request still goes through.
     The worst that happens is a paid feature briefly runs on a Free tier — a
     flaky entitlement check must never break the request path."""
-    from clawmetry._gate import gate
+    from clawscope._gate import gate
 
     def explode():
         raise RuntimeError("boom")
 
-    monkeypatch.setattr("clawmetry.entitlements.get_entitlement", explode)
+    monkeypatch.setattr("clawscope.entitlements.get_entitlement", explode)
 
     app = Flask(__name__)
 
@@ -192,7 +192,7 @@ def test_gate_must_be_inside_route(enforce):
     unwrapped view and the 402 never fires. We catch this by writing the
     route the right way and then asserting it returns 402.
     """
-    from clawmetry._gate import gate
+    from clawscope._gate import gate
 
     app = Flask(__name__)
 

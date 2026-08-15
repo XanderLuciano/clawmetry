@@ -44,17 +44,17 @@ def _reload_local_store(tmp_path, monkeypatch):
     """Isolate the DuckDB file per-test so DLQ counts don't leak across
     test runs / parallel xdist workers."""
     monkeypatch.setenv(
-        "CLAWMETRY_LOCAL_STORE_PATH",
+        "CLAWSCOPE_LOCAL_STORE_PATH",
         str(tmp_path / "clawmetry.duckdb"),
     )
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     return ls
 
 
 def _reload_sync(monkeypatch):
-    import clawmetry.sync as sync
+    import clawscope.sync as sync
     importlib.reload(sync)
     return sync
 

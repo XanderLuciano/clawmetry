@@ -45,11 +45,11 @@ def _wait_flush(store, t=2.0):
 def catalog_app(tmp_path, monkeypatch):
     """Flask app + tmp DuckDB with the daemon proxy short-circuited so the
     route's ``_ls_call`` falls through to the in-process store."""
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "1")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_READ", "1")
-    import clawmetry.local_store as ls
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "1")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_READ", "1")
+    import clawscope.local_store as ls
     importlib.reload(ls)
     # Own the writer in-process so get_store() opens the tmp DuckDB directly
     # instead of proxying to a live daemon (CI has none; a dev box does).
@@ -152,7 +152,7 @@ def test_snapshot_slice_ships_calls_map(catalog_app):
     must ship it (was the always-empty-in-cloud bug)."""
     a, ls, _tc = catalog_app
     _seed_claude_code_tools(ls.get_store())
-    from clawmetry.sync import _build_tool_catalog_slice
+    from clawscope.sync import _build_tool_catalog_slice
     slice_ = _build_tool_catalog_slice()
     assert "calls" in slice_, slice_.keys()
     calls = slice_["calls"]

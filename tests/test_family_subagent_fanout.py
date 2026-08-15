@@ -2,7 +2,7 @@
 ``subagents`` table so they reach the snapshot ``subagents[]`` slice (the
 Command River lanes), and excludes them from the top-level sessions list.
 
-The Claude Code adapter (clawmetry-pro) surfaces each spawned sub-agent
+The Claude Code adapter (clawscope-pro) surfaces each spawned sub-agent
 transcript as a CHILD ``Session`` with ``parent_id`` set. This test uses a
 FAKE family adapter (no pro dependency) that emits one parent + two children,
 and asserts the daemon:
@@ -27,7 +27,7 @@ from unittest.mock import patch
 
 import pytest
 
-from clawmetry.adapters.base import (
+from clawscope.adapters.base import (
     AgentAdapter,
     Capability,
     DetectResult,
@@ -86,7 +86,7 @@ class _FakeFanoutAdapter(AgentAdapter):
     def list_events(self, session_id: str, limit: int = 500):
         # One renderable event per session so the daemon's per-session read +
         # title-fallback paths run; children skip event ingest in the daemon.
-        from clawmetry.adapters.base import Event
+        from clawscope.adapters.base import Event
         return [Event(agent=self.name, session_id=session_id,
                       id=f"{session_id}:1", type="message", ts=1_780_000_100.0,
                       role="assistant", content="hi", tokens=10)]
@@ -98,15 +98,15 @@ class _FakeFanoutAdapter(AgentAdapter):
 
 @pytest.fixture
 def sync_with_isolated_store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLAWMETRY_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_SECS", "0.05")
-    monkeypatch.setenv("CLAWMETRY_LOCAL_FLUSH_BATCH", "5")
-    import clawmetry.local_store as ls
-    import clawmetry.sync as sync
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_STORE_PATH", str(tmp_path / "events.duckdb"))
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_SECS", "0.05")
+    monkeypatch.setenv("CLAWSCOPE_LOCAL_FLUSH_BATCH", "5")
+    import clawscope.local_store as ls
+    import clawscope.sync as sync
     importlib.reload(ls)
     importlib.reload(sync)
     monkeypatch.setattr(ls, "_daemon_registered", lambda: False)
-    monkeypatch.delenv("CLAWMETRY_ROLE", raising=False)
+    monkeypatch.delenv("CLAWSCOPE_ROLE", raising=False)
     yield sync, ls
     try:
         ls.get_store().stop(flush=True)
