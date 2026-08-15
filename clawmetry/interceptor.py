@@ -51,9 +51,6 @@ _EXCLUDED_HOST_DEFAULTS = frozenset([
     "api.openai.com",
     "generativelanguage.googleapis.com",
     "openrouter.ai",
-    # ClawMetry infra — don't capture our own sync calls
-    "ingest.clawmetry.com",
-    "app.clawmetry.com",
 ])
 
 

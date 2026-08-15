@@ -1678,25 +1678,12 @@ def api_security_integrity():
 
 @bp_security.route("/api/security/audit")
 def api_security_audit():
-    """Recent Enterprise audit-log activity for the Security tab.
+    """Recent audit-log activity for the Security tab.
 
-    Thin mirror of ``/api/audit-log`` (entitlement-gated there) scoped to a
-    small recent window for the tab's recent-activity feed. Never raises —
-    an empty list paints an honest "nothing recorded yet" state."""
-    try:
-        from clawmetry import audit as _audit
-        try:
-            limit = max(1, min(int(request.args.get("limit", 25) or 25), 200))
-        except Exception:
-            limit = 25
-        entries = _audit.read_audit_log(limit=limit)
-        return jsonify({
-            "entries": entries,
-            "event_types": _audit.event_types(),
-            "count": len(entries),
-        })
-    except Exception:
-        return jsonify({"entries": [], "event_types": [], "count": 0})
+    Local-only build: the append-only Enterprise audit store was removed,
+    so this always returns an empty feed.
+    """
+    return jsonify({"entries": [], "event_types": [], "count": 0})
 
 
 _LEAK_PATTERN_LABELS = {

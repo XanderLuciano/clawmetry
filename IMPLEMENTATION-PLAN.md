@@ -99,8 +99,8 @@ Priority order, each is an independent page consuming real v1 endpoints:
 3. **i18n:** English-only for now.
 4. **Fleet multi-node:** keep local `/api/nodes` (no paywall), but focus single-machine first.
 
-## TypeScript / Zod conventions (standing requirements)
+## TypeScript / Zod conventions (standing requirements — Xander)
 - **Zod validation on all inputs** (forms, query params, etc.).
-- **Shared Zod schemas** in `app/schemas/` — single source of truth. Derive all types via `z.infer<typeof schema>` (no hand-written duplicate types).
+- **Shared Zod schema objects** in `app/schemas/` — single source of truth, importable everywhere. Derive all types via `z.infer<typeof schema>` (no hand-written duplicate types).
 - **Parse API responses** through Zod (`safeParse`) in the `useApi` layer so frontend↔backend stay connected cleanly and minimize type casting.
-- **NEVER cast to `any`.** Avoid it entirely; the rare legitimate case must be documented inline with a reason.
+- **NEVER cast to `any`.** Avoid it entirely. There are very few legitimate cases; if one ever appears, it must be documented inline with an explicit reason and reviewed. Prefer `unknown` + narrowing over `any`.

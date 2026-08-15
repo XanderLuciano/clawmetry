@@ -17,7 +17,7 @@ Design rules:
     fails if it points at something that no longer exists.
   * Free entries map to OSS signals that ship today. Pro entries are declared
     here but their VALUE comes from the clawmetry-pro plugin when present
-    (entitlement-gated); when the plugin is absent OSS shows them locked, with
+    (gated); when the plugin is absent OSS shows them locked, with
     an honest upgrade state, never a silently-disabled blank.
   * Cloud-safe: the catalogue is static data. ``catalogue()`` works with no
     DuckDB store at all (the cloud container has none), so the Evaluators

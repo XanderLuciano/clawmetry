@@ -68,8 +68,6 @@ from flask import (
 from routes.sessions import bp_sessions
 from routes.tracing import bp_tracing
 from routes.brain import bp_brain
-from routes.advisor import bp_advisor
-from routes.selfevolve import bp_selfevolve
 
 # Module-level helpers extracted to helpers/*.py (Phase 6 modularisation).
 # Re-exported here so existing `_d.<name>` references in routes/*.py keep
@@ -104,21 +102,17 @@ from routes.alerts import bp_alerts, bp_budget
 from routes.channels import bp_channels
 from routes.overview import bp_overview
 from routes.components import bp_components
-from routes.fleet_history import bp_fleet
 from routes.infra import bp_logs, bp_memory, bp_security, bp_config
-from routes.meta import bp_auth, bp_cloud_relay, bp_gateway, bp_otel, bp_otlp_traces, bp_version, bp_version_impact
-from routes.nemoclaw import bp_nemoclaw
+from routes.meta import bp_auth, bp_gateway, bp_otel, bp_otlp_traces, bp_version, bp_version_impact
 from routes.skills import bp_skills
 from routes.heartbeat import bp_heartbeat
 from routes.autonomy import bp_autonomy
 from routes.selfconfig import bp_selfconfig
 from routes.agents import bp_agents
 from routes.inventory import bp_inventory
-from routes.assets import bp_assets
 from routes.reasoning import bp_reasoning
 from routes.plugins import bp_plugins
 from routes.local_query import bp_local_query
-from routes.update_check import bp_update_check, start_update_check_thread
 from routes.workspaces import bp_workspaces
 from routes.bootstrap import bp_bootstrap
 from routes.insights import bp_insights
@@ -130,12 +124,7 @@ from routes.policy import bp_policy
 from routes.turn_anatomy import bp_turn_anatomy
 from routes.tool_catalog import bp_tool_catalog
 from routes.context_economics import bp_context_economics
-from routes.entitlement import bp_entitlement
-from routes.extensions import bp_extensions
-from routes.otel_export import bp_otel_export
 from routes.device import bp_device
-from routes.runtime_ingest import bp_runtime_ingest
-from routes.audit import bp_audit
 from routes.sla import bp_sla
 from routes.hitl import bp_hitl
 from helpers.openapi import bp_openapi
@@ -260,19 +249,10 @@ def _otlp_service_name_to_agent_type(service_name):
 
 __version__ = "0.12.535"
 
-# Extensions (Phase 2): import the plugin host now, but defer the actual
-# load_plugins() call until after the Flask app is created below so we can
-# hand each plugin the app and let it register blueprints. The host falls
-# back to a no-op when the package itself is unavailable.
-try:
-    from clawmetry.extensions import emit as _ext_emit, load_plugins as _ext_load
-except ImportError:
-
-    def _ext_emit(event, payload=None):
-        pass  # noqa
-
-    def _ext_load(app=None):
-        pass  # noqa
+# Extensions plugin host removed (local-only build): keep a no-op emit
+# helper so any remaining call sites are harmless.
+def _ext_emit(event, payload=None):
+    pass  # noqa
 
 
 app = Flask(
@@ -280,11 +260,6 @@ app = Flask(
     static_folder=os.path.join(os.path.dirname(__file__), 'clawmetry', 'static'),
     template_folder=os.path.join(os.path.dirname(__file__), 'clawmetry', 'templates'),
 )
-
-# Plugins (e.g. ``clawmetry-pro``) can now register Blueprints on ``app``.
-# Older plugins with ``register_all()`` (no args) keep working unchanged:
-# the loader inspects the signature and only passes ``app`` when accepted.
-_ext_load(app)
 
 # ── Cross-platform helpers ──────────────────────────────────────────────
 import re as _re
@@ -3474,5037 +3449,6 @@ def get_local_ip():
 
 # ── HTML Template ───────────────────────────────────────────────────────
 
-DASHBOARD_HTML = r"""
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ClawMetry</title>
-<link rel="icon" href="/favicon.ico" type="image/x-icon">
-<link rel="icon" href="/static/img/logo.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;700&family=Noto+Sans+Hebrew:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-  :root {
-    /* Light theme (default) */
-    --bg-primary: #f5f7fb;
-    --bg-secondary: #ffffff;
-    --bg-tertiary: #ffffff;
-    --bg-hover: #f3f5f8;
-    --bg-accent: #0f6fff;
-    --border-primary: #e4e8ee;
-    --border-secondary: #edf1f5;
-    --text-primary: #101828;
-    --text-secondary: #344054;
-    --text-tertiary: #475467;
-    --text-muted: #667085;
-    --text-faint: #98a2b3;
-    --text-accent: #0f6fff;
-    --text-link: #0f6fff;
-    --text-success: #15803d;
-    --text-warning: #b45309;
-    --text-error: #b42318;
-    --bg-success: #ecfdf3;
-    --bg-warning: #fffaeb;
-    --bg-error: #fef3f2;
-    --log-bg: #f7f9fc;
-    --file-viewer-bg: #ffffff;
-    --button-bg: #f3f5f8;
-    --button-hover: #e9eef5;
-    --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.1);
-    --card-shadow-hover: 0 10px 18px rgba(16, 24, 40, 0.08), 0 2px 6px rgba(16, 24, 40, 0.06);
-  }
-
-  [data-theme="dark"] {
-    /* Dark theme */
-    --bg-primary: #0b0f14;
-    --bg-secondary: #121820;
-    --bg-tertiary: #151d28;
-    --bg-hover: #1b2430;
-    --bg-accent: #3b82f6;
-    --border-primary: #273243;
-    --border-secondary: #1f2937;
-    --text-primary: #e6edf5;
-    --text-secondary: #c1cad6;
-    --text-tertiary: #98a2b3;
-    --text-muted: #7c8a9d;
-    --text-faint: #667085;
-    --text-accent: #60a5fa;
-    --text-link: #7dd3fc;
-    --text-success: #4ade80;
-    --text-warning: #fbbf24;
-    --text-error: #f87171;
-    --bg-success: #10291c;
-    --bg-warning: #2a2314;
-    --bg-error: #341717;
-    --log-bg: #0f141c;
-    --file-viewer-bg: #111722;
-    --button-bg: #1d2632;
-    --button-hover: #263344;
-    --card-shadow: 0 1px 3px rgba(0,0,0,0.4);
-    --card-shadow-hover: 0 8px 18px rgba(0,0,0,0.45);
-  }
-
-  * { box-sizing: border-box; margin: 0; padding: 0; transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease; }
-  body { font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif; background: radial-gradient(1200px 600px at 70% -20%, rgba(15,111,255,0.06), transparent 55%), var(--bg-primary); color: var(--text-primary); min-height: 100vh; font-size: 14px; font-weight: 500; line-height: 1.5; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-
-  .nav { background: color-mix(in srgb, var(--bg-secondary) 90%, transparent); border-bottom: 1px solid var(--border-primary); padding: 8px 16px; display: flex; align-items: center; gap: 12px; overflow: visible; box-shadow: 0 1px 2px rgba(16,24,40,0.06); position: sticky; top: 0; z-index: 10; backdrop-filter: blur(8px); }
-  .nav h1 { font-size: 18px; font-weight: 700; color: var(--text-primary); white-space: nowrap; letter-spacing: -0.3px; }
-  .nav h1 span { color: var(--text-accent); }
-  .version-badge { font-size: 11px; color: var(--text-secondary); background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: 6px; padding: 2px 8px; white-space: nowrap; cursor: default; transition: all 0.2s; user-select: none; }
-  .version-badge.update-available { color: #22c55e; border-color: rgba(34,197,94,0.4); cursor: pointer; }
-  .version-badge.update-available:hover { background: rgba(34,197,94,0.1); }
-  .version-badge.updating { color: #f59e0b; border-color: rgba(245,158,11,0.4); cursor: wait; }
-  .theme-toggle { background: var(--button-bg); border: none; border-radius: 8px; padding: 8px 12px; color: var(--text-tertiary); cursor: pointer; font-size: 16px; margin-left: 12px; transition: all 0.15s; box-shadow: var(--card-shadow); }
-  .theme-toggle:hover { background: var(--button-hover); color: var(--text-secondary); }
-  .theme-toggle:active { transform: scale(0.98); }
-  
-  /* === Zoom Controls === */
-  .zoom-controls { display: flex; align-items: center; gap: 4px; margin-left: 12px; }
-  .zoom-btn { background: var(--button-bg); border: 1px solid var(--border-primary); border-radius: 6px; width: 28px; height: 28px; color: var(--text-tertiary); cursor: pointer; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
-  .zoom-btn:hover { background: var(--button-hover); color: var(--text-secondary); }
-  .zoom-level { font-size: 11px; color: var(--text-muted); font-weight: 600; min-width: 36px; text-align: center; }
-  .nav-tabs { display: flex; gap: 4px; margin-left: auto; position: relative; }
-  /* Brain tab */
-  /* Wrap by default so the turn-summary badges (steps/LLM/tools/duration)
-     live on their own row below the detail, instead of squeezing the
-     detail to ~40% of viewport. */
-  .brain-event { display:flex; align-items:flex-start; gap:10px; padding:5px 0; border-bottom:1px solid var(--border); font-size:12px; font-family:monospace; flex-wrap:wrap; cursor:pointer; transition:background 0.15s; }
-  .brain-event:hover { background:rgba(255,255,255,0.02); }
-  .brain-event.expanded { flex-wrap:wrap; }
-  .brain-event.expanded .brain-detail { white-space:pre-wrap; overflow:visible; text-overflow:unset; }
-  .brain-event > .brain-turn-summary { flex-basis: 100%; width: 100%; margin-left: 80px; margin-top: 4px; }
-  .brain-meta { display:contents; } /* Desktop: render children directly in brain-event flex row */
-  .brain-time { color:var(--text-muted); min-width:70px; }
-  .brain-source { min-width:120px; max-width:200px; font-weight:600; word-break:break-all; flex-shrink:0; }
-  .brain-type { padding:1px 6px; border-radius:3px; font-size:10px; font-weight:700; min-width:60px; text-align:center; display:inline-block; }
-  .badge-spawn { background:rgba(168,85,247,0.2); color:#a855f7; }
-  .badge-shell { background:rgba(234,179,8,0.2); color:#eab308; }
-  .badge-read { background:rgba(59,130,246,0.2); color:#3b82f6; }
-  .badge-write { background:rgba(249,115,22,0.2); color:#f97316; }
-  .badge-browser { background:rgba(6,182,212,0.2); color:#06b6d4; }
-  .badge-msg { background:rgba(236,72,153,0.2); color:#ec4899; }
-  .badge-search { background:rgba(20,184,166,0.2); color:#14b8a6; }
-  .badge-done { background:rgba(34,197,94,0.2); color:#22c55e; }
-  .badge-error { background:rgba(239,68,68,0.2); color:#ef4444; }
-  .badge-tool { background:rgba(148,163,184,0.2); color:#94a3b8; }
-  .brain-detail { color:var(--text-secondary); flex:1; min-width:0; white-space:pre-wrap; word-break:break-word; overflow-wrap:anywhere; }
-  .brain-view-toggle { display:flex; gap:6px; margin-bottom:12px; }
-  .brain-view-btn { padding:4px 12px; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--text-muted); font-size:11px; font-weight:600; cursor:pointer; }
-  .brain-view-btn.active { border-color:#a855f7; background:rgba(168,85,247,0.2); color:#a855f7; }
-  .brain-graph-container { width:100%; height:500px; background:var(--bg-secondary); border-radius:8px; border:1px solid var(--border); overflow:hidden; }
-  #brain-graph-canvas { width:100%; height:500px; display:block; }
-    .nav-tab { padding: 8px 16px; border-radius: 8px; background: transparent; border: 1px solid transparent; color: var(--text-tertiary); cursor: pointer; font-size: 13px; font-weight: 600; white-space: nowrap; transition: all 0.2s ease; position: relative; }
-    .nav-tab-more { position: relative; }
-    .advanced-tabs-dropdown { position: absolute; top: 100%; right: 0; background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: 8px; padding: 4px; z-index: 100; box-shadow: 0 4px 12px rgba(0,0,0,0.3); min-width: 140px; margin-top: 4px; display: flex; flex-direction: column; }
-    .advanced-tabs-dropdown .nav-tab { display: block; width: 100%; text-align: left; border-radius: 6px; margin: 2px 0; }
-  .nav-tab:hover { background: var(--bg-hover); color: var(--text-secondary); }
-  .nav-tab.active { background: var(--bg-accent); color: #ffffff; border-color: var(--bg-accent); }
-  .nav-tab:active { transform: scale(0.98); }
-  .time-btn { padding: 4px 12px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border-primary); color: var(--text-tertiary); cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s; }
-  .time-btn:hover { background: var(--bg-hover); color: var(--text-secondary); }
-  .time-btn.active { background: var(--bg-accent); color: #fff; border-color: var(--bg-accent); }
-
-  .page { display: none; padding: 16px 20px; max-width: 1200px; margin: 0 auto; }
-  #page-flow { padding: 0; max-width: 100%; }
-  #page-overview { max-width: 1600px; padding: 8px 12px; }
-  .page.active { display: block; }
-  body.booting #zoom-wrapper { opacity: 0; pointer-events: none; transform: translateY(4px); }
-  #zoom-wrapper { opacity: 1; transition: opacity 0.28s ease, transform 0.28s ease; }
-  .boot-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: radial-gradient(1000px 540px at 70% -20%, rgba(15,111,255,0.18), transparent 60%), var(--bg-primary);
-    transition: opacity 0.28s ease;
-  }
-  .boot-overlay.hide { opacity: 0; pointer-events: none; }
-  .boot-card {
-    width: min(540px, calc(100vw - 32px));
-    border-radius: 14px;
-    background: color-mix(in srgb, var(--bg-secondary) 92%, transparent);
-    border: 1px solid var(--border-primary);
-    box-shadow: var(--card-shadow-hover);
-    padding: 18px 18px 14px;
-  }
-  .boot-title { font-size: 20px; font-weight: 800; color: var(--text-primary); margin-bottom: 4px; }
-  .boot-sub { font-size: 12px; color: var(--text-muted); margin-bottom: 14px; }
-  .boot-spinner {
-    width: 28px; height: 28px; border-radius: 50%;
-    border: 2px solid var(--border-primary); border-top-color: var(--bg-accent);
-    animation: spin 0.8s linear infinite; margin-bottom: 10px;
-  }
-  .boot-steps { display: grid; gap: 8px; }
-  .boot-step {
-    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-    border: 1px solid var(--border-secondary); border-radius: 10px; background: var(--bg-tertiary);
-    font-size: 12px; color: var(--text-secondary);
-  }
-  .boot-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); flex-shrink: 0; }
-  .boot-step.loading .boot-dot { background: #f59e0b; box-shadow: 0 0 0 4px rgba(245,158,11,0.18); }
-  .boot-step.done .boot-dot { background: #22c55e; box-shadow: 0 0 0 4px rgba(34,197,94,0.16); }
-  .boot-step.fail .boot-dot { background: #ef4444; box-shadow: 0 0 0 4px rgba(239,68,68,0.16); }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 16px; }
-  .card { background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 12px; padding: 20px; box-shadow: var(--card-shadow); transition: transform 0.2s ease, box-shadow 0.2s ease; }
-  .card-title { font-size: 12px; text-transform: uppercase; color: var(--text-muted); letter-spacing: 1px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-  .card-title .icon { font-size: 16px; }
-  .card-value { font-size: 32px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.5px; }
-  .card-sub { font-size: 12px; color: var(--text-faint); margin-top: 4px; }
-
-  .stat-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border-secondary); }
-  .stat-row:last-child { border-bottom: none; }
-  .stat-label { color: var(--text-tertiary); font-size: 13px; }
-  .stat-val { color: var(--text-primary); font-size: 13px; font-weight: 600; }
-  .stat-val.green { color: var(--text-success); }
-  .stat-val.yellow { color: var(--text-warning); }
-  .stat-val.red { color: var(--text-error); }
-
-  .session-item { padding: 12px; border-bottom: 1px solid var(--border-secondary); }
-  .session-item:last-child { border-bottom: none; }
-  .session-name { font-weight: 600; font-size: 14px; color: var(--text-primary); }
-  .session-meta { font-size: 12px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 12px; flex-wrap: wrap; }
-  .session-meta span { display: flex; align-items: center; gap: 4px; }
-  .session-anomaly { color: #f59e0b; font-size: 14px; margin-left: 6px; cursor: help; }
-
-  .cron-item { padding: 12px; border-bottom: 1px solid var(--border-secondary); }
-  .cron-item:last-child { border-bottom: none; }
-  .cron-name { font-weight: 600; font-size: 14px; color: var(--text-primary); }
-  .cron-schedule { font-size: 12px; color: var(--text-accent); margin-top: 2px; font-family: 'SF Mono', 'Fira Code', monospace; }
-  .cron-meta { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
-  .cron-status { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
-  .cron-status.ok { background: var(--bg-success); color: var(--text-success); }
-  .cron-status.error { background: var(--bg-error); color: var(--text-error); }
-  .cron-status.pending { background: var(--bg-warning); color: var(--text-warning); }
-  .cron-status.no-data { background: rgba(107,114,128,0.18); color: #9ca3af; cursor: help; }
-  .cron-status.stale { background: rgba(245,158,11,0.18); color: #f59e0b; cursor: help; }
-  .cron-status.scheduled { background: rgba(96,165,250,0.18); color: #60a5fa; cursor: help; }
-
-  /* Cron view tabs (Active / Paused / Calendar) */
-  .cron-view-tabs { display: flex; gap: 4px; margin-bottom: 10px; padding: 4px; background: var(--bg-secondary); border-radius: 10px; width: fit-content; }
-  .cron-view-tab { background: transparent; border: none; color: var(--text-muted); padding: 6px 14px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s, color 0.15s; }
-  .cron-view-tab:hover { color: var(--text-primary); }
-  .cron-view-tab.active { background: var(--bg-tertiary); color: var(--text-primary); box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
-  .cron-view-count { font-weight: 500; color: var(--text-muted); margin-left: 4px; font-size: 11px; }
-  .cron-view-tab.active .cron-view-count { color: var(--text-secondary); }
-  .cron-cal-section { font-size: 13px; font-weight: 700; color: var(--text-primary); margin: 8px 0 8px; display: flex; align-items: center; gap: 6px; }
-  .cron-cal-day { background: var(--bg-secondary); border-radius: 8px; margin-bottom: 8px; padding: 8px 12px; }
-  .cron-cal-daylabel { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; font-weight: 600; }
-  .cron-cal-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,0.04); font-size: 13px; }
-  .cron-cal-row:nth-child(2) { border-top: none; }
-  .cron-cal-time { font-family: 'SF Mono','Fira Code',monospace; color: var(--text-accent); font-size: 12px; min-width: 56px; }
-  .cron-cal-status { width: 18px; text-align: center; }
-  .cron-cal-name { color: var(--text-primary); font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cron-cal-sched { font-size: 11px; color: var(--text-muted); font-family: 'SF Mono','Fira Code',monospace; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-  /* Cron error info & fix */
-  .cron-error-actions { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; vertical-align: middle; }
-  .cron-info-icon { cursor: pointer; font-size: 14px; color: var(--text-muted); transition: color 0.15s; user-select: none; }
-  .cron-info-icon:hover { color: var(--text-accent); }
-  .cron-fix-btn { background: #f59e0b; color: #fff; border: none; border-radius: 6px; padding: 2px 10px; font-size: 11px; font-weight: 600; cursor: pointer; transition: background 0.15s; white-space: nowrap; }
-  .cron-fix-btn:hover { background: #d97706; }
-  .cron-error-popover { position: fixed; z-index: 1000; background: #1a1a2e; color: #e0e0e0; border: 1px solid #333; border-radius: 10px; padding: 14px 18px; max-width: 400px; font-size: 12px; line-height: 1.6; box-shadow: 0 8px 30px rgba(0,0,0,0.5); pointer-events: auto; }
-  .cron-error-popover .ep-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 2px; }
-  .cron-error-popover .ep-value { color: #fca5a5; margin-bottom: 10px; word-break: break-word; }
-  .cron-error-popover .ep-value.ts { color: #93c5fd; }
-  .cron-error-popover .ep-close { position: absolute; top: 8px; right: 12px; cursor: pointer; color: #888; font-size: 16px; }
-  .cron-error-popover .ep-close:hover { color: #fff; }
-  .cron-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #16a34a; color: #fff; padding: 10px 24px; border-radius: 8px; font-size: 13px; font-weight: 600; z-index: 2000; box-shadow: 0 4px 16px rgba(0,0,0,0.3); transition: opacity 0.3s; }
-  .cron-confirm-modal { position: fixed; inset: 0; z-index: 1500; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; }
-  .cron-confirm-box { background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 12px; padding: 24px; max-width: 360px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.4); }
-  .cron-confirm-box p { margin-bottom: 16px; font-size: 14px; color: var(--text-primary); }
-  .cron-confirm-box button { padding: 8px 20px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; margin: 0 6px; }
-  .cron-confirm-box .confirm-yes { background: #f59e0b; color: #fff; }
-  .cron-confirm-box .confirm-yes:hover { background: #d97706; }
-  .cron-confirm-box .confirm-no { background: var(--button-bg); color: var(--text-secondary); }
-  .cron-confirm-box .confirm-no:hover { background: var(--button-hover); }
-  .cron-actions { display: flex; gap: 6px; margin-top: 8px; }
-  .cron-actions button { padding: 4px 12px; border-radius: 6px; border: none; font-size: 11px; font-weight: 600; cursor: pointer; transition: background 0.15s; }
-  .cron-btn-run { background: #10b981; color: #fff; }
-  .cron-btn-run:hover { background: #059669; }
-  .cron-btn-toggle { background: #6366f1; color: #fff; }
-  .cron-btn-toggle:hover { background: #4f46e5; }
-  .cron-btn-edit { background: #3b82f6; color: #fff; }
-  .cron-btn-edit:hover { background: #2563eb; }
-  .cron-btn-delete { background: #ef4444; color: #fff; }
-  .cron-btn-delete:hover { background: #dc2626; }
-  .cron-disabled { opacity: 0.5; }
-  .cron-expand { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-secondary); font-size: 12px; color: var(--text-muted); }
-  .cron-expand .run-entry { padding: 4px 0; display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); }
-  .cron-expand .run-status-ok { color: var(--text-success); }
-  .cron-expand .run-status-error { color: var(--text-error); }
-  .cron-item { cursor: pointer; }
-  .cron-config-detail { margin-top: 8px; padding: 8px; background: var(--bg-secondary); border-radius: 6px; font-family: 'SF Mono','Fira Code',monospace; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
-
-  .log-viewer { background: var(--log-bg); border: 1px solid var(--border-primary); border-radius: 8px; font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.6; padding: 12px; max-height: 500px; overflow-y: auto; -webkit-overflow-scrolling: touch; white-space: pre-wrap; word-break: break-all; }
-  .log-line { padding: 1px 0; }
-  .log-line .ts { color: var(--text-muted); }
-  .log-line .info { color: var(--text-link); }
-  .log-line .warn { color: var(--text-warning); }
-  .log-line .err { color: var(--text-error); }
-  .log-line .msg { color: var(--text-secondary); }
-
-  .memory-item { padding: 10px 12px; border-bottom: 1px solid var(--border-secondary); display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: background 0.15s; }
-  .memory-item:hover { background: var(--bg-hover); }
-  .memory-item:last-child { border-bottom: none; }
-  .file-viewer { background: var(--file-viewer-bg); border: 1px solid var(--border-primary); border-radius: 12px; padding: 16px; margin-top: 16px; display: none; }
-  .file-viewer-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .file-viewer-title { font-size: 14px; font-weight: 600; color: var(--text-accent); }
-  .file-viewer-close { background: var(--button-bg); border: none; color: var(--text-secondary); padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
-  .file-viewer-close:hover { background: var(--button-hover); }
-  .file-viewer-content { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; max-height: 60vh; overflow-y: auto; line-height: 1.5; }
-  .memory-name { font-weight: 600; font-size: 14px; color: var(--text-link); cursor: pointer; }
-  .memory-name:hover { text-decoration: underline; }
-  .memory-size { font-size: 12px; color: var(--text-faint); }
-
-  .refresh-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-  .refresh-btn { padding: 8px 16px; background: var(--button-bg); border: 1px solid var(--border-primary); border-radius: 8px; color: var(--text-primary); cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.15s ease; }
-  .refresh-btn:hover { background: var(--button-hover); }
-  .refresh-btn:active { transform: scale(0.98); }
-  .refresh-time { font-size: 12px; color: var(--text-muted); }
-  .pulse { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #16a34a; animation: pulse 1.5s infinite; }
-  @keyframes pulse { 0%,100% { opacity: 1; box-shadow: 0 0 4px #16a34a; } 50% { opacity: 0.3; box-shadow: none; } }
-  .live-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; background: var(--bg-success); color: var(--text-success); font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; animation: pulse 1.5s infinite; }
-
-  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
-  .badge.model { background: var(--bg-hover); color: var(--text-accent); }
-  .badge.channel { background: var(--bg-hover); color: #7c3aed; }
-  .badge.tokens { background: var(--bg-success); color: var(--text-success); }
-
-  /* Cost Optimizer Styles */
-  .cost-optimizer-summary { margin-bottom: 20px; }
-  .cost-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
-  .cost-stat { background: var(--bg-hover); border-radius: 8px; padding: 12px; text-align: center; border: 1px solid var(--border-primary); }
-  .cost-label { font-size: 11px; text-transform: uppercase; color: var(--text-muted); letter-spacing: 1px; margin-bottom: 4px; }
-  .cost-value { font-size: 20px; font-weight: 700; color: var(--text-primary); }
-  .local-status-good { padding: 8px 12px; background: var(--bg-success); color: var(--text-success); border-radius: 6px; font-size: 13px; font-weight: 600; }
-  .local-status-warning { padding: 8px 12px; background: var(--bg-warning); color: var(--text-warning); border-radius: 6px; font-size: 13px; font-weight: 600; }
-  .model-list { display: flex; flex-wrap: wrap; gap: 6px; }
-  .model-badge { background: var(--bg-accent); color: #ffffff; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
-  .recommendation { border-left: 3px solid var(--text-accent); }
-
-  /* Cost Optimizer Enhanced Cards */
-  .co-section { margin-top: 20px; }
-  .co-section h3 { color: var(--text-accent); margin-bottom: 12px; font-size: 15px; font-weight: 700; }
-  .co-model-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
-  .co-model-card { background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 10px; padding: 14px; transition: border-color 0.2s, transform 0.15s; cursor: default; }
-  .co-model-card:hover { border-color: var(--text-accent); transform: translateY(-2px); }
-  .co-model-name { font-weight: 700; font-size: 13px; color: var(--text-primary); margin-bottom: 6px; word-break: break-all; }
-  .co-model-provider { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
-  .co-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
-  .co-badge.chat { background: #1e3a5f; color: #60a5fa; }
-  .co-badge.coding { background: #14532d; color: #4ade80; }
-  .co-model-stats { font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; display: flex; flex-direction: column; gap: 2px; }
-  .co-model-stat { display: flex; justify-content: space-between; }
-  .co-model-stat span:last-child { font-weight: 600; color: var(--text-primary); }
-  .co-speed-note { font-size: 10px; color: #4ade80; margin-top: 4px; }
-  .co-action-btn { display: inline-block; margin-top: 8px; padding: 4px 10px; background: var(--bg-accent); color: #fff; border: none; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer; width: 100%; text-align: center; transition: opacity 0.15s; }
-  .co-action-btn:hover { opacity: 0.8; }
-  .co-action-btn.secondary { background: var(--bg-hover); color: var(--text-primary); border: 1px solid var(--border-primary); }
-  .co-savings-row { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; background: var(--bg-hover); border-radius: 8px; border-left: 3px solid #fbbf24; margin-bottom: 8px; }
-  .co-savings-title { font-weight: 600; font-size: 13px; color: var(--text-primary); }
-  .co-savings-detail { font-size: 12px; color: var(--text-secondary); }
-  .co-savings-amount { font-size: 12px; color: #4ade80; font-weight: 600; }
-  .co-sys-info { background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 8px; padding: 10px 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 12px; display: flex; gap: 16px; flex-wrap: wrap; }
-  .co-sys-item { display: flex; align-items: center; gap: 5px; }
-  .co-sys-item strong { color: var(--text-primary); }
-  .co-ollama-prompt { background: #1c1c2e; border: 1px dashed #7c3aed; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
-  .co-ollama-cmd { font-family: monospace; font-size: 12px; background: var(--bg-tertiary); padding: 6px 10px; border-radius: 5px; margin-top: 6px; color: #a78bfa; }
-
-  /* Cost Optimizer v2 -- llmfit-powered */
-  .cost-overview { background: linear-gradient(135deg, #1a2a1a, #1a1a2a); border: 1px solid #2d4a2d; border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; }
-  .cost-overview-header { font-size: 14px; font-weight: 700; color: #4ade80; margin-bottom: 10px; letter-spacing: 0.3px; }
-  .cost-overview-row { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
-  .cost-overview-item { display: flex; flex-direction: column; }
-  .cost-overview-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-bottom: 2px; }
-  .cost-overview-value { font-size: 20px; font-weight: 700; color: #fbbf24; }
-  .cost-overview-value.green { color: #4ade80; }
-  .savings-highlight { background: #0f2d0f; border: 1px solid #14532d; border-radius: 8px; padding: 8px 12px; font-size: 12px; color: #4ade80; font-weight: 600; margin-top: 8px; }
-  .hw-card { background: var(--bg-tertiary); border: 1px solid #2d3748; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .hw-card-chip { background: #1e3a5f; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600; color: #60a5fa; }
-  .hw-card-chip.green { background: #14532d; color: #4ade80; }
-  .hw-card-chip.amber { background: #451a03; color: #fbbf24; }
-  .hw-metal-notice { background: #1c1500; border: 1px solid #92400e; border-radius: 8px; padding: 8px 12px; font-size: 11px; color: #fbbf24; margin-bottom: 12px; }
-  .model-card { background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 10px; padding: 14px; margin-bottom: 10px; transition: border-color 0.2s, transform 0.15s; }
-  .model-card:hover { border-color: #4ade80; transform: translateY(-1px); }
-  .model-card-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; gap: 8px; }
-  .model-card-name { font-weight: 700; font-size: 13px; color: var(--text-primary); }
-  .model-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; flex-shrink: 0; }
-  .model-badge.coding { background: #14532d; color: #4ade80; }
-  .model-badge.chat { background: #1e3a5f; color: #60a5fa; }
-  .model-card-stats { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
-  .model-card-stat { display: flex; flex-direction: column; }
-  .model-card-stat-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 1px; }
-  .model-card-stat-value { font-weight: 600; color: var(--text-primary); }
-  .model-install-cmd { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 6px 10px; font-family: monospace; font-size: 11px; color: #e6edf3; margin-top: 6px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
-  .model-install-cmd:hover { border-color: #4ade80; }
-  .task-rec { background: var(--bg-hover); border-left: 3px solid #fbbf24; border-radius: 0 8px 8px 0; padding: 10px 14px; margin-bottom: 8px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: start; }
-  .task-rec-title { font-weight: 600; font-size: 13px; color: var(--text-primary); }
-  .task-rec-savings { font-size: 12px; font-weight: 700; color: #4ade80; white-space: nowrap; }
-  .task-rec-arrow { font-size: 11px; color: var(--text-muted); grid-column: 1; }
-  .task-rec-reason { font-size: 11px; color: var(--text-muted); grid-column: 1 / -1; }
-
-  .full-width { grid-column: 1 / -1; }
-  .section-title { font-size: 16px; font-weight: 700; color: var(--text-primary); margin: 24px 0 12px; display: flex; align-items: center; gap: 8px; }
-
-  /* === Flow Visualization === */
-  .flow-container { width: 100%; overflow: visible; position: relative; }
-  .flow-stats { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
-  .flow-stat { background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 8px; padding: 8px 14px; flex: 1; min-width: 100px; box-shadow: var(--card-shadow); }
-  .flow-stat-label { font-size: 10px; text-transform: uppercase; color: var(--text-muted); letter-spacing: 1px; display: block; }
-  .flow-stat-value { font-size: 20px; font-weight: 700; color: var(--text-primary); display: block; margin-top: 2px; }
-  #flow-svg { width: 100%; height: calc(100vh - 155px); min-height: 400px; display: block; overflow: visible; }
-  #flow-svg text { font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; letter-spacing: -0.1px; }
-  .flow-node-channel text, .flow-node-gateway text, .flow-node-session text, .flow-node-tool text { fill: #ffffff !important; }
-  .flow-node-optimizer text { fill: #ffffff !important; }
-  .flow-node-infra > text { fill: #ffffff !important; }
-  /* Refined palette: lower saturation, clearer hierarchy */
-  [id$="node-human"] circle:first-child { fill: #6d5ce8 !important; stroke: #5b4bd4 !important; }
-  [id$="node-human"] text { fill: #6d5ce8 !important; }
-  [id$="node-telegram"] rect { fill: #2f6feb !important; stroke: #1f4fb8 !important; }
-  [id$="node-signal"] rect { fill: #0f766e !important; stroke: #115e59 !important; }
-  [id$="node-whatsapp"] rect { fill: #2f9e44 !important; stroke: #237738 !important; }
-  [id$="node-imessage"] rect { fill: #34C759 !important; stroke: #248A3D !important; }
-  [id$="node-discord"] rect { fill: #5865F2 !important; stroke: #4752C4 !important; }
-  [id$="node-slack"] rect { fill: #4A154B !important; stroke: #350e36 !important; }
-  [id$="node-irc"] rect { fill: #6B7280 !important; stroke: #4B5563 !important; }
-  [id$="node-webchat"] rect { fill: #0EA5E9 !important; stroke: #0369A1 !important; }
-  [id$="node-googlechat"] rect { fill: #1A73E8 !important; stroke: #1557B0 !important; }
-  [id$="node-bluebubbles"] rect { fill: #1C6EF3 !important; stroke: #1558C0 !important; }
-  [id$="node-msteams"] rect { fill: #6264A7 !important; stroke: #464775 !important; }
-  [id$="node-matrix"] rect { fill: #0DBD8B !important; stroke: #0A9E74 !important; }
-  [id$="node-mattermost"] rect { fill: #0058CC !important; stroke: #0047A3 !important; }
-  [id$="node-line"] rect { fill: #00B900 !important; stroke: #009900 !important; }
-  [id$="node-nostr"] rect { fill: #8B5CF6 !important; stroke: #6D28D9 !important; }
-  [id$="node-twitch"] rect { fill: #9146FF !important; stroke: #772CE8 !important; }
-  [id$="node-feishu"] rect { fill: #3370FF !important; stroke: #2050CC !important; }
-  [id$="node-zalo"] rect { fill: #0068FF !important; stroke: #0050CC !important; }
-  [id$="node-gateway"] rect { fill: #334155 !important; stroke: #1f2937 !important; }
-  [id$="node-brain"] rect { fill: #312e81 !important; stroke: #1e1b4b !important; }
-  [id$="brain-model-label"] { fill: #e0e7ff !important; }
-  [id$="brain-model-text"] { fill: #c7d2fe !important; }
-  [id$="node-session"] rect { fill: #3158d4 !important; stroke: #2648b6 !important; }
-  [id$="node-exec"] rect { fill: #d97706 !important; stroke: #b45309 !important; }
-  [id$="node-browser"] rect { fill: #5b39c6 !important; stroke: #4629a1 !important; }
-  [id$="node-search"] rect { fill: #0f766e !important; stroke: #115e59 !important; }
-  [id$="node-cron"] rect { fill: #4b5563 !important; stroke: #374151 !important; }
-  [id$="node-tts"] rect { fill: #a16207 !important; stroke: #854d0e !important; }
-  [id$="node-memory"] rect { fill: #1e3a8a !important; stroke: #172554 !important; }
-  [id$="node-cost-optimizer"] rect { fill: #166534 !important; stroke: #14532d !important; }
-  [id$="node-automation-advisor"] rect { fill: #4338ca !important; stroke: #3730a3 !important; }
-  [id$="node-runtime"] rect { fill: #334155 !important; stroke: #475569 !important; }
-  [id$="node-machine"] rect { fill: #424b57 !important; stroke: #2f3945 !important; }
-  [id$="node-storage"] rect { fill: #52525b !important; stroke: #3f3f46 !important; }
-  [id$="node-network"] rect { fill: #0f766e !important; stroke: #115e59 !important; }
-  .flow-node-clickable { cursor: pointer; }
-  .flow-node-clickable:hover rect, .flow-node-clickable:hover circle { filter: brightness(1.08); }
-  .flow-node rect { rx: 12; ry: 12; stroke-width: 1.6; transition: all 0.25s ease; }
-  .flow-node-brain rect { stroke-width: 2.5; }
-  @keyframes pulse-dot { 0%,100% { opacity:1; box-shadow:0 0 4px #2ecc71; } 50% { opacity:0.4; box-shadow:none; } }
-  @keyframes dashFlow { to { stroke-dashoffset: -24; } }
-  .flow-path { stroke-dasharray: 8 4; animation: dashFlow 1.2s linear infinite; }
-  .flow-path.flow-path-infra { stroke-dasharray: 6 3; animation: dashFlow 2s linear infinite; }
-  .flow-node-channel.active rect { filter: drop-shadow(0 0 8px rgba(59,130,246,0.38)); stroke-width: 2.2; }
-  .flow-node-gateway.active rect { filter: drop-shadow(0 0 8px rgba(71,85,105,0.38)); stroke-width: 2.2; }
-  .flow-node-session.active rect { filter: drop-shadow(0 0 8px rgba(49,88,212,0.35)); stroke-width: 2.2; }
-  .flow-node-tool.active rect { filter: drop-shadow(0 0 7px rgba(217,119,6,0.32)); stroke-width: 2.2; }
-  .flow-node-optimizer.active rect { filter: drop-shadow(0 0 7px rgba(22,101,52,0.35)); stroke-width: 2.2; }
-  .flow-path { fill: none; stroke: var(--text-muted); stroke-width: 1.8; stroke-linecap: round; transition: stroke 0.35s, opacity 0.35s; opacity: 0.45; }
-  .flow-path.glow-blue { stroke: #4080e0; filter: drop-shadow(0 0 6px rgba(64,128,224,0.6)); }
-  .flow-path.glow-yellow { stroke: #f0c040; filter: drop-shadow(0 0 6px rgba(240,192,64,0.6)); }
-  .flow-path.glow-green { stroke: #50e080; filter: drop-shadow(0 0 6px rgba(80,224,128,0.6)); }
-  .flow-path.glow-red { stroke: #e04040; filter: drop-shadow(0 0 6px rgba(224,64,64,0.6)); }
-  @keyframes brainPulse { 0%,100% { filter: drop-shadow(0 0 6px rgba(129,140,248,0.18)); } 50% { filter: drop-shadow(0 0 18px rgba(129,140,248,0.45)); } }
-  .brain-group { animation: brainPulse 2.2s ease-in-out infinite; }
-  .tool-indicator { opacity: 0.2; transition: opacity 0.3s ease; }
-  .tool-indicator.active { opacity: 1; }
-  .flow-label { font-size: 10px !important; fill: var(--text-muted) !important; font-weight: 500 !important; }
-  .flow-node-human circle { transition: all 0.3s ease; }
-  .flow-node-human.active circle { filter: drop-shadow(0 0 12px rgba(176,128,255,0.7)); }
-  @keyframes humanGlow { 0%,100% { filter: drop-shadow(0 0 3px rgba(160,112,224,0.15)); } 50% { filter: drop-shadow(0 0 10px rgba(160,112,224,0.45)); } }
-  .flow-node-human { animation: humanGlow 3.5s ease-in-out infinite; }
-  .flow-ground { stroke: var(--border-primary); stroke-width: 1; stroke-dasharray: 8 4; }
-  .flow-ground-label { font-size: 10px !important; fill: var(--text-muted) !important; font-weight: 700 !important; letter-spacing: 3px; }
-  .flow-node-infra rect { rx: 6; ry: 6; stroke-width: 2; stroke-dasharray: 5 2; transition: all 0.3s ease; }
-  .flow-node-infra text { font-size: 12px !important; }
-  .flow-node-infra .infra-sub { font-size: 8px !important; fill: var(--text-muted) !important; font-weight: 500 !important; opacity: 0.9; }
-  .flow-node-runtime rect { stroke: #4a7090; }
-  .flow-node-machine rect { stroke: #606880; }
-  .flow-node-storage rect { stroke: #806a30; }
-  .flow-node-network rect { stroke: #308080; }
-  [data-theme="dark"] .flow-node-runtime rect { fill: #10182a; }
-  [data-theme="dark"] .flow-node-machine rect { fill: #141420; }
-  [data-theme="dark"] .flow-node-storage rect { fill: #1a1810; }
-  [data-theme="dark"] .flow-node-network rect { fill: #0e1c20; }
-  .flow-node-runtime.active rect { filter: drop-shadow(0 0 10px rgba(74,112,144,0.7)); stroke-dasharray: none; stroke-width: 2.5; }
-  .flow-node-machine.active rect { filter: drop-shadow(0 0 10px rgba(96,104,128,0.7)); stroke-dasharray: none; stroke-width: 2.5; }
-  .flow-node-storage.active rect { filter: drop-shadow(0 0 10px rgba(128,106,48,0.7)); stroke-dasharray: none; stroke-width: 2.5; }
-  .flow-node-network.active rect { filter: drop-shadow(0 0 10px rgba(48,128,128,0.7)); stroke-dasharray: none; stroke-width: 2.5; }
-  .flow-path-infra { stroke-dasharray: 6 3; opacity: 0.3; }
-  .flow-path.glow-cyan { stroke: #40a0b0; filter: drop-shadow(0 0 6px rgba(64,160,176,0.6)); stroke-dasharray: none; opacity: 1; }
-  .flow-path.glow-purple { stroke: #b080ff; filter: drop-shadow(0 0 6px rgba(176,128,255,0.6)); }
-
-  /* === Activity Heatmap === */
-  .heatmap-wrap { overflow-x: auto; padding: 8px 0; }
-  .heatmap-grid { display: grid; grid-template-columns: 60px repeat(24, 1fr); gap: 2px; min-width: 650px; }
-  .heatmap-label { font-size: 11px; color: #666; display: flex; align-items: center; padding-right: 8px; justify-content: flex-end; }
-  .heatmap-hour-label { font-size: 10px; color: #555; text-align: center; padding-bottom: 4px; }
-  .heatmap-cell { aspect-ratio: 1; border-radius: 3px; min-height: 16px; transition: all 0.15s; cursor: default; position: relative; }
-  .heatmap-cell:hover { transform: scale(1.3); z-index: 2; outline: 1px solid #f0c040; }
-  .heatmap-cell[title]:hover::after { content: attr(title); position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%); background: #222; color: #eee; padding: 3px 8px; border-radius: 4px; font-size: 10px; white-space: nowrap; z-index: 10; pointer-events: none; }
-  .heatmap-legend { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 11px; color: #666; }
-  .heatmap-legend-cell { width: 14px; height: 14px; border-radius: 3px; }
-
-  /* === Health Checks === */
-  .health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-  .health-item { background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 10px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; transition: border-color 0.3s; box-shadow: var(--card-shadow); }
-  .health-item.healthy { border-left: 3px solid #16a34a; }
-  .health-item.warning { border-left: 3px solid #d97706; }
-  .health-item.critical { border-left: 3px solid #dc2626; }
-  .health-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
-  .health-dot.green { background: #16a34a; box-shadow: 0 0 8px rgba(22,163,74,0.5); }
-  .health-dot.yellow { background: #d97706; box-shadow: 0 0 8px rgba(217,119,6,0.5); }
-  .health-dot.red { background: #dc2626; box-shadow: 0 0 8px rgba(220,38,38,0.5); }
-  .health-info { flex: 1; }
-  .health-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
-  .health-detail { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-
-  /* === Usage/Token Charts === */
-  .usage-chart { display: flex; align-items: flex-end; gap: 6px; height: 200px; padding: 16px 8px 32px; position: relative; }
-  .usage-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; position: relative; }
-  .usage-bar { width: 100%; min-width: 20px; max-width: 48px; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, var(--bg-accent), #1d4ed8); transition: height 0.4s ease; position: relative; cursor: default; }
-  .usage-bar:hover { filter: brightness(1.25); }
-  .usage-bar-label { font-size: 9px; color: var(--text-muted); margin-top: 6px; text-align: center; white-space: nowrap; }
-  .usage-bar-value { font-size: 9px; color: var(--text-tertiary); text-align: center; position: absolute; top: -16px; width: 100%; white-space: nowrap; }
-  .usage-grid-line { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--border-secondary); }
-  .usage-grid-label { position: absolute; right: 100%; padding-right: 8px; font-size: 10px; color: var(--text-muted); white-space: nowrap; }
-  .usage-table { width: 100%; border-collapse: collapse; }
-  .usage-table th { text-align: left; font-size: 12px; color: var(--text-muted); padding: 8px 12px; border-bottom: 1px solid var(--border-primary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
-  .usage-table td { padding: 8px 12px; font-size: 13px; color: var(--text-secondary); border-bottom: 1px solid var(--border-secondary); }
-  .usage-table tr:last-child td { border-bottom: none; font-weight: 700; color: var(--text-accent); }
-  
-  /* === Cost Warnings === */
-  .cost-warning { padding: 12px 16px; border-radius: 8px; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; font-size: 13px; }
-  /* === Markdown Rendered Content === */
-  .md-rendered h1,.md-rendered h2,.md-rendered h3,.md-rendered h4 { margin: 8px 0 4px; color: var(--text-primary); }
-  .md-rendered h1 { font-size: 18px; } .md-rendered h2 { font-size: 16px; } .md-rendered h3 { font-size: 14px; }
-  .md-rendered p { margin: 4px 0; }
-  .md-rendered code { background: var(--bg-secondary); padding: 1px 5px; border-radius: 4px; font-size: 12px; font-family: 'SF Mono','JetBrains Mono',monospace; }
-  .md-rendered pre { background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: 8px; padding: 10px 14px; overflow-x: auto; margin: 6px 0; }
-  .md-rendered pre code { background: none; padding: 0; }
-  .md-rendered ul,.md-rendered ol { padding-left: 20px; margin: 4px 0; }
-  .md-rendered blockquote { border-left: 3px solid var(--text-accent); padding-left: 12px; margin: 6px 0; color: var(--text-secondary); }
-  .md-rendered strong { color: var(--text-primary); }
-  .md-rendered a { color: var(--text-link); }
-  .md-rendered table { border-collapse: collapse; margin: 6px 0; }
-  .md-rendered th,.md-rendered td { border: 1px solid var(--border-primary); padding: 4px 8px; font-size: 12px; }
-
-  .cost-warning.error { background: var(--bg-error); border: 1px solid var(--text-error); color: var(--text-error); }
-  .cost-warning.warning { background: var(--bg-warning); border: 1px solid var(--text-warning); color: var(--text-warning); }
-  .cost-warning-icon { font-size: 16px; }
-  .cost-warning-message { flex: 1; }
-
-  /* === Transcript Viewer === */
-  .transcript-item { padding: 12px 16px; border-bottom: 1px solid var(--border-secondary); cursor: pointer; transition: background 0.15s; display: flex; justify-content: space-between; align-items: center; }
-  .transcript-item:hover { background: var(--bg-hover); }
-  .transcript-item:last-child { border-bottom: none; }
-  .transcript-name { font-weight: 600; font-size: 14px; color: var(--text-link); }
-  .transcript-meta-row { font-size: 12px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 12px; flex-wrap: wrap; }
-  .transcript-viewer-meta { background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-  .transcript-viewer-meta .stat-row { padding: 6px 0; }
-  .chat-messages { display: flex; flex-direction: column; gap: 10px; padding: 8px 0; }
-  .chat-msg { max-width: 85%; padding: 12px 16px; border-radius: 16px; font-size: 13px; line-height: 1.5; word-wrap: break-word; position: relative; }
-  .chat-msg.user { background: #1a2a4a; border: 1px solid #2a4a7a; color: #c0d8ff; align-self: flex-end; border-bottom-right-radius: 4px; }
-  .chat-msg.assistant { background: #1a3a2a; border: 1px solid #2a5a3a; color: #c0ffc0; align-self: flex-start; border-bottom-left-radius: 4px; }
-  .chat-msg.system { background: #2a2a1a; border: 1px solid #4a4a2a; color: #f0e0a0; align-self: center; font-size: 12px; font-style: italic; max-width: 90%; }
-  .chat-msg.tool { background: #1a1a24; border: 1px solid #2a2a3a; color: #a0a0b0; align-self: flex-start; font-family: 'SF Mono', monospace; font-size: 12px; border-left: 3px solid #555; }
-  .chat-role { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; opacity: 0.7; }
-  .chat-ts { font-size: 10px; color: #555; margin-top: 6px; text-align: right; }
-  .chat-expand { display: inline-block; color: #f0c040; font-size: 11px; cursor: pointer; margin-top: 4px; }
-  .chat-expand:hover { text-decoration: underline; }
-  .chat-content-truncated { max-height: 200px; overflow: hidden; position: relative; }
-  .chat-content-truncated::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 40px; background: linear-gradient(transparent, rgba(26,42,74,0.9)); pointer-events: none; }
-  .chat-msg.assistant .chat-content-truncated::after { background: linear-gradient(transparent, rgba(26,58,42,0.9)); }
-  .chat-msg.tool .chat-content-truncated::after { background: linear-gradient(transparent, rgba(26,26,36,0.9)); }
-
-  /* === Mini Dashboard Widgets === */
-  .tool-spark { font-size: 11px; color: var(--text-muted); padding: 3px 8px; background: var(--bg-secondary); border-radius: 6px; border: 1px solid var(--border-secondary); }
-  .tool-spark span { color: var(--text-accent); font-weight: 600; }
-  .card:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); }
-  .card[onclick] { cursor: pointer; }
-
-  /* === Sub-Agent Worker Bees === */
-  .subagent-item { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 10px; }
-  .subagent-status { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-  .subagent-status.active { background: #16a34a; box-shadow: 0 0 4px rgba(22,163,74,0.5); }
-  .subagent-status.idle { background: #d97706; box-shadow: 0 0 4px rgba(217,119,6,0.5); }
-  .subagent-status.stale { background: #dc2626; box-shadow: 0 0 4px rgba(220,38,38,0.5); }
-  .subagent-name { font-weight: 600; color: var(--text-secondary); }
-  .subagent-task { color: var(--text-muted); font-size: 9px; }
-  .subagent-runtime { color: var(--text-faint); font-size: 9px; margin-left: auto; }
-
-  /* === Sub-Agent Detailed View === */
-  .subagent-row { padding: 12px 16px; border-bottom: 1px solid var(--border-secondary); display: flex; align-items: center; gap: 12px; }
-  .subagent-row:last-child { border-bottom: none; }
-  .subagent-row:hover { background: var(--bg-hover); }
-  .subagent-indicator { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
-  .subagent-indicator.active { background: #16a34a; box-shadow: 0 0 8px rgba(22,163,74,0.6); animation: pulse 2s infinite; }
-  .subagent-indicator.idle { background: #d97706; box-shadow: 0 0 8px rgba(217,119,6,0.6); }
-  .subagent-indicator.stale { background: #dc2626; box-shadow: 0 0 8px rgba(220,38,38,0.6); opacity: 0.7; }
-  .subagent-info { flex: 1; }
-  .subagent-header { display: flex; justify-content: between; align-items: center; margin-bottom: 4px; }
-  .subagent-id { font-weight: 600; font-size: 14px; color: var(--text-primary); }
-  .subagent-runtime-badge { background: var(--bg-accent); color: var(--bg-primary); padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-  .subagent-meta { font-size: 12px; color: var(--text-muted); display: flex; gap: 16px; flex-wrap: wrap; }
-  .subagent-meta span { display: flex; align-items: center; gap: 4px; }
-  .subagent-description { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
-
-  /* === Active Tasks Cards === */
-  .task-card { background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 12px; padding: 16px; box-shadow: var(--card-shadow); position: relative; overflow: hidden; }
-  .task-card.running { border-left: 4px solid #16a34a; }
-  .task-card.complete { border-left: 4px solid #2563eb; opacity: 0.7; }
-  .task-card.failed { border-left: 4px solid #dc2626; }
-  .task-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
-  .task-card-name { font-weight: 700; font-size: 14px; color: var(--text-primary); line-height: 1.3; }
-  .task-card-badge { padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-  .task-card-badge.running { background: #dcfce7; color: #166534; }
-  .task-card-badge.complete { background: #dbeafe; color: #1e40af; }
-  .task-card-badge.failed { background: #fef2f2; color: #991b1b; }
-  [data-theme="dark"] .task-card-badge.running { background: #14532d; color: #86efac; }
-  [data-theme="dark"] .task-card-badge.complete { background: #1e3a5f; color: #93c5fd; }
-  [data-theme="dark"] .task-card-badge.failed { background: #450a0a; color: #fca5a5; }
-  .task-card-duration { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
-  .task-card-action { font-size: 12px; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; background: var(--bg-secondary); padding: 6px 10px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .task-card-pulse { position: absolute; top: 12px; right: 12px; width: 10px; height: 10px; border-radius: 50%; background: #22c55e; }
-  .task-card-pulse.active { animation: taskPulse 1.5s ease-in-out infinite; }
-  @keyframes taskPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.4); } 50% { box-shadow: 0 0 0 8px rgba(34,197,94,0); } }
-
-  /* === Enhanced Active Tasks Panel === */
-  .tasks-panel-scroll { max-height: 70vh; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--border-primary) transparent; }
-  .tasks-panel-scroll::-webkit-scrollbar { width: 6px; }
-  .tasks-panel-scroll::-webkit-scrollbar-track { background: transparent; }
-  .tasks-panel-scroll::-webkit-scrollbar-thumb { background: var(--border-primary); border-radius: 3px; }
-  .task-group-header { font-size: 13px; font-weight: 700; color: var(--text-secondary); padding: 8px 4px 6px; margin-top: 4px; letter-spacing: 0.3px; }
-  .task-group-header:first-child { margin-top: 0; }
-  @keyframes idleBreathe { 0%,100% { opacity: 0.5; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
-  .tasks-empty-icon { animation: idleBreathe 3s ease-in-out infinite; display: inline-block; }
-  @keyframes statusPulseGreen { 0%,100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.5); } 50% { box-shadow: 0 0 0 6px rgba(34,197,94,0); } }
-  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
-  .status-dot.running { background: #22c55e; animation: statusPulseGreen 1.5s ease-in-out infinite; }
-  .status-dot.complete { background: #3b82f6; }
-  .status-dot.failed { background: #ef4444; }
-
-  /* === Zoom Wrapper === */
-  .zoom-wrapper { transform-origin: top left; transition: transform 0.3s ease; }
-
-  /* === Split-Screen Overview === */
-  /* height:auto + min-height (not a fixed height): when the left column's
-     System Health panel is tall it must grow the grid, not overflow it and
-     collide with #heartbeat-panel below (the flow-pane keeps its own
-     min-height so flex:3 can't collapse it in an auto-height grid). */
-  .overview-split { display: grid; grid-template-columns: 60fr 1px 40fr; gap: 0; margin-bottom: 0; height: auto; min-height: calc(100vh - 175px); }
-  .overview-flow-pane { position: relative; border: 1px solid var(--border-primary); border-radius: 8px 0 0 8px; overflow: hidden; background: var(--bg-secondary); padding: 4px; min-height: 55vh; }
-  .overview-flow-pane .flow-container { height: 100%; }
-  .overview-flow-pane svg { width: 100%; height: 100%; min-width: 0 !important; }
-  .overview-divider { background: var(--border-primary); width: 1px; }
-  .overview-tasks-pane { overflow-y: auto; border: 1px solid var(--border-primary); border-left: none; border-radius: 0 8px 8px 0; padding: 10px 12px; }
-  /* Scanline overlay */
-  .scanline-overlay { pointer-events: none; position: absolute; inset: 0; z-index: 2; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,255,65,0.015) 2px, rgba(0,255,65,0.015) 4px); }
-  .grid-overlay { pointer-events: none; position: absolute; inset: 0; z-index: 1; background-image: linear-gradient(var(--border-secondary) 1px, transparent 1px), linear-gradient(90deg, var(--border-secondary) 1px, transparent 1px); background-size: 40px 40px; opacity: 0.3; }
-  /* Task cards in overview */
-  .ov-task-card { background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--card-shadow); position: relative; transition: box-shadow 0.2s; }
-  .ov-task-card:hover { box-shadow: var(--card-shadow-hover); }
-  .ov-task-card.running { border-left: 4px solid #16a34a; }
-  .ov-task-card.complete { border-left: 4px solid #2563eb; opacity: 0.75; }
-  .ov-task-card.failed { border-left: 4px solid #dc2626; }
-  .ov-task-pulse { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; display: inline-block; animation: taskPulse 1.5s ease-in-out infinite; }
-  .ov-details { display: none; margin-top: 10px; padding: 10px; background: var(--bg-secondary); border: 1px solid var(--border-secondary); border-radius: 8px; font-family: 'JetBrains Mono', 'SF Mono', monospace; font-size: 11px; line-height: 1.7; color: var(--text-tertiary); }
-  .ov-details.open { display: block; }
-  .ov-toggle-btn { background: none; border: 1px solid var(--border-primary); border-radius: 6px; padding: 3px 10px; font-size: 11px; color: var(--text-tertiary); cursor: pointer; transition: all 0.15s; }
-  .ov-toggle-btn:hover { background: var(--bg-hover); color: var(--text-secondary); }
-
-  /* === Task Detail Modal === */
-  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
-  .modal-overlay.open { display: flex; }
-  .modal-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: 16px; width: 95%; max-width: 900px; max-height: 80vh; display: flex; flex-direction: column; box-shadow: 0 25px 50px rgba(0,0,0,0.25); }
-  .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border-primary); flex-shrink: 0; }
-  .modal-header-left { flex: 1; min-width: 0; }
-  .modal-title { font-size: 16px; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .modal-session-key { font-size: 11px; color: var(--text-muted); font-family: monospace; margin-top: 2px; }
-  .modal-header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-  .modal-auto-refresh { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-tertiary); cursor: pointer; }
-  .modal-auto-refresh input { cursor: pointer; }
-  .modal-close { background: var(--button-bg); border: 1px solid var(--border-primary); border-radius: 8px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 18px; color: var(--text-tertiary); transition: all 0.15s; }
-  .modal-close:hover { background: var(--bg-error); color: var(--text-error); }
-  .modal-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border-primary); padding: 0 20px; flex-shrink: 0; }
-  .modal-tab { padding: 10px 18px; font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; }
-  .modal-tab:hover { color: var(--text-secondary); }
-  .modal-tab.active { color: var(--text-accent); border-bottom-color: var(--text-accent); }
-  .modal-content { flex: 1; overflow-y: auto; padding: 20px; -webkit-overflow-scrolling: touch; }
-  .modal-footer { border-top: 1px solid var(--border-primary); padding: 10px 20px; display: flex; gap: 16px; font-size: 12px; color: var(--text-muted); flex-shrink: 0; }
-  /* Modal event items */
-  .evt-item { border: 1px solid var(--border-secondary); border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
-  .evt-header { display: flex; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer; transition: background 0.15s; }
-  .evt-header:hover { background: var(--bg-hover); }
-  .evt-icon { font-size: 16px; flex-shrink: 0; }
-  .evt-summary { flex: 1; font-size: 13px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .evt-summary strong { color: var(--text-primary); }
-  .evt-ts { font-size: 11px; color: var(--text-muted); flex-shrink: 0; font-family: monospace; }
-  .evt-body { display: none; padding: 0 14px 12px; font-family: 'JetBrains Mono', 'SF Mono', monospace; font-size: 12px; line-height: 1.6; color: var(--text-tertiary); white-space: pre-wrap; word-break: break-word; max-height: 400px; overflow-y: auto; }
-  .evt-body.open { display: block; }
-  .evt-item.type-agent { border-left: 3px solid #3b82f6; }
-  .evt-item.type-exec { border-left: 3px solid #16a34a; }
-  .evt-item.type-read { border-left: 3px solid #8b5cf6; }
-  .evt-item.type-result { border-left: 3px solid #ea580c; }
-  .evt-item.type-thinking { border-left: 3px solid #6b7280; }
-  .evt-item.type-user { border-left: 3px solid #7c3aed; }
-  /* === Component Detail Modal === */
-  .comp-modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1100; justify-content: center; align-items: center; }
-  .comp-modal-overlay.open { display: flex; }
-  .comp-modal-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: 16px; width: 90%; max-width: 560px; display: flex; flex-direction: column; box-shadow: 0 25px 50px rgba(0,0,0,0.25); max-height: 90vh; }
-  .comp-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border-primary); }
-  .comp-modal-title { font-size: 18px; font-weight: 700; color: var(--text-primary); }
-  .comp-modal-close { background: var(--button-bg); border: 1px solid var(--border-primary); border-radius: 8px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 18px; color: var(--text-tertiary); transition: all 0.15s; }
-  .comp-modal-close:hover { background: var(--bg-error); color: var(--text-error); }
-  
-  /* Time Travel Controls */
-  .time-travel-bar { display: none; padding: 12px 20px; border-bottom: 1px solid var(--border-primary); background: var(--bg-secondary); }
-  .time-travel-bar.active { display: block; }
-  .time-travel-controls { display: flex; align-items: center; gap: 12px; }
-  .time-travel-toggle { background: var(--button-bg); border: 1px solid var(--border-primary); border-radius: 6px; padding: 4px 8px; color: var(--text-tertiary); cursor: pointer; font-size: 12px; transition: all 0.15s; }
-  .time-travel-toggle:hover { background: var(--button-hover); }
-  .time-travel-toggle.active { background: var(--bg-accent); color: white; }
-  .time-scrubber { flex: 1; display: flex; align-items: center; gap: 8px; }
-  .time-slider { flex: 1; height: 4px; background: var(--border-primary); border-radius: 2px; cursor: pointer; position: relative; }
-  .time-slider-thumb { width: 16px; height: 16px; background: var(--bg-accent); border-radius: 50%; position: absolute; top: -6px; margin-left: -8px; box-shadow: var(--card-shadow); transition: all 0.15s; }
-  .time-slider-thumb:hover { transform: scale(1.2); }
-  .time-display { font-size: 12px; color: var(--text-secondary); font-weight: 600; min-width: 120px; }
-  .time-nav-btn { background: var(--button-bg); border: 1px solid var(--border-primary); border-radius: 4px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 12px; color: var(--text-tertiary); }
-  .time-nav-btn:hover { background: var(--button-hover); }
-  .time-nav-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .comp-modal-body { padding: 24px 20px; font-size: 14px; color: var(--text-secondary); line-height: 1.6; max-height: 70vh; overflow-y: auto; }
-
-  /* Telegram Chat Bubbles */
-  .tg-stats { display: flex; gap: 16px; padding: 10px 14px; background: var(--bg-secondary); border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
-  .tg-stats .in { color: #3b82f6; } .tg-stats .out { color: #22c55e; }
-  .tg-chat { display: flex; flex-direction: column; gap: 8px; }
-  .tg-bubble { max-width: 85%; padding: 10px 14px; border-radius: 16px; font-size: 13px; line-height: 1.5; word-wrap: break-word; position: relative; }
-  .tg-bubble.in { background: #1e3a5f; border: 1px solid #2a5a8a; color: #c0d8ff; align-self: flex-start; border-bottom-left-radius: 4px; }
-  .tg-bubble.out { background: #1a3a2a; border: 1px solid #2a5a3a; color: #c0ffc0; align-self: flex-end; border-bottom-right-radius: 4px; }
-  [data-theme="light"] .tg-bubble.in { background: #dbeafe; border-color: #93c5fd; color: #1e3a5f; }
-  [data-theme="light"] .tg-bubble.out { background: #dcfce7; border-color: #86efac; color: #14532d; }
-  .tg-bubble .tg-sender { font-size: 11px; font-weight: 700; margin-bottom: 2px; opacity: 0.7; }
-  .tg-bubble .tg-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; text-align: right; }
-  .tg-bubble .tg-text { white-space: pre-wrap; }
-  .tg-load-more { text-align: center; padding: 10px; }
-  /* iMessage styles */
-  .imsg-stats { display: flex; gap: 16px; padding: 10px 14px; background: var(--bg-secondary); border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
-  .imsg-stats .in { color: #007AFF; } .imsg-stats .out { color: #34C759; }
-  .imsg-chat { display: flex; flex-direction: column; gap: 8px; }
-  .imsg-bubble { max-width: 85%; padding: 10px 14px; border-radius: 18px; font-size: 13px; line-height: 1.5; word-wrap: break-word; position: relative; }
-  .imsg-bubble.in { background: #1e2a3f; border: 1px solid #2a4a7a; color: #b0d0ff; align-self: flex-start; border-bottom-left-radius: 4px; }
-  .imsg-bubble.out { background: #1a3a2a; border: 1px solid #2a6a3a; color: #b0ffb0; align-self: flex-end; border-bottom-right-radius: 4px; }
-  [data-theme="light"] .imsg-bubble.in { background: #e1e8f5; border-color: #93c5fd; color: #1e3a5f; }
-  [data-theme="light"] .imsg-bubble.out { background: #d4f5d4; border-color: #86efac; color: #14532d; }
-  .imsg-bubble .imsg-sender { font-size: 11px; font-weight: 700; margin-bottom: 2px; opacity: 0.7; }
-  .imsg-bubble .imsg-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; text-align: right; }
-  .imsg-bubble .imsg-text { white-space: pre-wrap; }
-  /* WebChat styles - neutral/white browser-style bubbles */
-  .wc-stats { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
-  [data-theme="dark"] .wc-stats { background: #1e2533; border-color: #2d3748; }
-  .wc-stat-item { color: #374151; }
-  [data-theme="dark"] .wc-stat-item { color: #9ca3af; }
-  .wc-messages { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
-  .wc-msg-row { display: flex; }
-  .wc-msg-row.wc-row-out { justify-content: flex-end; }
-  .wc-bubble { max-width: 80%; padding: 9px 13px; border-radius: 16px; font-size: 13px; line-height: 1.5; word-wrap: break-word; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
-  .wc-bubble.wc-msg-in { background: #f1f5f9; color: #1e293b; border-bottom-left-radius: 4px; border: 1px solid #e2e8f0; }
-  .wc-bubble.wc-msg-out { background: #0ea5e9; color: #fff; border-bottom-right-radius: 4px; }
-  [data-theme="dark"] .wc-bubble.wc-msg-in { background: #1e2a3f; color: #cbd5e1; border-color: #2d3748; }
-  [data-theme="dark"] .wc-bubble.wc-msg-out { background: #0369a1; color: #e0f2fe; }
-  .wc-bubble-text { white-space: pre-wrap; }
-  .wc-bubble-time { font-size: 10px; margin-top: 3px; text-align: right; opacity: 0.65; }
-  /* IRC styles - dark terminal theme */
-  .irc-loading { background: #1a1a2e; color: #9ca3af; font-family: 'Courier New', monospace; padding: 40px; text-align: center; font-size: 13px; }
-  .irc-header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #0f0f1a; border-bottom: 1px solid #2d2d4a; font-family: 'Courier New', monospace; font-size: 12px; flex-wrap: wrap; }
-  .irc-stat { color: #6b7280; }
-  .irc-channels { color: #60a5fa; font-weight: 700; }
-  .irc-nick { color: #a78bfa; margin-left: auto; }
-  .irc-log { background: #0d0d1a; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; font-family: 'Courier New', monospace; font-size: 12px; overflow-y: auto; max-height: 500px; }
-  .irc-line { line-height: 1.6; word-wrap: break-word; }
-  .irc-ts { color: #4b5563; }
-  .irc-nick-tag { color: #60a5fa; font-weight: 600; }
-  .irc-text { color: #d1d5db; }
-  /* BlueBubbles styles - Apple green */
-  .bb-stats { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #0a1f0a; border: 1px solid #166534; border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
-  [data-theme="light"] .bb-stats { background: #f0fdf4; border-color: #bbf7d0; }
-  .bb-stat-item { color: #4ade80; }
-  [data-theme="light"] .bb-stat-item { color: #166534; }
-  .bb-messages { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
-  .bb-msg-row { display: flex; }
-  .bb-msg-row.bb-row-out { justify-content: flex-end; }
-  .bb-bubble { max-width: 80%; padding: 9px 13px; border-radius: 18px; font-size: 13px; line-height: 1.5; word-wrap: break-word; }
-  .bb-bubble.bb-msg-in { background: #1a2a1a; color: #86efac; border-bottom-left-radius: 4px; border: 1px solid #166534; }
-  .bb-bubble.bb-msg-out { background: #34C759; color: #fff; border-bottom-right-radius: 4px; }
-  [data-theme="light"] .bb-bubble.bb-msg-in { background: #dcfce7; color: #14532d; border-color: #86efac; }
-  [data-theme="light"] .bb-bubble.bb-msg-out { background: #34C759; color: #fff; }
-  .bb-bubble-text { white-space: pre-wrap; }
-  .bb-bubble-time { font-size: 10px; margin-top: 3px; text-align: right; opacity: 0.65; }
-  /* Google Chat styles */
-  .gc-stats { display: flex; gap: 16px; padding: 10px 14px; background: var(--bg-secondary); border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
-  .gc-stats .in { color: #1a73e8; } .gc-stats .out { color: #34a853; }
-  .gc-chat { display: flex; flex-direction: column; gap: 8px; }
-  .gc-bubble { max-width: 85%; padding: 10px 14px; border-radius: 8px; font-size: 13px; line-height: 1.5; word-wrap: break-word; position: relative; }
-  .gc-bubble.in { background: #1a2a4a; border: 1px solid #1a73e8; color: #c0d8ff; align-self: flex-start; border-bottom-left-radius: 2px; }
-  .gc-bubble.out { background: #1a3a2a; border: 1px solid #34a853; color: #c0ffc0; align-self: flex-end; border-bottom-right-radius: 2px; }
-  [data-theme="light"] .gc-bubble.in { background: #e8f0fe; border-color: #1a73e8; color: #1a237e; }
-  [data-theme="light"] .gc-bubble.out { background: #e6f4ea; border-color: #34a853; color: #1b5e20; }
-  .gc-bubble .gc-sender { font-size: 11px; font-weight: 700; margin-bottom: 2px; color: #1a73e8; }
-  .gc-bubble .gc-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; text-align: right; }
-  .gc-bubble .gc-text { white-space: pre-wrap; }
-  /* MS Teams styles */
-  .mst-stats { display: flex; gap: 16px; padding: 10px 14px; background: var(--bg-secondary); border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
-  .mst-stats .in { color: #6264A7; } .mst-stats .out { color: #33b55b; }
-  .mst-chat { display: flex; flex-direction: column; gap: 8px; }
-  .mst-bubble { max-width: 85%; padding: 10px 14px; border-radius: 6px; font-size: 13px; line-height: 1.5; word-wrap: break-word; position: relative; }
-  .mst-bubble.in { background: #1e1e3a; border: 1px solid #6264A7; color: #c8c8ff; align-self: flex-start; border-bottom-left-radius: 2px; }
-  .mst-bubble.out { background: #1a3a2a; border: 1px solid #33b55b; color: #c0ffc0; align-self: flex-end; border-bottom-right-radius: 2px; }
-  [data-theme="light"] .mst-bubble.in { background: #f0f0ff; border-color: #6264A7; color: #2d2d7a; }
-  [data-theme="light"] .mst-bubble.out { background: #e6f4ea; border-color: #33b55b; color: #1b5e20; }
-  .mst-bubble .mst-sender { font-size: 11px; font-weight: 700; margin-bottom: 2px; color: #6264A7; }
-  .mst-bubble .mst-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; text-align: right; }
-  .mst-bubble .mst-text { white-space: pre-wrap; }
-  /* Mattermost styles */
-  .mm-stats { display: flex; gap: 16px; padding: 10px 14px; background: var(--bg-secondary); border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
-  .mm-stats .in { color: #0058CC; } .mm-stats .out { color: #3db887; }
-  .mm-chat { display: flex; flex-direction: column; gap: 8px; }
-  .mm-bubble { max-width: 85%; padding: 10px 14px; border-radius: 4px; font-size: 13px; line-height: 1.5; word-wrap: break-word; position: relative; }
-  .mm-bubble.in { background: #0a1a3a; border-left: 3px solid #0058CC; color: #b0ccff; align-self: flex-start; }
-  .mm-bubble.out { background: #0a2a1a; border-left: 3px solid #3db887; color: #b0ffe0; align-self: flex-end; }
-  [data-theme="light"] .mm-bubble.in { background: #e8f0ff; border-color: #0058CC; color: #003399; }
-  [data-theme="light"] .mm-bubble.out { background: #e6faf3; border-color: #3db887; color: #005a3c; }
-  .mm-bubble .mm-sender { font-size: 11px; font-weight: 700; margin-bottom: 2px; color: #0058CC; }
-  .mm-bubble .mm-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; text-align: right; }
-  .mm-bubble .mm-text { white-space: pre-wrap; }
-
-  /* === WhatsApp Channel === */
-  .wa-stats { display: flex; gap: 16px; padding: 10px 14px; background: var(--bg-secondary); border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
-  .wa-stats .in { color: #25D366; } .wa-stats .out { color: #128C7E; }
-  .wa-chat { display: flex; flex-direction: column; gap: 8px; }
-  .wa-bubble { max-width: 85%; padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; word-wrap: break-word; position: relative; }
-  .wa-bubble.in { background: #1a2f1a; border: 1px solid #25D366; color: #b0ffc0; align-self: flex-start; border-bottom-left-radius: 4px; }
-  .wa-bubble.out { background: #0d2b1f; border: 1px solid #128C7E; color: #90e8d0; align-self: flex-end; border-bottom-right-radius: 4px; }
-  [data-theme="light"] .wa-bubble.in { background: #dcfce7; border-color: #25D366; color: #14532d; }
-  [data-theme="light"] .wa-bubble.out { background: #d1faf0; border-color: #128C7E; color: #0d4a36; }
-  .wa-bubble .wa-sender { font-size: 11px; font-weight: 700; margin-bottom: 2px; opacity: 0.7; }
-  .wa-bubble .wa-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; text-align: right; }
-  .wa-bubble .wa-text { white-space: pre-wrap; }
-
-  /* === Signal Channel === */
-  .sig-stats { display: flex; gap: 16px; padding: 10px 14px; background: var(--bg-secondary); border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
-  .sig-stats .in { color: #3A76F0; } .sig-stats .out { color: #5b4fe8; }
-  .sig-chat { display: flex; flex-direction: column; gap: 8px; }
-  .sig-bubble { max-width: 85%; padding: 10px 14px; border-radius: 18px; font-size: 13px; line-height: 1.5; word-wrap: break-word; position: relative; }
-  .sig-bubble.in { background: #1a2040; border: 1px solid #3A76F0; color: #b0ccff; align-self: flex-start; border-bottom-left-radius: 4px; }
-  .sig-bubble.out { background: #1e1a40; border: 1px solid #5b4fe8; color: #d0c8ff; align-self: flex-end; border-bottom-right-radius: 4px; }
-  [data-theme="light"] .sig-bubble.in { background: #dbeafe; border-color: #3A76F0; color: #1e3a5f; }
-  [data-theme="light"] .sig-bubble.out { background: #ede9fe; border-color: #5b4fe8; color: #3b0764; }
-  .sig-bubble .sig-sender { font-size: 11px; font-weight: 700; margin-bottom: 2px; opacity: 0.7; }
-  .sig-bubble .sig-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; text-align: right; }
-  .sig-bubble .sig-text { white-space: pre-wrap; }
-
-  /* === Discord Channel === */
-  .discord-stats { display: flex; gap: 16px; padding: 10px 14px; background: #2f3136; border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
-  .discord-stats .in { color: #5865F2; } .discord-stats .out { color: #57F287; }
-  .discord-server-info { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #36393f; border-radius: 6px; margin-bottom: 10px; font-size: 12px; color: #b9bbbe; }
-  .discord-server-info .guild-name { color: #5865F2; font-weight: 700; } .discord-server-info .ch-name { color: #8a8f95; }
-  .discord-chat { display: flex; flex-direction: column; gap: 8px; }
-  .discord-bubble { max-width: 85%; padding: 10px 14px; border-radius: 8px; font-size: 13px; line-height: 1.5; word-wrap: break-word; position: relative; }
-  .discord-bubble.in { background: #36393f; border: 1px solid #5865F2; color: #dcddde; align-self: flex-start; border-bottom-left-radius: 2px; }
-  .discord-bubble.out { background: #2f3136; border: 1px solid #57F287; color: #c0ffc0; align-self: flex-end; border-bottom-right-radius: 2px; }
-  [data-theme="light"] .discord-bubble.in { background: #eef0ff; border-color: #5865F2; color: #2c2f33; }
-  [data-theme="light"] .discord-bubble.out { background: #f0fff4; border-color: #3ba55d; color: #1a3a24; }
-  .discord-bubble .discord-sender { font-size: 11px; font-weight: 700; margin-bottom: 2px; color: #5865F2; }
-  .discord-bubble.out .discord-sender { color: #57F287; }
-  .discord-bubble .discord-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; text-align: right; }
-  .discord-bubble .discord-text { white-space: pre-wrap; }
-
-  /* === Slack Channel === */
-  .slack-stats { display: flex; gap: 16px; padding: 10px 14px; background: var(--bg-secondary); border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
-  .slack-stats .in { color: #E01E5A; } .slack-stats .out { color: #2EB67D; }
-  .slack-workspace-info { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #4A154B; border-radius: 6px; margin-bottom: 10px; font-size: 12px; color: #cfc3cf; }
-  .slack-workspace-info .ws-name { color: #ECB22E; font-weight: 700; } .slack-workspace-info .ch-name { color: #36C5F0; }
-  .slack-chat { display: flex; flex-direction: column; gap: 8px; }
-  .slack-bubble { max-width: 85%; padding: 10px 14px; border-radius: 6px; font-size: 13px; line-height: 1.5; word-wrap: break-word; position: relative; }
-  .slack-bubble.in { background: #1a1a2e; border: 1px solid #E01E5A; color: #f0c0d0; align-self: flex-start; border-bottom-left-radius: 2px; }
-  .slack-bubble.out { background: #0d1f18; border: 1px solid #2EB67D; color: #b0f0d8; align-self: flex-end; border-bottom-right-radius: 2px; }
-  [data-theme="light"] .slack-bubble.in { background: #fce8f0; border-color: #E01E5A; color: #4A154B; }
-  [data-theme="light"] .slack-bubble.out { background: #e8f8f0; border-color: #2EB67D; color: #0a3a25; }
-  .slack-bubble .slack-sender { font-size: 11px; font-weight: 700; margin-bottom: 2px; color: #E01E5A; }
-  .slack-bubble.out .slack-sender { color: #2EB67D; }
-  .slack-bubble .slack-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; text-align: right; }
-  .slack-bubble .slack-text { white-space: pre-wrap; }
-
-  .tg-load-more button { background: var(--button-bg); border: 1px solid var(--border-primary); border-radius: 8px; padding: 6px 20px; color: var(--text-secondary); cursor: pointer; font-size: 13px; }
-  .tg-load-more button:hover { background: var(--button-hover); }
-  .comp-modal-footer { border-top: 1px solid var(--border-primary); padding: 10px 20px; font-size: 11px; color: var(--text-muted); }
-  /* === Compact Stats Footer Bar === */
-  .stats-footer { display: flex; gap: 0; border: 1px solid var(--border-primary); border-radius: 8px; margin-bottom: 6px; background: var(--bg-tertiary); overflow: hidden; }
-  .stats-footer-item { flex: 1; padding: 6px 12px; display: flex; align-items: center; gap: 8px; border-right: 1px solid var(--border-primary); cursor: pointer; transition: background 0.15s; }
-  .stats-footer-item:last-child { border-right: none; }
-  .stats-footer-item:hover { background: var(--bg-hover); }
-  .stats-footer-icon { font-size: 14px; }
-  .stats-footer-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
-  .tooltip-info-icon {
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    width:14px;
-    height:14px;
-    margin-left:6px;
-    border-radius:999px;
-    border:1px solid var(--border-primary);
-    color:var(--text-muted);
-    font-size:10px;
-    font-weight:700;
-    line-height:1;
-    cursor:help;
-    opacity:0.9;
-    vertical-align:middle;
-  }
-  .tooltip-info-icon:hover { color: var(--text-primary); border-color: var(--text-accent); }
-  .stats-footer-value { font-size: 14px; font-weight: 700; color: var(--text-primary); }
-  .stats-footer-sub { font-size: 10px; color: var(--text-faint); }
-  @media (max-width: 1024px) {
-    .stats-footer { flex-wrap: wrap; }
-    .stats-footer-item { flex: 1 1 45%; min-width: 0; }
-  }
-
-  /* Narrative view */
-  .narrative-item { padding: 10px 0; border-bottom: 1px solid var(--border-secondary); font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
-  .narrative-item:last-child { border-bottom: none; }
-  .narrative-item .narr-icon { margin-right: 8px; }
-  .narrative-item code { background: var(--bg-secondary); padding: 1px 6px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
-  /* Summary view */
-  .summary-section { margin-bottom: 16px; }
-  .summary-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); margin-bottom: 6px; }
-  .summary-text { font-size: 14px; color: var(--text-secondary); line-height: 1.6; white-space: pre-wrap; }
-
-  @media (max-width: 1024px) {
-    .overview-split { grid-template-columns: 1fr; height: auto; }
-    .overview-flow-pane { height: 40vh; min-height: 250px; border-radius: 8px 8px 0 0; }
-    .overview-divider { width: auto; height: 1px; }
-    .overview-tasks-pane { height: 60vh; border-radius: 0 0 8px 8px; border-left: 1px solid var(--border-primary); border-top: none; }
-  }
-
-  @media (max-width: 768px) {
-    .nav { padding: 10px 12px; gap: 8px; }
-    .nav h1 { font-size: 16px; }
-    .nav-tab { padding: 6px 12px; font-size: 12px; }
-    .page { padding: 12px; }
-    #page-flow { padding: 0; }
-    .grid { grid-template-columns: 1fr; gap: 12px; }
-    .card-value { font-size: 22px; }
-    .flow-stats { gap: 8px; }
-    .flow-stat { min-width: 70px; padding: 6px 10px; }
-    .flow-stat-value { font-size: 16px; }
-    #flow-svg { min-width: 0; }
-    .heatmap-grid { min-width: 500px; }
-    .chat-msg { max-width: 95%; }
-    .usage-chart { height: 150px; }
-    
-    /* Enhanced Flow mobile optimizations */
-    .flow-container { 
-      padding-bottom: 20px; 
-      overflow: visible; 
-    }
-    #flow-svg text { font-size: 11px !important; }
-    .flow-label { font-size: 7px !important; }
-    .flow-node rect { stroke-width: 1 !important; }
-    .flow-node.active rect { stroke-width: 1.5 !important; }
-    .brain-group { animation-duration: 1.8s; } /* Faster on mobile */
-    
-    /* Mobile zoom controls */
-    .zoom-controls { margin-left: 8px; gap: 2px; }
-    .zoom-btn { width: 24px; height: 24px; font-size: 14px; }
-    .zoom-level { min-width: 32px; font-size: 10px; }
-
-    /* Nav: logo+icons row, tabs scroll row below */
-    .nav { flex-wrap: wrap; padding: 6px 10px; gap: 6px; }
-    .nav h1 { order: 1; font-size: 15px; }
-    .theme-toggle { order: 2; }
-    .zoom-controls { order: 3; margin-left: auto; }
-    .nav-tabs {
-      order: 4; width: 100%; margin-left: 0;
-      overflow-x: auto; flex-wrap: nowrap;
-      padding-bottom: 2px; gap: 2px;
-      scrollbar-width: none;
-    }
-    .nav-tabs::-webkit-scrollbar { display: none; }
-    .nav-tab { padding: 5px 10px; font-size: 11px; white-space: nowrap; }
-
-    /* Brain event stream: stack rows on mobile */
-    .brain-event { flex-direction: column; gap: 2px; padding: 6px 0; align-items: flex-start; }
-    .brain-meta { display: flex !important; align-items: center; gap: 5px; flex-shrink: 0; width: 100%; }
-    .brain-time { min-width: unset; font-size: 10px; flex-shrink: 0; }
-    .brain-source { min-width: unset; max-width: 140px; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .brain-type { min-width: 42px; font-size: 9px; padding: 1px 3px; flex-shrink: 0; }
-    .brain-detail { font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; width: 100%; white-space: normal; }
-    .brain-event.expanded .brain-detail { -webkit-line-clamp: unset; overflow: visible; }
-
-    /* Filter chips: single scrollable row, no wrap */
-    #brain-filter-chips { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-    #brain-filter-chips::-webkit-scrollbar { display: none; }
-    #brain-type-chips { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-    #brain-type-chips::-webkit-scrollbar { display: none; }
-
-    /* Cards */
-    .card { padding: 12px 14px; }
-    .card-label { font-size: 10px; }
-    .card-value { font-size: 20px; }
-    
-    /* Overview grid already 1-col, just tighten gap */
-    .grid { gap: 8px; }
-
-    /* Memory / cron tables */
-    .mem-file-row { flex-direction: column; gap: 4px; }
-    .cron-job { flex-wrap: wrap; gap: 6px; }
-  }
-</style>
-
-<script>
-window.toggleAdvancedTabs = function(e) {
-  e.stopPropagation();
-  var dd = e.target.closest('.nav-tab-more').querySelector('.advanced-tabs-dropdown');
-  if (!dd) return;
-  var vis = dd.style.display === 'none' || !dd.style.display;
-  document.querySelectorAll('.advanced-tabs-dropdown').forEach(function(d){ d.style.display = 'none'; });
-  if (vis) dd.style.display = 'block';
-};
-window.hideAdvDropdown = function() {
-  document.querySelectorAll('.advanced-tabs-dropdown').forEach(function(d){ d.style.display = 'none'; });
-};
-document.addEventListener('click', function(e) {
-  if (!e.target.closest('.nav-tab-more') && !e.target.closest('.advanced-tabs-dropdown')) {
-    hideAdvDropdown();
-  }
-});
-</script>
-
-<script src="{{ url_for('static', filename='vendor/marked.min.js', v=version) }}"></script>
-<script src="{{ url_for('static', filename='vendor/purify.min.js', v=version) }}"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
-</head>
-<body data-theme="dark" class="booting">
-<!-- Login overlay -->
-<div id="login-overlay" style="display:none;position:fixed;inset:0;z-index:99999;background:var(--bg-primary,#0f172a);align-items:center;justify-content:center;flex-direction:column;">
-  <div style="background:var(--card-bg,#1e293b);border-radius:16px;padding:40px;max-width:400px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.4);text-align:center;">
-    <img src="/static/img/logo.svg" style="width:64px;height:64px;margin-bottom:16px;display:block;margin-left:auto;margin-right:auto;" alt="ClawMetry">
-    <h2 style="color:#e2e8f0;margin:0 0 8px;">ClawMetry</h2>
-    <p style="color:#94a3b8;margin:0 0 24px;font-size:14px;">Enter your OpenClaw Gateway Token</p>
-    <input id="login-token" type="password" placeholder="Gateway token..." style="width:100%;box-sizing:border-box;padding:12px 16px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:15px;margin-bottom:16px;outline:none;" onkeydown="if(event.key==='Enter')clawmetryLogin()">
-    <button onclick="clawmetryLogin()" style="width:100%;padding:12px;border-radius:8px;border:none;background:#3b82f6;color:#fff;font-size:15px;font-weight:600;cursor:pointer;">Login</button>
-    <p id="login-error" style="color:#f87171;margin:12px 0 0;font-size:13px;display:none;">Invalid token</p>
-  </div>
-</div>
-<script>
-(function(){
-  var stored = localStorage.getItem('clawmetry-token');
-  fetch('/api/auth/check' + (stored ? '?token=' + encodeURIComponent(stored) : ''))
-    .then(function(r){return r.json()})
-    .then(function(d){
-      if(d.needsSetup){
-        // No gateway token configured -- show mandatory gateway setup wizard
-        document.getElementById('login-overlay').style.display='none';
-        var overlay=document.getElementById('gw-setup-overlay');
-        overlay.dataset.mandatory='true';
-        document.getElementById('gw-setup-close').style.display='none';
-        overlay.style.display='flex';
-        return;
-      }
-      if(!d.authRequired){
-        document.getElementById('login-overlay').style.display='none';
-        return;
-      }
-      if(d.valid){
-        document.getElementById('login-overlay').style.display='none';
-        var lb=document.getElementById('logout-btn');if(lb)lb.style.display='';
-        return;
-      }
-      localStorage.removeItem('cm-token');localStorage.removeItem('clawmetry-token');sessionStorage.removeItem('cm-token');document.getElementById('login-overlay').style.display='flex';
-    })
-    .catch(function(){document.getElementById('login-overlay').style.display='none';});
-})();
-function clawmetryLogin(){
-  var tok=document.getElementById('login-token').value.trim();
-  if(!tok)return;
-  fetch('/api/auth/check?token='+encodeURIComponent(tok))
-    .then(function(r){return r.json()})
-    .then(function(d){
-      if(d.valid){
-        localStorage.setItem('clawmetry-token',tok);
-        document.getElementById('login-overlay').style.display='none';
-        var lb=document.getElementById('logout-btn');if(lb)lb.style.display='';
-        location.reload();
-      } else {
-        document.getElementById('login-error').style.display='block';
-      }
-    });
-}
-function clawmetryLogout(){
-  localStorage.removeItem('clawmetry-token');
-  location.reload();
-}
-// Inject auth header into all fetch calls
-(function(){
-  var _origFetch=window.fetch;
-  window.fetch=function(url,opts){
-    var tok=localStorage.getItem('clawmetry-token');
-    if(tok && typeof url==='string' && url.startsWith('/api/')){
-      opts=opts||{};
-      opts.headers=opts.headers||{};
-      if(opts.headers instanceof Headers){opts.headers.set('Authorization','Bearer '+tok);}
-      else{opts.headers['Authorization']='Bearer '+tok;}
-    }
-    return _origFetch.call(this,url,opts);
-  };
-})();
-
-// ── Version badge + one-click update ──
-(function(){
-  function checkVersion(){
-    fetch('/api/version').then(function(r){return r.json();}).then(function(d){
-      var badges=document.querySelectorAll('.version-badge');
-      badges.forEach(function(badge){
-        if(d.update_available){
-          badge.textContent='v'+d.current+' -> v'+d.latest+' \u2B06';
-          badge.className='version-badge update-available';
-          badge.title='Click to update ClawMetry to v'+d.latest;
-          badge.onclick=function(){triggerUpdate(d.latest,badges);};
-        }else{
-          badge.textContent='v'+d.current;
-        }
-      });
-    }).catch(function(){});
-  }
-  function triggerUpdate(latest,badges){
-    if(!confirm('Update ClawMetry to v'+latest+'? Dashboard will restart.'))return;
-    badges.forEach(function(b){b.textContent='Updating...';b.className='version-badge updating';b.onclick=null;});
-    fetch('/api/update',{method:'POST'}).then(function(r){return r.json();}).then(function(d){
-      if(d.ok){
-        badges.forEach(function(b){b.textContent='Restarting...';});
-        setTimeout(function(){window.location.reload();},5000);
-      }else{
-        badges.forEach(function(b){b.textContent='Update failed';b.className='version-badge';});
-      }
-    }).catch(function(){
-      badges.forEach(function(b){b.textContent='Update failed';b.className='version-badge';});
-    });
-  }
-  checkVersion();
-})();
-</script>
-<div class="boot-overlay" id="boot-overlay">
-  <div class="boot-card">
-    <div class="boot-spinner"></div>
-    <div class="boot-title">Initializing ClawMetry</div>
-    <div class="boot-sub" id="boot-sub">Loading model, tasks, system health, and live streams…</div>
-    <div class="boot-steps">
-      <div class="boot-step loading" id="boot-step-overview"><span class="boot-dot"></span><span>Loading overview + model context</span></div>
-      <div class="boot-step" id="boot-step-tasks"><span class="boot-dot"></span><span>Loading active tasks</span></div>
-      <div class="boot-step" id="boot-step-health"><span class="boot-dot"></span><span>Loading system health</span></div>
-      <div class="boot-step" id="boot-step-streams"><span class="boot-dot"></span><span>Connecting live streams</span></div>
-    </div>
-  </div>
-</div>
-<div class="zoom-wrapper" id="zoom-wrapper">
-<div class="nav">
-  <h1><a href="https://clawmetry.com" style="display:flex;align-items:center;gap:7px;text-decoration:none;color:inherit"><img src="/static/img/logo.svg" width="22" height="22" style="border-radius:4px;vertical-align:middle;flex-shrink:0" alt="ClawMetry"><span><span style="color:#ffffff">Claw</span><span style="color:#E5443A">Metry</span></span></a></h1>
-  <span id="version-badge" class="version-badge" title="ClawMetry version">v{{ version }}</span>
-  <div id="workspace-switcher" style="display:none;position:relative;margin-left:8px;">
-    <button id="workspace-switcher-btn" onclick="toggleWorkspaceSwitcher(event)" title="Switch profile (this machine). Local OpenClaw profiles only. For fleet view across multiple machines, upgrade to Pro." style="background:var(--button-bg);color:var(--text-tertiary);border:none;border-radius:8px;padding:8px 12px;cursor:pointer;display:flex;align-items:center;box-shadow:var(--card-shadow);transition:all 0.15s;">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-      <span id="workspace-switcher-label" style="display:none">default</span>
-    </button>
-    <div id="workspace-switcher-menu" style="display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:240px;max-height:320px;overflow-y:auto;background:var(--bg-card,#1c2333);border:1px solid var(--border-color,rgba(255,255,255,0.1));border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,0.35);z-index:200;padding:4px;"></div>
-  </div>
-  <div class="theme-toggle" onclick="var o=document.getElementById('gw-setup-overlay');o.dataset.mandatory='false';document.getElementById('gw-setup-close').style.display='';o.style.display='flex'" title="Gateway settings" style="cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
-  <div class="theme-toggle" id="alerts-bell-btn" onclick="switchTab('alerts')" title="Active alerts" style="cursor:pointer;position:relative;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="alerts-bell-badge" style="display:none;position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;border-radius:10px;padding:0 4px;font-size:9px;font-weight:700;min-width:14px;line-height:14px;text-align:center;">0</span></div>
-
-  <div class="theme-toggle" id="logout-btn" onclick="clawmetryLogout()" title="Logout" style="display:none;cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></div>
-  <div class="zoom-controls">
-    <button class="zoom-btn" onclick="zoomOut()" title="Zoom out (Ctrl/Cmd + -)">−</button>
-    <span class="zoom-level" id="zoom-level" title="Current zoom level. Ctrl/Cmd + 0 to reset">100%</span>
-    <button class="zoom-btn" onclick="zoomIn()" title="Zoom in (Ctrl/Cmd + +)">+</button>
-  </div>
-  <div class="nav-tabs">
-    <div class="nav-tab" onclick="switchTab('flow')">Flow</div>
-    <div class="nav-tab" onclick="switchTab('brain')">Brain</div>
-    <div class="nav-tab active" onclick="switchTab('overview')">Overview <span id="nav-stuck-badge" style="display:none;background:#ef4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;margin-left:4px;">0</span></div>
-    <div class="nav-tab" onclick="switchTab('approvals')" title="Cloud-mediated approval queue">Approvals <span id="nav-approvals-badge" style="display:none;background:#ef4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;margin-left:4px;">0</span></div>
-    <div class="nav-tab" onclick="switchTab('alerts')" title="Get notified when something goes wrong">Alerts <span id="nav-alerts-badge" style="display:none;background:#ef4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;margin-left:4px;">0</span></div>
-    <div class="nav-tab" onclick="switchTab('notifications')" title="Slack / Email / PagerDuty / Telegram channels">Notifications</div>
-    <div class="nav-tab" onclick="switchTab('context')" title="See what context the LLM receives each turn">Context</div>
-    <div class="nav-tab" onclick="switchTab('usage')">Tokens</div>
-    <div class="nav-tab" id="crons-tab" onclick="switchTab('crons')">Crons</div>
-    <div class="nav-tab" onclick="switchTab('memory')">Memory</div>
-    <div class="nav-tab" onclick="switchTab('security')">Security</div>
-    <div class="nav-tab" id="nemoclaw-tab" onclick="switchTab('nemoclaw')" style="display:none;">NemoClaw</div>
-    <!-- History tab hidden until mature -->
-    <!-- <div class="nav-tab" onclick="switchTab('history')">History</div> -->
-  </div>
-</div>
-
-<!-- Alert Banner -->
-<div id="alert-banner" style="display:none;padding:10px 16px;background:var(--bg-error);border-bottom:2px solid var(--text-error);color:var(--text-error);font-size:13px;font-weight:600;display:none;align-items:center;gap:10px;">
-  <span style="font-size:18px;">&#9888;&#65039;</span>
-  <span id="alert-banner-msg" style="flex:1;"></span>
-  <button onclick="ackAllAlerts()" style="background:var(--text-error);color:#fff;border:none;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer;font-weight:600;">Dismiss</button>
-  <button id="alert-resume-btn" onclick="resumeGateway()" style="display:none;background:#16a34a;color:#fff;border:none;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer;font-weight:600;">Resume Gateway</button>
-</div>
-
-<!-- Issue #556: Anthropic OAuth migration banner. Hidden until /api/overview
-     returns client_health.using_oauth=true. Dismiss is sticky via localStorage. -->
-<div id="oauth-banner" style="display:none;padding:10px 16px;background:#451a03;border-bottom:2px solid #f59e0b;color:#fbbf24;font-size:13px;font-weight:500;align-items:center;gap:10px;">
-  <span style="font-size:16px;">&#9888;&#65039;</span>
-  <span id="oauth-banner-msg" style="flex:1;">You appear to be using an Anthropic <b>OAuth token</b> (Claude.ai). OAuth tokens have lower rate limits and different pricing than API keys &mdash; switch to an API key from <code>console.anthropic.com</code> for higher limits and metered billing.</span>
-  <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" style="background:#f59e0b;color:#1a1a2e;text-decoration:none;border:none;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer;font-weight:600;">Why migrate?</a>
-  <button onclick="dismissOauthBanner()" style="background:transparent;color:#fbbf24;border:1px solid #f59e0b80;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">Dismiss</button>
-</div>
-
-<!-- Upgrade Impact Banner -->
-<div id="upgrade-banner" style="display:none;padding:10px 16px;background:linear-gradient(90deg,#1e3a5f 0%,#1a1a2e 100%);border-bottom:2px solid #3b82f6;color:#93c5fd;font-size:13px;font-weight:500;align-items:center;gap:10px;">
-  <span style="font-size:16px;">&#128640;</span>
-  <span id="upgrade-banner-msg" style="flex:1;"></span>
-  <button onclick="switchTab('version-impact')" style="background:#3b82f6;color:#fff;border:none;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer;font-weight:600;">View Details</button>
-  <button onclick="dismissUpgradeBanner()" style="background:transparent;color:#93c5fd;border:1px solid #3b82f680;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">Dismiss</button>
-</div>
-
-<!-- Issue #1233: gateway WS tap is now opt-in. Hidden until /api/overview returns
-     _comms.show_gateway_tap_banner=true. Dismiss is sticky via localStorage. -->
-<div id="gw-tap-banner" style="display:none;padding:10px 16px;background:linear-gradient(90deg,#3a2d05 0%,#1a1a2e 100%);border-bottom:2px solid #f59e0b;color:#fbbf24;font-size:13px;font-weight:500;align-items:center;gap:10px;">
-  <span style="font-size:16px;">&#9888;&#65039;</span>
-  <span id="gw-tap-banner-msg" style="flex:1;">Live channel watch (Telegram, Signal, Discord, etc.) is now opt-in for safety. Set <code>CLAWMETRY_ENABLE_WS_TAP=1</code> and restart the sync daemon to re-enable inbound message capture.</span>
-  <a id="gw-tap-banner-pro" href="/cloud/billing" style="display:none;background:#f59e0b;color:#1a1a2e;text-decoration:none;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer;font-weight:600;">Pro enables this by default</a>
-  <button onclick="dismissGwTapBanner()" style="background:transparent;color:#fbbf24;border:1px solid #f59e0b80;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">Dismiss</button>
-</div>
-
-<!-- Budget Settings Modal -->
-<div id="budget-modal" style="display:none;position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;">
-  <div style="background:var(--bg-primary);border:1px solid var(--border-primary);border-radius:16px;width:90%;max-width:560px;padding:24px;box-shadow:0 25px 50px rgba(0,0,0,0.25);">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-      <h3 style="font-size:18px;font-weight:700;color:var(--text-primary);">&#128176; Budget & Alerts</h3>
-      <button onclick="document.getElementById('budget-modal').style.display='none'" style="background:var(--button-bg);border:1px solid var(--border-primary);border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:18px;color:var(--text-tertiary);">&times;</button>
-    </div>
-    <div id="budget-modal-tabs" style="display:flex;gap:0;border-bottom:1px solid var(--border-primary);margin-bottom:16px;">
-      <div class="modal-tab active" onclick="switchBudgetTab('limits',this)">Budget Limits</div>
-      <div class="modal-tab" onclick="switchBudgetTab('alerts',this)">Alert Rules</div>
-      <div class="modal-tab" onclick="switchBudgetTab('telegram',this)">Telegram</div>
-      <div class="modal-tab" onclick="switchBudgetTab('history',this)">History</div>
-    </div>
-    <!-- Budget Limits Tab -->
-    <div id="budget-tab-limits">
-      <div style="display:grid;gap:12px;">
-        <div>
-          <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:4px;">Daily Limit (USD, 0 = no limit)</label>
-          <input id="budget-daily" type="number" step="0.01" min="0" style="width:100%;padding:8px 12px;border:1px solid var(--border-primary);border-radius:8px;background:var(--bg-secondary);color:var(--text-primary);font-size:14px;">
-        </div>
-        <div>
-          <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:4px;">Weekly Limit (USD)</label>
-          <input id="budget-weekly" type="number" step="0.01" min="0" style="width:100%;padding:8px 12px;border:1px solid var(--border-primary);border-radius:8px;background:var(--bg-secondary);color:var(--text-primary);font-size:14px;">
-        </div>
-        <div>
-          <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:4px;">Monthly Limit (USD)</label>
-          <input id="budget-monthly" type="number" step="0.01" min="0" style="width:100%;padding:8px 12px;border:1px solid var(--border-primary);border-radius:8px;background:var(--bg-secondary);color:var(--text-primary);font-size:14px;">
-        </div>
-        <div>
-          <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:4px;">Warning at (%)</label>
-          <input id="budget-warn-pct" type="number" step="1" min="1" max="100" value="80" style="width:100%;padding:8px 12px;border:1px solid var(--border-primary);border-radius:8px;background:var(--bg-secondary);color:var(--text-primary);font-size:14px;">
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <input id="budget-autopause" type="checkbox" style="cursor:pointer;">
-          <label for="budget-autopause" style="font-size:13px;color:var(--text-secondary);cursor:pointer;">Auto-pause gateway when budget exceeded</label>
-        </div>
-        <button onclick="saveBudgetConfig()" style="background:var(--bg-accent);color:#fff;border:none;border-radius:8px;padding:10px;font-size:14px;font-weight:600;cursor:pointer;">Save Budget Settings</button>
-      </div>
-      <div id="budget-status-display" style="margin-top:16px;padding:12px;background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:8px;">
-        <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Current Spending</div>
-        <div id="budget-status-content" style="font-size:13px;color:var(--text-secondary);">Loading...</div>
-      </div>
-      <div style="margin-top:16px;border-top:1px solid var(--border-primary);padding-top:12px;">
-        <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:8px;">Per-Agent Overrides</div>
-        <div style="font-size:12px;color:var(--text-muted);line-height:1.5;margin-bottom:12px;">Override global limits per agent. Leave blank to fall back to global. Alerts fire at 80% (warning) and 100% (critical).</div>
-        <div style="padding:12px;background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:8px;margin-bottom:12px;">
-          <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:10px;">Add / Update Override</div>
-          <div style="display:grid;gap:8px;">
-            <input id="agent-budget-id" type="text" placeholder="Agent ID (e.g. main, my-subagent)" style="padding:8px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);">
-            <input id="agent-budget-daily" type="number" step="0.01" min="0" placeholder="Daily limit USD (blank = global)" style="padding:8px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);">
-            <input id="agent-budget-monthly" type="number" step="0.01" min="0" placeholder="Monthly limit USD (blank = global)" style="padding:8px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);">
-            <div style="display:flex;gap:8px;">
-              <button onclick="saveAgentBudget()" style="background:var(--bg-accent);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;cursor:pointer;">Save Override</button>
-              <span id="agent-budget-status" style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;"></span>
-            </div>
-          </div>
-        </div>
-        <div id="agent-budget-list" style="font-size:13px;color:var(--text-secondary);">Loading...</div>
-      </div>
-    </div>
-    <!-- Alert Rules Tab -->
-    <div id="budget-tab-alerts" style="display:none;">
-      <div style="margin-bottom:12px;">
-        <button onclick="showAddAlertForm()" style="background:var(--bg-accent);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;">+ Add Alert Rule</button>
-      </div>
-      <div id="add-alert-form" style="display:none;padding:12px;background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:8px;margin-bottom:12px;">
-        <div style="display:grid;gap:8px;">
-          <select id="alert-type" style="padding:8px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);">
-            <option value="threshold">Threshold (daily $ amount)</option>
-            <option value="spike">Spike (hourly rate multiplier)</option>
-            <option value="token_spike">Token spike (tokens/min)</option>
-          </select>
-          <input id="alert-threshold" type="number" step="0.01" min="0" placeholder="Threshold value" style="padding:8px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="alert-ch-banner" checked> Banner</label>
-            <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="alert-ch-telegram"> Telegram</label>
-          </div>
-          <input id="alert-cooldown" type="number" value="30" min="1" placeholder="Cooldown (min)" style="padding:8px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);">
-          <div style="display:flex;gap:8px;">
-            <button onclick="createAlertRule()" style="background:#16a34a;color:#fff;border:none;border-radius:6px;padding:6px 16px;font-size:13px;cursor:pointer;">Create</button>
-            <button onclick="document.getElementById('add-alert-form').style.display='none'" style="background:var(--button-bg);color:var(--text-secondary);border:none;border-radius:6px;padding:6px 16px;font-size:13px;cursor:pointer;">Cancel</button>
-          </div>
-        </div>
-      </div>
-      <div style="padding:12px;background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:8px;margin-bottom:12px;">
-        <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:10px;">Alert Channels (Webhooks)</div>
-        <div style="display:grid;gap:8px;">
-          <div style="display:flex;gap:6px;align-items:center;">
-            <input id="alert-webhook-url" type="text" placeholder="Generic webhook URL (JSON payload)" style="flex:1;padding:8px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);">
-            <button onclick="testWebhookConfig('generic')" style="background:#374151;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11px;cursor:pointer;white-space:nowrap;">Test</button>
-          </div>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <input id="alert-slack-url" type="text" placeholder="Slack incoming webhook URL" style="flex:1;padding:8px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);">
-            <button onclick="testWebhookConfig('slack')" style="background:#4a154b;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11px;cursor:pointer;white-space:nowrap;">Test</button>
-          </div>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <input id="alert-discord-url" type="text" placeholder="Discord webhook URL" style="flex:1;padding:8px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);">
-            <button onclick="testWebhookConfig('discord')" style="background:#5865f2;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11px;cursor:pointer;white-space:nowrap;">Test</button>
-          </div>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
-            <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="alert-toggle-cost-spike"> Cost spike alerts</label>
-            <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="alert-toggle-agent-error"> Agent error rate alerts</label>
-            <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="alert-toggle-security"> Security posture changes</label>
-          </div>
-          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-            <label style="font-size:12px;color:var(--text-muted);">Min severity:</label>
-            <select id="alert-min-severity" style="padding:4px 8px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);font-size:12px;">
-              <option value="info">Info (all alerts)</option>
-              <option value="warning" selected>Warning+</option>
-              <option value="critical">Critical only</option>
-            </select>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button onclick="saveWebhookConfig()" style="background:var(--bg-accent);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;cursor:pointer;">Save</button>
-            <button onclick="testWebhookConfig('all')" style="background:#16a34a;color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;cursor:pointer;">Test All</button>
-            <span id="alert-webhook-status" style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;"></span>
-          </div>
-        </div>
-      </div>
-      <div id="alert-rules-list" style="font-size:13px;color:var(--text-secondary);">Loading...</div>
-    </div>
-    <!-- Telegram Tab -->
-    <div id="budget-tab-telegram" style="display:none;">
-      <div style="display:grid;gap:12px;">
-        <div style="font-size:12px;color:var(--text-muted);line-height:1.5;">
-          Configure direct Telegram notifications for budget alerts. Create a bot via <a href="https://t.me/BotFather" target="_blank" style="color:var(--text-accent);">@BotFather</a> and get your chat ID.
-        </div>
-        <div>
-          <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:4px;">Bot Token</label>
-          <input id="tg-bot-token" type="password" placeholder="123456:ABC-DEF..." style="width:100%;padding:8px 12px;border:1px solid var(--border-primary);border-radius:8px;background:var(--bg-secondary);color:var(--text-primary);font-size:14px;">
-        </div>
-        <div>
-          <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:4px;">Chat ID</label>
-          <input id="tg-chat-id" type="text" placeholder="-100123456789" style="width:100%;padding:8px 12px;border:1px solid var(--border-primary);border-radius:8px;background:var(--bg-secondary);color:var(--text-primary);font-size:14px;">
-        </div>
-        <div style="display:flex;gap:8px;">
-          <button onclick="saveTelegramConfig()" style="background:var(--bg-accent);color:#fff;border:none;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;">Save</button>
-          <button onclick="testTelegram()" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;">Send Test</button>
-        </div>
-        <div id="tg-status" style="font-size:12px;color:var(--text-muted);"></div>
-      </div>
-    </div>
-    <!-- History Tab -->
-    <div id="budget-tab-history" style="display:none;">
-      <div id="alert-history-list" style="font-size:13px;color:var(--text-secondary);max-height:400px;overflow-y:auto;">Loading...</div>
-    </div>
-  </div>
-</div>
-
-<!-- OVERVIEW (Split-Screen Hacker Dashboard) -->
-<div class="page active" id="page-overview">
-
-  <!-- PRIMARY KPI: Autonomy Score (#688) -->
-  <div id="autonomy-card" style="
-    background:var(--bg-secondary);
-    border:2px solid var(--border-primary);
-    border-radius:12px;
-    padding:18px 22px;
-    margin-bottom:14px;
-    box-shadow:var(--card-shadow);
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:16px;
-    align-items:start;
-  ">
-    <!-- Left: big number + subtitle -->
-    <div>
-      <div style="font-size:13px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px;">&#127919; Autonomy Score</div>
-      <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;">
-        <span id="autonomy-score-value" style="font-size:48px;font-weight:800;line-height:1;color:var(--text-primary);">--</span>
-        <span id="autonomy-trend-badge" style="font-size:13px;font-weight:600;padding:3px 8px;border-radius:20px;"></span>
-      </div>
-      <div id="autonomy-median-gap" style="font-size:13px;color:var(--text-muted);margin-top:6px;">Median time between nudges: --</div>
-      <div id="autonomy-trend-pct" style="font-size:12px;color:var(--text-muted);margin-top:2px;"></div>
-      <div style="font-size:10px;color:var(--text-muted);margin-top:10px;font-style:italic;line-height:1.4;max-width:420px;">
-        Alex&#8217;s definition: &#8220;Success = human nudges space out exponentially&#8221;
-      </div>
-    </div>
-    <!-- Right: sparkline -->
-    <div style="display:flex;flex-direction:column;align-items:flex-end;justify-content:center;">
-      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;text-align:right;">7-day autonomy ratio</div>
-      <svg id="autonomy-sparkline" width="160" height="48" viewBox="0 0 160 48" style="overflow:visible;">
-        <text x="80" y="28" text-anchor="middle" fill="var(--text-muted)" font-size="10">No data yet</text>
-      </svg>
-      <div id="autonomy-samples" style="font-size:10px;color:var(--text-muted);margin-top:4px;text-align:right;"></div>
-    </div>
-  </div>
-
-  <!-- Outcome tile (Issue #1614): success rate + escalated + failed counts.
-       Renders from /api/outcomes (DuckDB-backed). Click expands the drill-
-       down list of failed/escalated sessions. -->
-  <div id="outcome-card" style="
-    background:var(--bg-secondary);
-    border:1px solid var(--border-primary);
-    border-radius:10px;
-    padding:14px 18px;
-    margin-bottom:10px;
-    box-shadow:var(--card-shadow);
-    cursor:pointer;
-  " onclick="toggleOutcomeDrilldown()" title="Click for details">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-      <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;">
-        <span style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1.2px;">Today</span>
-        <span id="outcome-tile-summary" style="font-size:14px;color:var(--text-primary);">Loading task outcomes...</span>
-      </div>
-      <span id="outcome-tile-chevron" style="font-size:11px;color:var(--text-muted);">show details</span>
-    </div>
-    <div id="outcome-drilldown" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-secondary);font-size:12px;">
-      <div id="outcome-drilldown-body" style="color:var(--text-muted);">Loading...</div>
-    </div>
-  </div>
-
-  <div class="refresh-bar" style="margin-bottom:6px;">
-    <button class="refresh-btn" onclick="loadAll()" style="padding:4px 12px;font-size:12px;">↻</button>
-    <span class="pulse"></span>
-    <span class="live-badge">LIVE</span>
-    <span class="refresh-time" id="refresh-time" style="font-size:11px;">Loading...</span>
-  </div>
-
-  <!-- Token Velocity Alert Banner (GH #313) -->
-  <div id="velocity-alert-banner" style="display:none;margin-bottom:8px;border-radius:8px;padding:10px 16px;font-size:13px;font-weight:600;">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-      <span id="velocity-alert-msg"></span>
-      <span style="font-size:11px;font-weight:400;color:inherit;opacity:0.8;">auto-refreshes every 30s</span>
-    </div>
-    <div id="velocity-flagged-list" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;"></div>
-  </div>
-
-  <!-- Prompt-Error Banner (GH #601) -->
-  <div id="prompt-error-banner" style="display:none;margin-bottom:8px;border-radius:8px;padding:10px 16px;font-size:13px;font-weight:600;background:rgba(220,38,38,0.15);border:1px solid rgba(239,68,68,0.4);color:#fca5a5;">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-      <span id="prompt-error-msg"></span>
-      <button onclick="document.getElementById('prompt-error-banner').style.display='none'" style="background:none;border:none;color:inherit;opacity:0.7;cursor:pointer;font-size:18px;line-height:1;padding:0;">&times;</button>
-    </div>
-    <div id="prompt-error-list" style="margin-top:8px;display:flex;flex-direction:column;gap:4px;font-weight:400;font-size:12px;"></div>
-  </div>
-
-  <!-- Stats Bar (top) -->
-  <div class="stats-footer">
-    <div class="stats-footer-item">
-      <span class="stats-footer-icon">💰</span>
-      <div>
-        <div class="stats-footer-label">Spending <span id="cost-info-icon" class="tooltip-info-icon" style="display:none;">i</span></div>
-        <div class="stats-footer-value" id="cost-today">$0.00</div>
-        <div class="stats-footer-sub" id="cost-billing-badge" style="margin-top:2px;display:none;"></div>
-      </div>
-      <div style="margin-left:auto;text-align:right;">
-        <div class="stats-footer-sub">wk: <span id="cost-week">--</span></div>
-        <div class="stats-footer-sub">mo: <span id="cost-month">--</span></div>
-      </div>
-      <span id="cost-trend" style="display:none;">Estimated from usage -- may be $0 billed with OAuth auth</span>
-    </div>
-    <div class="stats-footer-item">
-      <span class="stats-footer-icon">🤖</span>
-      <div>
-        <div class="stats-footer-label">Model</div>
-        <div class="stats-footer-value" id="model-primary">--</div>
-      </div>
-      <div id="model-breakdown" style="display:none;">Loading...</div>
-    </div>
-    <div class="stats-footer-item">
-      <span class="stats-footer-icon">📊</span>
-      <div>
-        <div class="stats-footer-label">Tokens</div>
-        <div class="stats-footer-value" id="token-rate">--</div>
-      </div>
-      <span class="stats-footer-sub" style="margin-left:auto;">today: <span id="tokens-today" style="color:var(--text-success);font-weight:600;">--</span></span>
-    </div>
-    <div class="stats-footer-item">
-      <span class="stats-footer-icon">💬</span>
-      <div>
-        <div class="stats-footer-label">Sessions</div>
-        <div class="stats-footer-value" id="hot-sessions-count">--</div>
-        <div id="hot-sessions-sub" style="font-size:10px;color:var(--text-muted);margin-top:2px;line-height:1.3;"></div>
-      </div>
-      <div id="hot-sessions-list" style="display:none;">Loading...</div>
-    </div>
-    <div class="stats-footer-item" id="reliability-card">
-      <span class="stats-footer-icon" id="reliability-icon">🔄</span>
-      <div>
-        <div class="stats-footer-label">Reliability</div>
-        <div class="stats-footer-value" id="reliability-direction">--</div>
-      </div>
-      <span class="stats-footer-sub" style="margin-left:auto;" id="reliability-detail"></span>
-    </div>
-    <!-- Issue #1619 Phase 1 — eval score tile. Click opens the rubric editor.
-         Phase 3 adds the ``eval-regression-line`` mini-line under the score,
-         populated by loadEvalRegressionSummary() — silent on a fresh install. -->
-    <div class="stats-footer-item" id="eval-card" style="cursor:pointer;" title="Click to edit the rubric" onclick="openEvalRubricModal()">
-      <span class="stats-footer-icon">⭐</span>
-      <div>
-        <div class="stats-footer-label">Eval score (24h)</div>
-        <div class="stats-footer-value" id="eval-avg-score">--</div>
-        <div id="eval-regression-line" style="font-size:10px;color:var(--text-muted);margin-top:2px;line-height:1.2;"></div>
-      </div>
-      <span class="stats-footer-sub" style="margin-left:auto;" id="eval-coverage"></span>
-    </div>
-  </div>
-
-  <!-- Issue #1619 Phase 1 — rubric editor modal. Loaded lazily; hidden by default. -->
-  <div id="eval-rubric-modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:1000;align-items:center;justify-content:center;">
-    <div style="background:var(--bg-primary);border:1px solid var(--border-primary);border-radius:12px;padding:20px;max-width:640px;width:90%;max-height:80vh;display:flex;flex-direction:column;gap:12px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;font-size:14px;font-weight:700;color:var(--text-primary);">Eval rubric</h3>
-        <button onclick="closeEvalRubricModal()" style="background:transparent;border:none;color:var(--text-muted);font-size:18px;cursor:pointer;">&times;</button>
-      </div>
-      <div style="font-size:11px;color:var(--text-muted);">Edit the YAML rubric used by the local LLM judge. Saved to <code id="eval-rubric-path">~/.clawmetry/evals.yaml</code>. Disable scoring entirely with <code>CLAWMETRY_EVALS_ENABLED=0</code>.</div>
-      <textarea id="eval-rubric-yaml" style="font-family:monospace;font-size:12px;width:100%;min-height:280px;padding:10px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-primary);border-radius:8px;resize:vertical;" spellcheck="false"></textarea>
-      <div id="eval-rubric-status" style="font-size:11px;color:var(--text-muted);min-height:14px;"></div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;">
-        <button onclick="closeEvalRubricModal()" style="background:transparent;color:var(--text-muted);border:1px solid var(--border-primary);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;">Cancel</button>
-        <button onclick="saveEvalRubric()" style="background:var(--bg-accent);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;">Save</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Split Screen: Flow Left | Tasks Right -->
-  <div class="overview-split">
-    <!-- LEFT: Flow + System Health stacked -->
-    <div style="display:flex;flex-direction:column;">
-      <div class="overview-flow-pane" style="border-radius:8px 0 0 0;flex:3;min-height:0;">
-        <div class="grid-overlay"></div>
-        <div class="scanline-overlay"></div>
-        <div class="flow-container" id="overview-flow-container">
-          <!-- Flow SVG cloned here by JS -->
-          <div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-size:13px;">Loading flow...</div>
-        </div>
-      </div>
-
-      <!-- System Health Panel (below flow SVG) -->
-      <div id="system-health-panel" style="background:var(--bg-secondary);border:1px solid var(--border-primary);border-top:none;padding:16px;box-shadow:var(--card-shadow);">
-        <div style="font-size:14px;font-weight:700;color:var(--text-primary);margin-bottom:12px;">🏥 System Health</div>
-        <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;margin-bottom:6px;">Services</div>
-        <div id="sh-services" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;"></div>
-        <div id="sh-channels-wrap"><div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;margin-bottom:6px;">Channels</div>
-        <div id="sh-channels" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;"></div></div>
-        <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;margin-bottom:6px;">Disk Usage</div>
-        <div id="sh-disks" style="margin-bottom:14px;"></div>
-        <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;margin-bottom:6px;">Cron Jobs</div>
-        <div id="sh-crons" style="margin-bottom:14px;"></div>
-        <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;margin-bottom:6px;">Sub-Agents (24h)</div>
-        <div id="sh-subagents" style="margin-bottom:14px;"></div>
-        <div id="delegation-chains-panel" style="margin-bottom:14px;"></div>
-        <div id="sh-heartbeat-wrap" style="display:none;"><div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;margin-bottom:6px;">Heartbeat</div>
-        <div id="sh-heartbeat" style="margin-bottom:14px;"></div></div>
-        <div id="sh-sandbox-wrap" style="display:none;"><div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;margin-bottom:6px;">🔒 Sandbox</div>
-        <div id="sh-sandbox" style="margin-bottom:14px;"></div></div>
-        <div id="sh-inference-wrap" style="display:none;"><div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;margin-bottom:6px;">🤖 Inference Provider</div>
-        <div id="sh-inference" style="margin-bottom:14px;"></div></div>
-        <div id="sh-security-wrap" style="display:none;"><div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;margin-bottom:6px;">🛡️ Security Posture</div>
-        <div id="sh-security" style="margin-bottom:14px;"></div></div>
-        <div id="sh-reliability-wrap" style="display:none;"><div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;margin-bottom:6px;">📊 Agent Reliability</div>
-        <div id="sh-reliability" style="margin-bottom:14px;"></div></div>
-        <div id="sh-mcp-wrap" style="display:none;"><div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;margin-bottom:6px;">🔌 MCP Tool Activity</div>
-        <div id="sh-mcp" style="margin-bottom:14px;"></div></div>
-        <!-- 🔍 Diagnostics Panel (GH#28) -->
-        <div id="sh-diagnostics-wrap">
-          <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:4px 0;" onclick="var b=document.getElementById(\'sh-diagnostics-body\');b.style.display=b.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'.diag-chevron\').textContent=b.style.display===\'none\'?\'▶\':\'▼\';">
-            <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);font-weight:600;">🔍 Configuration Diagnostics</div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <button id="sh-diagnostics-copy" onclick="event.stopPropagation();copyDiagnostics();" style="font-size:10px;padding:2px 8px;background:var(--bg-secondary);border:1px solid var(--border-secondary);border-radius:4px;color:var(--text-muted);cursor:pointer;">📋 Copy</button>
-              <span class="diag-chevron" style="font-size:10px;color:var(--text-muted);">▼</span>
-            </div>
-          </div>
-          <div id="sh-diagnostics-body" style="margin-bottom:14px;">
-            <div id="sh-diagnostics" style="font-family:\'JetBrains Mono\',monospace;font-size:12px;background:var(--bg-primary);border:1px solid var(--border-secondary);border-radius:6px;padding:10px 12px;line-height:1.9;">
-              <div style="color:var(--text-muted);">Loading diagnostics...</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- DIVIDER -->
-    <div class="overview-divider"></div>
-
-    <!-- RIGHT: Active Tasks + Brain stacked -->
-    <div class="overview-tasks-pane">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span style="font-size:15px;font-weight:700;color:var(--text-primary);">🐝 Active Tasks</span>
-          <span id="overview-tasks-count-badge" style="font-size:11px;color:var(--text-muted);"></span>
-        </div>
-        <span style="font-size:10px;color:var(--text-faint);letter-spacing:0.5px;">⟳ 30s</span>
-      </div>
-      <div class="tasks-panel-scroll" id="overview-tasks-list">
-        <div style="text-align:center;padding:32px;color:var(--text-muted);">
-          <div style="font-size:28px;margin-bottom:8px;" class="tasks-empty-icon">🐝</div>
-          <div style="font-size:13px;">Loading tasks...</div>
-        </div>
-      </div>
-      <!-- 🧠 Brain Panel: Main Agent Activity (below Active Tasks) -->
-      <div id="main-activity-panel" style="background:linear-gradient(180deg, var(--bg-secondary) 0%, #12121a 100%);border:1px solid var(--border-primary);border-radius:12px;padding:10px 14px 8px;min-height:80px;margin-top:14px;display:flex;flex-direction:column;overflow:hidden;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-          <div style="display:flex;align-items:center;gap:6px;">
-            <span id="main-activity-dot" style="width:8px;height:8px;border-radius:50%;background:#888;display:inline-block;"></span>
-            <span style="font-size:13px;font-weight:700;color:var(--text-primary);">🧠 <span id="main-activity-model">Claude Opus</span></span>
-            <span id="main-activity-status" style="font-size:10px;color:var(--text-muted);">
-              <span id="main-activity-label">...</span>
-            </span>
-          </div>
-        </div>
-        <div id="main-activity-list" style="overflow-y:auto;flex:1;font-size:11px;font-family:'JetBrains Mono','Fira Code',monospace;line-height:1.6;">
-          <div style="text-align:center;padding:8px;color:var(--text-muted);font-size:11px;">Waiting for activity...</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Hidden elements referenced by existing JS -->
-  <div style="display:none;">
-    <span id="tokens-peak">--</span>
-    <span id="subagents-count">--</span>
-    <span id="subagents-status">--</span>
-    <span id="subagents-preview"></span>
-    <span id="tools-active">--</span>
-    <span id="tools-recent">--</span>
-    <div id="tools-sparklines"><div class="tool-spark"><span>--</span></div><div class="tool-spark"><span>--</span></div><div class="tool-spark"><span>--</span></div></div>
-    <div id="active-tasks-grid"></div>
-    <div id="activity-stream"></div>
-  </div>
-
-  <!-- old system health removed, now inside tasks pane -->
-
-  <!-- ❤️ Heartbeat Liveness Panel (#686) -->
-  <div id="heartbeat-panel" style="margin-top:16px;background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:10px;padding:14px 18px;box-shadow:var(--card-shadow);">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-      <span style="font-size:14px;font-weight:700;color:var(--text-primary);">&#x2764;&#xfe0f; Heartbeat</span>
-      <span id="hb-status-badge" style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:rgba(107,114,128,0.2);color:var(--text-muted);">...</span>
-    </div>
-    <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
-      <!-- Pulse indicator -->
-      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:48px;">
-        <div id="hb-pulse-dot" style="width:20px;height:20px;border-radius:50%;background:#6b7280;animation:none;"></div>
-        <span id="hb-pulse-label" style="font-size:10px;color:var(--text-muted);">no data</span>
-      </div>
-      <!-- Stats -->
-      <div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:200px;">
-        <div style="font-size:12px;color:var(--text-primary);">Last beat: <span id="hb-last-beat" style="font-weight:600;color:var(--text-success);">--</span></div>
-        <div style="font-size:12px;color:var(--text-primary);">Cadence (24h): <span id="hb-cadence" style="font-weight:600;">-- / --</span> expected</div>
-        <div style="font-size:12px;color:var(--text-primary);">Idle replies: <span id="hb-ok-ratio" style="font-weight:600;color:var(--text-success);">--%</span> &middot; Action taken: <span id="hb-action-ratio" style="font-weight:600;">--%</span></div>
-      </div>
-      <!-- Recent beats sparkline -->
-      <div style="display:flex;flex-direction:column;gap:4px;align-items:center;">
-        <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px;">Last 10 beats</div>
-        <div id="hb-sparkline" style="display:flex;align-items:center;gap:4px;height:20px;">
-          <span style="font-size:11px;color:var(--text-muted);">--</span>
-        </div>
-      </div>
-    </div>
-  </div>
-  <style>
-    @keyframes hb-pulse-healthy { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.6;transform:scale(1.15)} }
-    @keyframes hb-pulse-drifting { 0%,100%{opacity:1} 50%{opacity:.4} }
-    @keyframes hb-pulse-missed { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(239,68,68,.4)} 70%{opacity:.8;box-shadow:0 0 0 8px rgba(239,68,68,0)} }
-  </style>
-</div>
-
-<!-- USAGE -->
-<div class="page" id="page-usage">
-  <div class="refresh-bar">
-    <button class="refresh-btn" onclick="loadUsage()">↻ Refresh</button>
-    <button class="refresh-btn" onclick="exportUsageData()" style="margin-left: 8px;">📥 Export CSV</button>
-  </div>
-  
-  <!-- Cost Warnings -->
-  <div id="cost-warnings" style="display:none; margin-bottom: 16px;"></div>
-
-
-  <!-- One-time banner: token attribution upgrade announcement (issue #1430) -->
-  <!-- Gated on /api/install-age so fresh installs (post 0.12.230) never see -->
-  <!-- a fix-announcement for a bug they never experienced. Mirrors the -->
-  <!-- maybeShowBrainRestorationToast() pattern from PR #1467. -->
-  <div id="tokens-fix-banner" style="display:none;margin-bottom:16px;padding:10px 14px;background:#1a3a2a;border:1px solid #2a5a3a;border-radius:8px;font-size:13px;color:#60ff80;align-items:center;justify-content:space-between;">
-    <span>&#128200; Token attribution upgraded. Your dashboard now tracks cache reads and writes for the full picture. <a href="https://github.com/vivekchand/clawmetry/issues/1394" target="_blank" rel="noopener" style="color:#60ff80;text-decoration:underline;">See issue #1394</a></span>
-    <button onclick="document.getElementById('tokens-fix-banner').style.display='none';localStorage.setItem('clawmetry_tokens_attribution_banner_shown_v1','1');" style="background:transparent;border:none;cursor:pointer;font-size:16px;color:#60ff80;padding:0 0 0 12px;">&times;</button>
-  </div>
-  <script>
-  (function(){
-    // Cutoff epoch: 2026-05-15 00:00 UTC, day 0.12.230 shipped.
-    var TOKENS_CUTOFF_EPOCH = 1778803200;
-    var FLAG = 'clawmetry_tokens_attribution_banner_shown_v1';
-    try {
-      if (typeof localStorage !== 'undefined' && localStorage.getItem(FLAG) === '1') return;
-    } catch (_e) { return; }
-    fetch('/api/install-age').then(function(r){ return r.json(); }).then(function(d){
-      try {
-        // No config (fresh install with no daemon) OR ctime newer than cutoff:
-        // never saw the buggy state, skip the banner entirely.
-        if (!d || !d.exists || !d.ctime) return;
-        if (d.ctime >= TOKENS_CUTOFF_EPOCH) return;
-        var b = document.getElementById('tokens-fix-banner');
-        if (b) b.style.display = 'flex';
-      } catch (_inner) {}
-    }).catch(function(){ /* fail closed: never show on endpoint error */ });
-  })();
-  </script>
-
-  <!-- Main Usage Stats -->
-  <div class="grid">
-    <div class="card">
-      <div class="card-title"><span class="icon">📊</span> Today</div>
-      <div class="card-value" id="usage-today">--</div>
-      <div class="card-sub" id="usage-today-cost"></div>
-    </div>
-    <div class="card">
-      <div class="card-title"><span class="icon">📅</span> This Week</div>
-      <div class="card-value" id="usage-week">--</div>
-      <div class="card-sub" id="usage-week-cost"></div>
-    </div>
-    <div class="card">
-      <div class="card-title"><span class="icon">📆</span> This Month</div>
-      <div class="card-value" id="usage-month">--</div>
-      <div class="card-sub" id="usage-month-cost"></div>
-    </div>
-    <div class="card" id="trend-card" style="display:none;">
-      <div class="card-title"><span class="icon">📈</span> Trend</div>
-      <div class="card-value" id="trend-direction">--</div>
-      <div class="card-sub" id="trend-prediction"></div>
-    </div>
-  </div>
-  <div class="section-title">📊 Token Usage (14 days)</div>
-  <div class="card">
-    <div class="usage-chart" id="usage-chart">Loading...</div>
-  </div>
-  <div class="section-title">💰 Cost Breakdown <span id="usage-cost-info-icon" class="tooltip-info-icon" style="display:none;">i</span></div>
-  <div class="card"><table class="usage-table" id="usage-cost-table"><tbody><tr><td colspan="3" style="color:#666;">Loading...</td></tr></tbody></table></div>
-  <div id="otel-extra-sections" style="display:none;">
-    <div class="grid" style="margin-top:16px;">
-      <div class="card">
-        <div class="card-title"><span class="icon">⏱️</span> Avg Run Duration</div>
-        <div class="card-value" id="usage-avg-run">--</div>
-        <div class="card-sub">from OTLP openclaw.run.duration_ms</div>
-      </div>
-      <div class="card">
-        <div class="card-title"><span class="icon">💬</span> Messages Processed</div>
-        <div class="card-value" id="usage-msg-count">--</div>
-        <div class="card-sub">from OTLP openclaw.message.processed</div>
-      </div>
-    </div>
-    <div class="section-title">🤖 Model Breakdown</div>
-    <div class="card"><table class="usage-table" id="usage-model-table"><tbody><tr><td colspan="2" style="color:#666;">No model data</td></tr></tbody></table></div>
-    <div style="margin-top:12px;padding:8px 12px;background:#1a3a2a;border:1px solid #2a5a3a;border-radius:8px;font-size:12px;color:#60ff80;">📡 Data source: OpenTelemetry OTLP - real-time metrics from OpenClaw</div>
-  </div>
-  <!-- Cost Comparison Panel (GH#554) -->
-  <div class="section-title" id="cost-comparison-section" style="display:flex;align-items:center;">💱 Cost Comparison <span style="font-size:11px;font-weight:400;color:var(--text-muted);margin-left:8px;">what same workload costs elsewhere · 30 days</span></div>
-  <div class="card" id="cost-comparison-card" style="display:none;">
-    <div id="cost-comparison-content" style="min-height:60px;color:var(--text-muted);">Loading...</div>
-  </div>
-  <!-- Prompt Cache Analytics (GH #979) -->
-  <div class="section-title" id="cache-perf-title" style="display:none;">⚡ Prompt Cache <span style="font-size:11px;font-weight:400;color:var(--text-muted);margin-left:8px;">hit rate · savings · per model · 14 days</span></div>
-  <div class="card" id="cache-perf-card" style="display:none;">
-    <div id="cache-perf-content" style="min-height:48px;color:var(--text-muted);"></div>
-  </div>
-  <!-- Cost Forecast (issue #1413) -->
-  <div class="section-title" id="cost-forecast-title" style="display:none;">📈 Cost Forecast <span style="font-size:11px;font-weight:400;color:var(--text-muted);margin-left:8px;">projected month-end · based on last 7 days</span></div>
-  <div class="card" id="cost-forecast-card" style="display:none;">
-    <div id="cost-forecast-content" style="min-height:48px;color:var(--text-muted);"></div>
-  </div>
-    <div class="section-title">🔮 Trace Clusters <span style="font-size:11px;font-weight:400;color:var(--text-muted);margin-left:8px;">auto-group sessions by behavior pattern</span></div>
-  <div class="card">
-    <div id="trace-clusters-content" style="min-height:60px;color:var(--text-muted);">Loading...</div>
-  </div>
-  <div class="section-title" style="display:flex;align-items:center;">📅 Activity Heatmap <span style="font-size:11px;font-weight:400;color:var(--text-muted);margin-left:8px;">hourly usage intensity</span>
-    <span style="margin-left:auto;display:flex;gap:6px;">
-      <button id="heatmap-btn-7d" class="time-btn active" onclick="loadHeatmap(7)" style="font-size:11px;padding:2px 8px;">7d</button>
-      <button id="heatmap-btn-30d" class="time-btn" onclick="loadHeatmap(30)" style="font-size:11px;padding:2px 8px;">30d</button>
-    </span>
-  </div>
-  <div class="card">
-    <div class="heatmap-wrap"><div id="heatmap-grid" class="heatmap-grid">Loading...</div></div>
-    <div id="heatmap-legend" class="heatmap-legend"></div>
-  </div>
-</div>
-
-<!-- CRONS -->
-<div class="page" id="page-crons">
-  <div class="refresh-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-    <button class="refresh-btn" onclick="loadCrons()">&#x21bb; Refresh</button>
-    <button class="refresh-btn cron-action-btn" onclick="cronCreateNew()" style="background:#6366f1;color:#fff;border-color:#6366f1;display:none;">+ New Job</button>
-    <button class="refresh-btn cron-action-btn" id="cron-kill-all-btn" onclick="cronKillAll()" style="background:#dc2626;color:#fff;border-color:#dc2626;display:none;">&#x1F6D1; Emergency Stop All</button>
-    <label class="modal-auto-refresh" style="margin-left:auto;">
-      <input type="checkbox" id="cron-auto-refresh" onchange="toggleCronAutoRefresh()" checked> Auto-refresh (30s)
-    </label>
-  </div>
-  <div id="cron-health-panel" style="margin-bottom:12px;"></div>
-  <div id="crons-multi-node" style="display:none;margin-bottom:12px;"></div>
-  <div class="cron-view-tabs" role="tablist">
-    <button class="cron-view-tab active" data-view="active" onclick="setCronView('active')">Active <span class="cron-view-count" id="crons-count-active"></span></button>
-    <button class="cron-view-tab" data-view="paused" onclick="setCronView('paused')">Paused <span class="cron-view-count" id="crons-count-paused"></span></button>
-    <button class="cron-view-tab" data-view="calendar" onclick="setCronView('calendar')">&#x1F4C5; Calendar</button>
-  </div>
-  <div class="card" id="crons-list">Loading...</div>
-  <!-- Cron Health Monitor (GH #302) -->
-  <div id="cron-health-anomaly-banner" style="display:none;margin-top:14px;padding:10px 14px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);border-radius:8px;color:#ef4444;font-size:13px;font-weight:600;">&#x26A0;&#xFE0F; Anomalies detected in cron jobs — review health table below</div>
-  <div style="margin-top:16px;">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-      <span style="font-size:14px;font-weight:700;color:var(--text-primary);">&#x1F4CA; Cron Health Monitor</span>
-      <span style="font-size:11px;color:var(--text-muted);">Click row to expand run history</span>
-    </div>
-    <div id="cron-health-table" style="overflow-x:auto;">
-      <div style="color:var(--text-muted);font-size:13px;">Loading health data...</div>
-    </div>
-  </div>
-</div>
-
-<!-- Cron Edit/Create Modal -->
-<div id="cron-edit-modal" style="display:none;position:fixed;inset:0;z-index:1500;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;backdrop-filter:blur(4px);">
-  <div style="background:var(--bg-tertiary);border:1px solid var(--border-primary);border-radius:12px;padding:24px;width:480px;max-width:90vw;box-shadow:0 8px 30px rgba(0,0,0,0.4);max-height:80vh;overflow-y:auto;margin:auto;">
-    <h3 id="cron-modal-title" style="margin:0 0 16px;color:var(--text-primary);font-size:16px;">Edit Cron Job</h3>
-    <input type="hidden" id="cron-edit-id">
-    <input type="hidden" id="cron-edit-mode" value="edit">
-    <div style="margin-bottom:12px;">
-      <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;">Name</label>
-      <input id="cron-edit-name" style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border-secondary);border-radius:8px;color:var(--text-primary);font-size:13px;box-sizing:border-box;" placeholder="my-health-check">
-    </div>
-    <div style="margin-bottom:12px;">
-      <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;">Schedule (cron expression or interval like "every 30min")</label>
-      <input id="cron-edit-schedule" style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border-secondary);border-radius:8px;color:var(--text-primary);font-size:13px;font-family:'SF Mono','Fira Code',monospace;box-sizing:border-box;" placeholder="*/30 * * * *  or  every 30min">
-    </div>
-    <div style="margin-bottom:12px;">
-      <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;">Timezone (for cron expressions)</label>
-      <input id="cron-edit-tz" style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border-secondary);border-radius:8px;color:var(--text-primary);font-size:13px;box-sizing:border-box;" placeholder="e.g. Europe/Amsterdam">
-    </div>
-    <div id="cron-edit-prompt-section" style="margin-bottom:12px;">
-      <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;">Prompt / Message</label>
-      <textarea id="cron-edit-prompt" rows="3" style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border-secondary);border-radius:8px;color:var(--text-primary);font-size:13px;box-sizing:border-box;resize:vertical;font-family:inherit;" placeholder="What should the agent do when this cron fires?"></textarea>
-    </div>
-    <div id="cron-edit-channel-section" style="margin-bottom:12px;">
-      <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;">Channel (optional)</label>
-      <input id="cron-edit-channel" style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border-secondary);border-radius:8px;color:var(--text-primary);font-size:13px;box-sizing:border-box;" placeholder="e.g. discord, telegram">
-    </div>
-    <div id="cron-edit-model-section" style="margin-bottom:12px;">
-      <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;">Model (optional)</label>
-      <input id="cron-edit-model" style="width:100%;padding:8px 12px;background:var(--bg-secondary);border:1px solid var(--border-secondary);border-radius:8px;color:var(--text-primary);font-size:13px;box-sizing:border-box;" placeholder="e.g. anthropic/claude-sonnet-4-20250514">
-    </div>
-    <div style="margin-bottom:16px;display:flex;align-items:center;gap:8px;">
-      <input type="checkbox" id="cron-edit-enabled" style="accent-color:#6366f1;" checked>
-      <label for="cron-edit-enabled" style="font-size:13px;color:var(--text-primary);">Enabled</label>
-    </div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;">
-      <button onclick="closeCronEditModal()" style="padding:8px 20px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer;background:var(--button-bg);color:var(--text-secondary);">Cancel</button>
-      <button onclick="saveCronEdit()" id="cron-save-btn" style="padding:8px 20px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer;background:#6366f1;color:#fff;">Save</button>
-    </div>
-  </div>
-</div>
-
-<!-- MEMORY -->
-<div class="page" id="page-memory">
-  <div class="refresh-bar">
-    <button class="refresh-btn" onclick="loadMemory()">↻ Refresh</button>
-  </div>
-  <div id="memory-analytics-panel" style="margin-bottom:12px"></div>
-  <div class="card" id="memory-list">Loading...</div>
-  <div class="file-viewer" id="file-viewer">
-    <div class="file-viewer-header">
-      <span class="file-viewer-title" id="file-viewer-title"></span>
-      <button class="file-viewer-close" onclick="closeFileViewer()">✕ Close</button>
-    </div>
-    <div class="file-viewer-content" id="file-viewer-content"></div>
-  </div>
-</div>
-
-<!-- TRANSCRIPTS -->
-<div class="page" id="page-transcripts">
-  <div class="refresh-bar">
-    <button class="refresh-btn" onclick="loadTranscripts()">↻ Refresh</button>
-    <button class="refresh-btn" id="transcript-back-btn" style="display:none" onclick="showTranscriptList()">← Back to list</button>
-  </div>
-  <div class="card" id="transcript-list">Loading...</div>
-  <div id="transcript-viewer" style="display:none">
-    <div class="transcript-viewer-meta" id="transcript-meta"></div>
-    <div class="chat-messages" id="transcript-messages"></div>
-  </div>
-</div>
-
-
-<!-- UPGRADE IMPACT -->
-<div class="page" id="page-version-impact">
-  <div class="refresh-bar">
-    <h2 style="font-size:16px;font-weight:700;color:var(--text-primary);margin:0;flex:1;">&#128200; Upgrade Impact</h2>
-    <button class="refresh-btn" onclick="loadVersionImpact()">&#8635; Refresh</button>
-  </div>
-  <div id="version-impact-content" style="padding:8px 0;">
-    <div style="color:var(--text-muted);font-size:13px;">Loading...</div>
-  </div>
-</div>
-
-<!-- HISTORY -->
-
-<!-- RATE LIMITS -->
-<div class="page" id="page-limits">
-  <div class="refresh-bar">
-    <h2 style="font-size:16px;font-weight:700;color:var(--text-primary);margin:0;flex:1;">&#9889; API Rate Limit Monitor</h2>
-    <button class="refresh-btn" onclick="loadRateLimits()">&#8635; Refresh</button>
-  </div>
-  <p style="font-size:12px;color:var(--text-muted);margin:0 0 14px 0;">Rolling 1-minute window utilisation per provider. Red = &ge;90%, amber = &ge;70%. Data sourced from OTLP metrics.</p>
-  <div id="rate-limits-content">
-    <div class="card" style="padding:24px;text-align:center;color:var(--text-muted);">Loading rate limit data...</div>
-  </div>
-  <div id="rate-limits-hourly" style="margin-top:16px;"></div>
-</div>
-
-<!-- FLOW -->
-<div class="page" id="page-flow">
-  <!-- Flow sub-tabs: Live | Runs (#611) -->
-  <div id="flow-subtabs" style="display:flex;gap:4px;border-bottom:1px solid var(--border-primary);margin:0 0 12px 0;padding:0;font-size:12px;">
-    <div class="flow-subtab active" data-sub="live" onclick="switchFlowSubtab('live')" style="padding:8px 16px;cursor:pointer;border-bottom:2px solid var(--accent-primary,#3b82f6);font-weight:600;color:var(--text-primary);">Live</div>
-    <div class="flow-subtab" data-sub="runs" onclick="switchFlowSubtab('runs')" style="padding:8px 16px;cursor:pointer;border-bottom:2px solid transparent;font-weight:600;color:var(--text-muted);">Runs</div>
-  </div>
-
-  <div id="flow-live-pane">
-  <div class="flow-stats">
-    <div class="flow-stat"><span class="flow-stat-label">Messages / min</span><span class="flow-stat-value" id="flow-msg-rate">0</span></div>
-    <div class="flow-stat"><span class="flow-stat-label">Actions Taken</span><span class="flow-stat-value" id="flow-event-count">0</span></div>
-    <div class="flow-stat"><span class="flow-stat-label">Active Tools</span><span class="flow-stat-value" id="flow-active-tools">&mdash;</span></div>
-    <div class="flow-stat"><span class="flow-stat-label">Tokens Used</span><span class="flow-stat-value" id="flow-tokens">&mdash;</span></div>
-  </div>
-  <div class="flow-container">
-    <svg id="flow-svg" viewBox="0 0 980 550" preserveAspectRatio="xMidYMid meet">
-      <defs>
-        <pattern id="flow-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-          <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--border-secondary)" stroke-width="0.5"/>
-        </pattern>
-        <filter id="dropShadow" x="-10%" y="-10%" width="130%" height="130%">
-          <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgba(0,0,0,0.25)" flood-opacity="0.4"/>
-        </filter>
-        <filter id="dropShadowLight" x="-10%" y="-10%" width="130%" height="130%">
-          <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="rgba(0,0,0,0.15)" flood-opacity="0.3"/>
-        </filter>
-      </defs>
-      <rect width="980" height="550" fill="var(--bg-primary)" rx="12"/>
-      <rect width="980" height="550" fill="url(#flow-grid)"/>
-
-      <!-- Human -> Channel paths -->
-      <path class="flow-path" id="path-human-tg"  d="M 60 56 C 60 70, 65 85, 75 100"/>
-      <path class="flow-path" id="path-human-sig" d="M 60 56 C 55 90, 60 140, 75 170"/>
-      <path class="flow-path" id="path-human-wa"  d="M 60 56 C 50 110, 55 200, 75 240"/>
-
-      <!-- Channel -> Gateway paths -->
-      <path class="flow-path" id="path-tg-gw"  d="M 130 120 C 150 120, 160 165, 180 170"/>
-      <path class="flow-path" id="path-sig-gw" d="M 130 190 C 150 190, 160 185, 180 183"/>
-      <path class="flow-path" id="path-wa-gw"  d="M 130 260 C 150 260, 160 200, 180 195"/>
-
-      <!-- Gateway -> Brain -->
-      <path class="flow-path" id="path-gw-brain" d="M 290 183 C 305 183, 315 175, 330 175"/>
-
-      <!-- Brain -> Tools -->
-      <path class="flow-path" id="path-brain-session" d="M 510 155 C 530 130, 545 95, 560 89"/>
-      <path class="flow-path" id="path-brain-exec"    d="M 510 160 C 530 150, 545 143, 560 139"/>
-      <path class="flow-path" id="path-brain-browser" d="M 510 175 C 530 175, 545 189, 560 189"/>
-      <path class="flow-path" id="path-brain-search"  d="M 510 185 C 530 200, 545 230, 560 239"/>
-      <path class="flow-path" id="path-brain-cron"    d="M 510 195 C 530 230, 545 275, 560 289"/>
-      <path class="flow-path" id="path-brain-tts"     d="M 510 205 C 530 260, 545 325, 560 339"/>
-      <path class="flow-path" id="path-brain-memory"  d="M 510 215 C 530 290, 545 370, 560 389"/>
-
-      <!-- Infrastructure paths (dashed) -->
-      <path class="flow-path flow-path-infra" id="path-gw-network"    d="M 235 205 C 235 350, 500 400, 590 450"/>
-      <path class="flow-path flow-path-infra" id="path-brain-runtime" d="M 380 220 C 300 350, 150 400, 95 450"/>
-      <path class="flow-path flow-path-infra" id="path-brain-machine" d="M 420 220 C 380 350, 300 400, 260 450"/>
-      <path class="flow-path flow-path-infra" id="path-memory-storage" d="M 615 408 C 550 420, 470 435, 425 450"/>
-
-      <!-- Human Origin -->
-      <g class="flow-node flow-node-human" id="node-human">
-        <circle cx="60" cy="30" r="22" fill="#7c3aed" stroke="#6a2ec0" stroke-width="2" filter="url(#dropShadow)"/>
-        <circle cx="60" cy="24" r="5" fill="#ffffff" opacity="0.6"/>
-        <path d="M 50 38 Q 50 45 60 45 Q 70 45 70 38" fill="#ffffff" opacity="0.4"/>
-        <text x="60" y="68" style="font-size:13px;fill:#7c3aed;font-weight:800;text-anchor:middle;" id="flow-human-name">You</text>
-      </g>
-
-      <!-- Channel Nodes -->
-      <g class="flow-node flow-node-channel" id="node-tui" style="display:none;">
-        <rect x="20" y="100" width="110" height="40" rx="10" ry="10" fill="#1f2937" stroke="#374151" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="125" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">⌨️ TUI</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-telegram">
-        <rect x="20" y="100" width="110" height="40" rx="10" ry="10" fill="#2196F3" stroke="#1565C0" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="125" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">📱 TG</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-signal">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#2E8B7A" stroke="#1B6B5A" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">📡 Signal</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-imessage" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#34C759" stroke="#248A3D" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">💬 iMessage</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-whatsapp">
-        <rect x="20" y="240" width="110" height="40" rx="10" ry="10" fill="#43A047" stroke="#2E7D32" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="265" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">💬 WA</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-discord" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#5865F2" stroke="#4752C4" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">🎮 Discord</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-slack" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#4A154B" stroke="#350e36" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">💼 Slack</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-irc" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#6B7280" stroke="#4B5563" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;"># IRC</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-webchat" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#0EA5E9" stroke="#0369A1" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">🌐 WebChat</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-googlechat" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#1A73E8" stroke="#1557B0" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">💬 GChat</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-bluebubbles" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#1C6EF3" stroke="#1558C0" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">🍎 BB</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-msteams" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#6264A7" stroke="#464775" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">👔 Teams</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-matrix" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#0DBD8B" stroke="#0A9E74" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">[M] Matrix</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-mattermost" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#0058CC" stroke="#0047A3" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">⚓ MM</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-line" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#00B900" stroke="#009900" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">💚 LINE</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-nostr" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#8B5CF6" stroke="#6D28D9" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">⚡ Nostr</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-twitch" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#9146FF" stroke="#772CE8" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">🎮 Twitch</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-feishu" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#3370FF" stroke="#2050CC" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">🌸 Feishu</text>
-      </g>
-      <g class="flow-node flow-node-channel" id="node-zalo" style="display:none;">
-        <rect x="20" y="170" width="110" height="40" rx="10" ry="10" fill="#0068FF" stroke="#0050CC" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="75" y="195" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">💬 Zalo</text>
-      </g>
-
-      <!-- Gateway -->
-      <g class="flow-node flow-node-gateway" id="node-gateway">
-        <rect x="180" y="160" width="110" height="45" rx="10" ry="10" fill="#37474F" stroke="#263238" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="235" y="188" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">🔀 Gateway</text>
-      </g>
-
-      <!-- Brain -->
-      <g class="flow-node flow-node-brain brain-group" id="node-brain">
-        <rect x="330" y="130" width="180" height="90" rx="12" ry="12" fill="#C62828" stroke="#B71C1C" stroke-width="3" filter="url(#dropShadow)"/>
-        <text x="420" y="162" style="font-size:24px;text-anchor:middle;">&#x1F9E0;</text>
-        <text x="420" y="186" style="font-size:18px;font-weight:800;fill:#FFD54F;text-anchor:middle;" id="brain-model-label">AI Model</text>
-        <text x="420" y="203" style="font-size:10px;fill:#c7d2fe;text-anchor:middle;" id="brain-model-text">unknown</text>
-        <text x="420" y="214" style="font-size:8px;fill:#a5b4fc;text-anchor:middle;" id="brain-billing-text">Auth: unknown</text>
-        <circle cx="420" cy="225" r="4" fill="#FF8A65">
-          <animate attributeName="r" values="3;5;3" dur="1.1s" repeatCount="indefinite"/>
-          <animate attributeName="opacity" values="0.5;1;0.5" dur="1.1s" repeatCount="indefinite"/>
-        </circle>
-      </g>
-
-      <!-- Tool Nodes -->
-      <g class="flow-node flow-node-session" id="node-session">
-        <rect x="560" y="70" width="110" height="38" rx="10" ry="10" fill="#1565C0" stroke="#0D47A1" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="615" y="94" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">📋 Sessions</text>
-        <circle class="tool-indicator" id="ind-session" cx="665" cy="78" r="5" fill="#42A5F5"/>
-      </g>
-      <g class="flow-node flow-node-tool" id="node-exec">
-        <rect x="560" y="120" width="110" height="38" rx="10" ry="10" fill="#E65100" stroke="#BF360C" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="615" y="144" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">⚡ Exec</text>
-        <circle class="tool-indicator" id="ind-exec" cx="665" cy="128" r="5" fill="#FF6E40"/>
-      </g>
-      <g class="flow-node flow-node-tool" id="node-browser">
-        <rect x="560" y="170" width="110" height="38" rx="10" ry="10" fill="#6A1B9A" stroke="#4A148C" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="615" y="194" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">🌐 Web</text>
-        <circle class="tool-indicator" id="ind-browser" cx="665" cy="178" r="5" fill="#CE93D8"/>
-      </g>
-      <g class="flow-node flow-node-tool" id="node-search">
-        <rect x="560" y="220" width="110" height="38" rx="10" ry="10" fill="#00695C" stroke="#004D40" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="615" y="244" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">&#x1F50D; Search</text>
-        <circle class="tool-indicator" id="ind-search" cx="665" cy="228" r="5" fill="#4DB6AC"/>
-      </g>
-      <g class="flow-node flow-node-tool" id="node-cron">
-        <rect x="560" y="270" width="110" height="38" rx="10" ry="10" fill="#546E7A" stroke="#37474F" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="615" y="294" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">📅 Cron</text>
-        <circle class="tool-indicator" id="ind-cron" cx="665" cy="278" r="5" fill="#90A4AE"/>
-      </g>
-      <g class="flow-node flow-node-tool" id="node-tts">
-        <rect x="560" y="320" width="110" height="38" rx="10" ry="10" fill="#F9A825" stroke="#F57F17" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="615" y="344" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">&#x1F5E3;&#xFE0F; TTS</text>
-        <circle class="tool-indicator" id="ind-tts" cx="665" cy="328" r="5" fill="#FFF176"/>
-      </g>
-      <g class="flow-node flow-node-tool" id="node-memory">
-        <rect x="560" y="370" width="110" height="38" rx="10" ry="10" fill="#283593" stroke="#1A237E" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="615" y="394" style="font-size:13px;font-weight:700;fill:#ffffff;text-anchor:middle;">&#x1F4BE; Memory</text>
-        <circle class="tool-indicator" id="ind-memory" cx="665" cy="378" r="5" fill="#7986CB"/>
-      </g>
-
-      <!-- Cost Optimizer -->
-      <g class="flow-node flow-node-optimizer" id="node-cost-optimizer">
-        <rect x="680" y="370" width="145" height="44" rx="12" ry="12" fill="#2E7D32" stroke="#1B5E20" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="752" y="389" style="font-size:12px;font-weight:700;fill:#ffffff;text-anchor:middle;">
-          <tspan x="752" dy="-5">&#x1F4B0; Cost</tspan>
-          <tspan x="752" dy="13">Optimizer</tspan>
-        </text>
-        <circle class="tool-indicator" id="ind-cost-optimizer" cx="817" cy="378" r="5" fill="#66BB6A"/>
-      </g>
-
-      <!-- Automation Advisor -->
-      <g class="flow-node flow-node-advisor" id="node-automation-advisor">
-        <rect x="835" y="370" width="145" height="44" rx="12" ry="12" fill="#7B1FA2" stroke="#4A148C" stroke-width="2" filter="url(#dropShadow)"/>
-        <text x="907" y="389" style="font-size:12px;font-weight:700;fill:#ffffff;text-anchor:middle;">
-          <tspan x="907" dy="-5">&#x1F9E0; Automation</tspan>
-          <tspan x="907" dy="13">Advisor</tspan>
-        </text>
-        <circle class="tool-indicator" id="ind-automation-advisor" cx="972" cy="378" r="5" fill="#BA68C8"/>
-      </g>
-
-      <!-- Infrastructure Layer -->
-      <line class="flow-ground" x1="20" y1="440" x2="970" y2="440"/>
-      <text class="flow-ground-label" x="400" y="438" style="text-anchor:middle;font-size:10px;">I N F R A S T R U C T U R E</text>
-
-      <g class="flow-node flow-node-infra flow-node-runtime" id="node-runtime">
-        <rect x="30" y="450" width="130" height="40" rx="8" ry="8" fill="#455A64" stroke="#37474F" filter="url(#dropShadowLight)"/>
-        <text x="95" y="466" style="font-size:13px;fill:#ffffff;font-weight:700;text-anchor:middle;">&#x2699;&#xFE0F; Runtime</text>
-        <text class="infra-sub" x="95" y="480" style="fill:#B0BEC5;font-size:8px;text-anchor:middle;" id="infra-runtime-text">Node.js - Linux</text>
-      </g>
-      <g class="flow-node flow-node-infra flow-node-machine" id="node-machine">
-        <rect x="195" y="450" width="130" height="40" rx="8" ry="8" fill="#4E342E" stroke="#3E2723" filter="url(#dropShadowLight)"/>
-        <text x="260" y="466" style="font-size:13px;fill:#ffffff;font-weight:700;text-anchor:middle;">&#x1F5A5;&#xFE0F; Machine</text>
-        <text class="infra-sub" x="260" y="480" style="fill:#BCAAA4;font-size:8px;text-anchor:middle;" id="infra-machine-text">Host</text>
-      </g>
-      <g class="flow-node flow-node-infra flow-node-storage" id="node-storage">
-        <rect x="360" y="450" width="130" height="40" rx="8" ry="8" fill="#5D4037" stroke="#4E342E" filter="url(#dropShadowLight)"/>
-        <text x="425" y="466" style="font-size:13px;fill:#ffffff;font-weight:700;text-anchor:middle;">&#x1F4BF; Storage</text>
-        <text class="infra-sub" x="425" y="480" style="fill:#BCAAA4;font-size:8px;text-anchor:middle;" id="infra-storage-text">Disk</text>
-      </g>
-      <g class="flow-node flow-node-infra flow-node-network" id="node-network">
-        <rect x="525" y="450" width="130" height="40" rx="8" ry="8" fill="#004D40" stroke="#00332E" filter="url(#dropShadowLight)"/>
-        <text x="590" y="466" style="font-size:13px;fill:#ffffff;font-weight:700;text-anchor:middle;">&#x1F310; Network</text>
-        <text class="infra-sub" x="590" y="480" style="fill:#80CBC4;font-size:8px;text-anchor:middle;" id="infra-network-text">LAN</text>
-      </g>
-
-      <!-- Legend -->
-      <g transform="translate(140, 510)">
-        <rect x="0" y="0" width="700" height="28" rx="14" ry="14" fill="var(--bg-tertiary)" stroke="var(--border-primary)" stroke-width="1" opacity="0.9"/>
-        <text x="350" y="18" style="font-size:12px;font-weight:600;fill:var(--text-secondary);letter-spacing:1px;text-anchor:middle;">&#x1F4E8; Channels  &#x27A1;&#xFE0F;  🔀 Gateway  &#x27A1;&#xFE0F;  &#x1F9E0; AI Brain  &#x27A1;&#xFE0F;  &#x1F6E0;&#xFE0F; Tools</text>
-      </g>
-
-      <!-- Flow direction labels -->
-      <text class="flow-label" x="120" y="155" style="font-size:9px;">messages in</text>
-      <text class="flow-label" x="300" y="155" style="font-size:9px;">routes to AI</text>
-      <text class="flow-label" x="520" y="155" style="font-size:9px;">uses tools</text>
-    </svg>
-  </div>
-
-  <!-- Live Tool Call Stream -->
-  <div style="margin-top:12px;background:var(--bg-secondary,#111128);border:1px solid var(--border-secondary,#2a2a4a);border-radius:10px;padding:12px 16px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-      <span style="font-size:13px;font-weight:600;color:#aaa;">&#128295; Live Tool Call Stream</span>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <input id="tool-stream-filter" type="text" placeholder="Filter by tool&hellip;" oninput="applyToolStreamFilter()" style="font-size:11px;padding:3px 8px;border:1px solid var(--border-secondary,#2a2a4a);border-radius:6px;background:var(--bg-primary,#0a0a1a);color:#aaa;width:130px;outline:none;">
-        <button id="tool-stream-pause-btn" onclick="toggleToolStreamPause()" style="font-size:11px;padding:3px 10px;border:1px solid var(--border-secondary,#2a2a4a);border-radius:6px;background:var(--bg-primary,#0a0a1a);color:#aaa;cursor:pointer;">&#9646;&#9646; Pause</button>
-        <button onclick="clearToolStream()" style="font-size:11px;padding:3px 10px;border:1px solid var(--border-secondary,#2a2a4a);border-radius:6px;background:var(--bg-primary,#0a0a1a);color:#aaa;cursor:pointer;">&#10005; Clear</button>
-        <span style="font-size:10px;color:#555;" id="flow-feed-count">0 events</span>
-      </div>
-    </div>
-    <div id="flow-live-feed" style="max-height:350px;overflow-y:auto;font-family:'SF Mono',monospace;font-size:11px;line-height:1.6;color:#777;">
-      <div style="color:#555;">Waiting for activity...</div>
-    </div>
-  </div>
-  </div><!-- end flow-live-pane -->
-
-  <!-- FLOW RUNS PANE (#611) — historical runs aggregated from DuckDB events -->
-  <div id="flow-runs-pane" style="display:none;">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-      <div style="font-size:14px;font-weight:700;color:var(--text-primary);">&#128202; Flow Runs <span id="flow-runs-count" style="font-size:11px;color:var(--text-muted);font-weight:400;margin-left:6px;"></span></div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <label style="font-size:11px;color:var(--text-muted);">Limit:</label>
-        <select id="flow-runs-limit" onchange="loadFlowRuns()" style="font-size:11px;padding:3px 8px;background:var(--bg-primary,#0a0a1a);border:1px solid var(--border-secondary,#2a2a4a);border-radius:6px;color:var(--text-primary);">
-          <option value="10">10</option>
-          <option value="30" selected>30</option>
-          <option value="100">100</option>
-        </select>
-        <button onclick="loadFlowRuns()" style="font-size:11px;padding:3px 10px;border:1px solid var(--border-secondary,#2a2a4a);border-radius:6px;background:var(--bg-primary,#0a0a1a);color:var(--text-primary);cursor:pointer;">&#8635; Refresh</button>
-      </div>
-    </div>
-    <div style="background:var(--bg-secondary,#111128);border:1px solid var(--border-secondary,#2a2a4a);border-radius:10px;overflow:hidden;">
-      <table style="width:100%;border-collapse:collapse;font-size:12px;">
-        <thead>
-          <tr style="background:var(--bg-tertiary,#0d0d1f);color:var(--text-muted);text-align:left;">
-            <th style="padding:10px 14px;font-weight:600;">Session</th>
-            <th style="padding:10px 14px;font-weight:600;">Started</th>
-            <th style="padding:10px 14px;font-weight:600;text-align:right;">Duration</th>
-            <th style="padding:10px 14px;font-weight:600;">Channel</th>
-            <th style="padding:10px 14px;font-weight:600;text-align:right;">Models</th>
-            <th style="padding:10px 14px;font-weight:600;text-align:right;">Tools</th>
-            <th style="padding:10px 14px;font-weight:600;text-align:right;">Cost</th>
-            <th style="padding:10px 14px;font-weight:600;">Status</th>
-          </tr>
-        </thead>
-        <tbody id="flow-runs-tbody">
-          <tr><td colspan="8" style="padding:24px;text-align:center;color:var(--text-muted);font-size:12px;">Loading flow runs&hellip;</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div id="flow-runs-detail" style="margin-top:16px;display:none;background:var(--bg-secondary,#111128);border:1px solid var(--border-secondary,#2a2a4a);border-radius:10px;padding:14px 18px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <div id="flow-runs-detail-title" style="font-size:13px;font-weight:700;color:var(--text-primary);"></div>
-        <button onclick="hideFlowRunDetail()" style="background:transparent;border:none;color:var(--text-muted);font-size:18px;cursor:pointer;">&times;</button>
-      </div>
-      <div id="flow-runs-detail-body" style="font-size:12px;color:var(--text-muted);line-height:1.7;"></div>
-    </div>
-  </div><!-- end flow-runs-pane -->
-</div><!-- end page-flow -->
-
-<!-- BRAIN -->
-<div class="page" id="page-brain">
-  <div style="padding:12px 0 8px 0;">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <div style="display:flex;align-items:center;gap:10px;">
-        <span style="font-size:14px;font-weight:700;color:var(--text-primary);">🧠 Brain -- Unified Activity Stream</span>
-        <!-- Loop-signals badge (#1364): hidden until /api/loop-signals returns >0 rows. -->
-        <button id="brain-loops-badge" type="button" onclick="toggleLoopSignalsList()" style="display:none;background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.4);border-radius:10px;padding:2px 9px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;" title="LoopDetector signals from clawmetry/proxy.py">
-          <span id="brain-loops-badge-count">0</span> loops
-        </button>
-      </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <!-- MOAT #1364: surface OTel spans we already persist. Toggles the
-             #spans-panel below; defers fetch until first click so the
-             default Brain-tab paint stays unchanged for users with no
-             OTLP exporter wired up. -->
-        <button id="spans-toggle-btn" class="refresh-btn" onclick="toggleSpansPanel()" title="OpenTelemetry spans from local DuckDB">📐 Spans</button>
-        <button class="refresh-btn" onclick="loadBrainPage()">↻ Refresh</button>
-      </div>
-    </div>
-    <!-- Spans panel — hidden until the user clicks the toggle. Flat table
-         (Time | Name | Duration | Session | Kind), sorted newest-first
-         by the API. No charts, no tree — that's a follow-up surface. -->
-    <div id="spans-panel" style="display:none;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:12px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:11px;color:var(--text-muted);">OTel spans (newest first) — <span id="spans-count">0</span></span>
-        <button class="refresh-btn" onclick="loadSpansPanel()" style="font-size:10px;padding:2px 8px;">↻</button>
-      </div>
-      <div id="spans-table-wrap" style="max-height:400px;overflow-y:auto;">
-        <div style="color:var(--text-muted);padding:20px;font-size:12px;">Loading spans...</div>
-      </div>
-    </div>
-    <!-- Loop signals list — collapsed until the badge is clicked.
-         OSS shows a 1-row teaser; Cloud-Pro sees the full table.
-         The /api/loop-signals response carries ``capped_pro_gated`` so
-         the JS knows to render the upgrade CTA below the table. -->
-    <div id="brain-loops-panel" style="display:none;background:var(--bg-secondary);border:1px solid rgba(239,68,68,0.4);border-radius:8px;padding:10px 14px;margin-bottom:12px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:11px;font-weight:600;color:#ef4444;text-transform:uppercase;letter-spacing:1px;">Loops detected (proxy)</span>
-        <span style="font-size:10px;color:var(--text-muted);">From clawmetry proxy LoopDetector (last 60 min)</span>
-      </div>
-      <div id="brain-loops-table" style="font-size:11px;font-family:'JetBrains Mono','SF Mono',monospace;color:var(--text-secondary);"></div>
-    </div>
-    <!-- Context Window Anatomy (#566) -->
-    <div id="ctx-anatomy-wrap" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:12px;display:none;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-        <span style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Context window anatomy</span>
-        <span id="ctx-pct-label" style="font-size:11px;color:var(--text-muted);">--</span>
-      </div>
-      <div id="ctx-bar" style="display:flex;height:10px;border-radius:4px;overflow:hidden;background:var(--bg-primary);width:100%;margin-bottom:6px;"></div>
-      <div id="ctx-legend" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
-    </div>
-    <!-- Activity density chart -->
-    <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:12px;">
-      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">Activity density -- last 60 min (30s buckets)</div>
-      <canvas id="brain-density-chart" height="60" style="width:100%;display:block;"></canvas>
-    </div>
-    <div class="brain-view-toggle">
-      
-    </div>
-    <!-- Source filter chips -->
-    <div id="brain-filter-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-      <button class="brain-chip active" data-source="all" onclick="setBrainFilter('all',this)" style="padding:3px 10px;border-radius:12px;border:1px solid #a855f7;background:rgba(168,85,247,0.2);color:#a855f7;font-size:11px;cursor:pointer;font-weight:600;">All</button>
-    </div>
-    <!-- Type filter chips (separate container to prevent duplication) -->
-    <div id="brain-type-chips" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;"></div>
-    <!-- Event stream -->
-    <div id="brain-feed" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:10px 14px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span style="font-size:11px;color:var(--text-muted);">Live event stream (newest first)</span>
-        <span id="brain-new-pill" style="display:none;background:#a855f7;color:#fff;border-radius:10px;padding:1px 8px;font-size:10px;font-weight:700;cursor:pointer;" onclick="scrollBrainToTop()">↑ new events</span>
-      </div>
-      <div id="brain-stream" style="max-height:calc(100vh - 320px);overflow-y:auto;">
-        <div style="color:var(--text-muted);padding:20px">Loading...</div>
-      </div>
-    </div>
-    <div id="brain-graph-wrap" class="brain-graph-container" style="display:none;">
-      <canvas id="brain-graph-canvas"></canvas>
-    </div>
-  </div>
-</div><!-- end page-brain -->
-
-<!-- SECURITY -->
-<div class="page" id="page-security">
-  <div style="padding:12px 0 8px 0;">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <span style="font-size:14px;font-weight:700;color:var(--text-primary);">&#128737;&#65039; Security</span>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <span id="security-scan-time" style="font-size:11px;color:var(--text-muted);"></span>
-        <button class="refresh-btn" onclick="loadSecurityPage();loadSecurityPosture();">&#8635; Scan</button>
-      </div>
-    </div>
-    <!-- Security Posture Score -->
-    <div id="security-posture-panel" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:14px;">
-      <div style="display:flex;align-items:center;gap:16px;margin-bottom:12px;">
-        <div id="posture-score-badge" style="width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:#fff;background:#64748b;flex-shrink:0;">?</div>
-        <div style="flex:1;">
-          <div style="font-size:13px;font-weight:700;color:var(--text-primary);">Security Posture</div>
-          <div id="posture-score-label" style="font-size:11px;color:var(--text-muted);margin-top:2px;">Scanning configuration...</div>
-          <div style="margin-top:6px;background:var(--bg-primary);border-radius:4px;height:6px;overflow:hidden;">
-            <div id="posture-score-bar" style="height:100%;width:0%;background:#64748b;border-radius:4px;transition:width 0.5s ease;"></div>
-          </div>
-        </div>
-        <div style="display:flex;gap:12px;flex-shrink:0;">
-          <div style="text-align:center;"><div id="posture-passed" style="font-size:18px;font-weight:700;color:#22c55e;">-</div><div style="font-size:10px;color:var(--text-muted);">Passed</div></div>
-          <div style="text-align:center;"><div id="posture-warnings" style="font-size:18px;font-weight:700;color:#f59e0b;">-</div><div style="font-size:10px;color:var(--text-muted);">Warnings</div></div>
-          <div style="text-align:center;"><div id="posture-failed" style="font-size:18px;font-weight:700;color:#ef4444;">-</div><div style="font-size:10px;color:var(--text-muted);">Failed</div></div>
-        </div>
-      </div>
-      <div id="posture-checks-list" style="display:grid;gap:6px;"></div>
-    </div>
-    <!-- Threat Detection -->
-    <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:10px;">Threat Detection &amp; Anomaly Alerts</div>
-    <div id="security-summary" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;">
-      <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;">
-        <div style="font-size:24px;font-weight:700;color:#ef4444;" id="sec-critical-count">0</div>
-        <div style="font-size:11px;color:var(--text-muted);">Critical</div>
-      </div>
-      <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;">
-        <div style="font-size:24px;font-weight:700;color:#f59e0b;" id="sec-high-count">0</div>
-        <div style="font-size:11px;color:var(--text-muted);">High</div>
-      </div>
-      <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;">
-        <div style="font-size:24px;font-weight:700;color:#3b82f6;" id="sec-medium-count">0</div>
-        <div style="font-size:11px;color:var(--text-muted);">Medium</div>
-      </div>
-      <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;">
-        <div style="font-size:24px;font-weight:700;color:#22c55e;" id="sec-clean-count">0</div>
-        <div style="font-size:11px;color:var(--text-muted);">Clean Sessions</div>
-      </div>
-    </div>
-    <div id="security-filter-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
-      <button class="brain-chip active" data-severity="all" onclick="setSecurityFilter('all',this)" style="padding:3px 10px;border-radius:12px;border:1px solid #a855f7;background:rgba(168,85,247,0.2);color:#a855f7;font-size:11px;cursor:pointer;font-weight:600;">All</button>
-      <button class="brain-chip" data-severity="critical" onclick="setSecurityFilter('critical',this)" style="padding:3px 10px;border-radius:12px;border:1px solid #ef4444;background:transparent;color:#ef4444;font-size:11px;cursor:pointer;font-weight:600;">Critical</button>
-      <button class="brain-chip" data-severity="high" onclick="setSecurityFilter('high',this)" style="padding:3px 10px;border-radius:12px;border:1px solid #f59e0b;background:transparent;color:#f59e0b;font-size:11px;cursor:pointer;font-weight:600;">High</button>
-      <button class="brain-chip" data-severity="medium" onclick="setSecurityFilter('medium',this)" style="padding:3px 10px;border-radius:12px;border:1px solid #3b82f6;background:transparent;color:#3b82f6;font-size:11px;cursor:pointer;font-weight:600;">Medium</button>
-      <button class="brain-chip" data-severity="low" onclick="setSecurityFilter('low',this)" style="padding:3px 10px;border-radius:12px;border:1px solid #64748b;background:transparent;color:#64748b;font-size:11px;cursor:pointer;font-weight:600;">Low</button>
-    </div>
-    <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:10px 14px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span style="font-size:11px;color:var(--text-muted);">Threat timeline (newest first)</span>
-        <span id="sec-total-label" style="font-size:11px;color:var(--text-muted);"></span>
-      </div>
-      <div id="security-threat-list" style="max-height:600px;overflow-y:auto;">
-        <div style="color:var(--text-muted);padding:20px">Scanning...</div>
-      </div>
-    </div>
-    <div style="margin-top:14px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:10px 14px;">
-      <div style="font-size:12px;font-weight:700;color:var(--text-primary);margin-bottom:8px;cursor:pointer;" onclick="toggleSecCatalog()">&#128203; Signature Catalog <span id="sec-catalog-arrow" style="font-size:10px;">&#9654;</span></div>
-      <div id="sec-catalog" style="display:none;"></div>
-    </div>
-  </div>
-</div><!-- end page-security -->
-
-<!-- MODEL ATTRIBUTION -->
-<div class="page" id="page-models">
-  <div class="refresh-bar">
-    <button class="refresh-btn" onclick="loadModelAttribution()">&#x21bb; Refresh</button>
-  </div>
-  <div class="grid" id="model-stats-grid">
-    <div class="card">
-      <div class="card-title"><span class="icon">🤖</span> Primary Model</div>
-      <div class="card-value" id="model-primary">--</div>
-      <div class="card-sub" id="model-primary-pct"></div>
-    </div>
-    <div class="card">
-      <div class="card-title"><span class="icon">🔄</span> Model Diversity</div>
-      <div class="card-value" id="model-count">--</div>
-      <div class="card-sub">distinct models used</div>
-    </div>
-    <div class="card">
-      <div class="card-title"><span class="icon">⚡</span> Fallback Rate</div>
-      <div class="card-value" id="model-fallback-rate">--</div>
-      <div class="card-sub" id="model-fallback-detail"></div>
-    </div>
-    <div class="card">
-      <div class="card-title"><span class="icon">💬</span> Total Turns</div>
-      <div class="card-value" id="model-total-turns">--</div>
-      <div class="card-sub">assistant responses tracked</div>
-    </div>
-  </div>
-  <div class="section-title">🤖 Model Mix</div>
-  <div class="card" id="model-mix-card">
-    <div id="model-mix-chart" style="padding:8px 0;">Loading...</div>
-  </div>
-  <div class="section-title">📊 Per-Session Breakdown</div>
-  <div class="card">
-    <table class="usage-table" id="model-sessions-table" style="width:100%;">
-      <thead><tr>
-        <th style="text-align:left;padding:6px 8px;color:var(--text-secondary);font-size:12px;">Model</th>
-        <th style="text-align:right;padding:6px 8px;color:var(--text-secondary);font-size:12px;">Sessions</th>
-        <th style="text-align:right;padding:6px 8px;color:var(--text-secondary);font-size:12px;">Turns</th>
-        <th style="text-align:right;padding:6px 8px;color:var(--text-secondary);font-size:12px;">Share</th>
-      </tr></thead>
-      <tbody><tr><td colspan="4" style="color:#666;padding:8px;">Loading...</td></tr></tbody>
-    </table>
-  </div>
-  <div id="model-switches-section" style="display:none;">
-    <div class="section-title">🔀 Model Switches <span id="model-switches-count" style="font-size:13px;color:var(--text-muted);font-weight:400;"></span></div>
-    <div class="card">
-      <table class="usage-table" id="model-switches-table" style="width:100%;">
-        <thead><tr>
-          <th style="text-align:left;padding:6px 8px;color:var(--text-secondary);font-size:12px;">Session</th>
-          <th style="text-align:left;padding:6px 8px;color:var(--text-secondary);font-size:12px;">From</th>
-          <th style="text-align:left;padding:6px 8px;color:var(--text-secondary);font-size:12px;">To</th>
-        </tr></thead>
-        <tbody><tr><td colspan="3" style="color:#666;padding:8px;">Loading...</td></tr></tbody>
-      </table>
-    </div>
-  </div>
-</div><!-- end page-models -->
-
-<!-- NEMOCLAW GOVERNANCE -->
-<div class="page" id="page-nemoclaw">
-  <div style="padding:12px 0 8px 0;">
-    <!-- Header row -->
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-      <div style="display:flex;align-items:center;gap:10px;">
-        <span id="nc-status-dot" style="font-size:18px;">🟢</span>
-        <span style="font-size:14px;font-weight:700;color:#76b900;">NemoClaw</span>
-        <span id="nc-sandbox-name" style="font-size:12px;background:rgba(118,185,0,0.15);color:#76b900;border:1px solid rgba(118,185,0,0.3);border-radius:12px;padding:2px 10px;font-weight:600;"></span>
-        <span id="nc-blueprint-ver" style="font-size:12px;background:var(--bg-secondary);color:var(--text-muted);border:1px solid var(--border);border-radius:12px;padding:2px 10px;"></span>
-      </div>
-      <button class="refresh-btn" onclick="loadNemoClaw()">&#8635; Refresh</button>
-    </div>
-    <!-- Two-column info grid -->
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
-      <!-- Sandbox panel -->
-      <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:14px;">
-        <div style="font-size:11px;font-weight:700;color:#76b900;letter-spacing:1px;margin-bottom:10px;">SANDBOX</div>
-        <table style="width:100%;border-collapse:collapse;font-size:12px;">
-          <tr><td style="color:var(--text-muted);padding:3px 0;width:45%;">Status</td><td id="nc-sandbox-status" style="color:var(--text-primary);font-family:\'JetBrains Mono\',monospace;">&#8212;</td></tr>
-          <tr><td style="color:var(--text-muted);padding:3px 0;">Blueprint</td><td id="nc-blueprint-ver2" style="color:var(--text-primary);font-family:\'JetBrains Mono\',monospace;">&#8212;</td></tr>
-          <tr><td style="color:var(--text-muted);padding:3px 0;">Last action</td><td id="nc-last-action" style="color:var(--text-primary);font-family:\'JetBrains Mono\',monospace;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">&#8212;</td></tr>
-          <tr><td style="color:var(--text-muted);padding:3px 0;">Run ID</td><td id="nc-run-id" style="color:var(--text-tertiary);font-family:\'JetBrains Mono\',monospace;font-size:11px;">&#8212;</td></tr>
-        </table>
-      </div>
-      <!-- Inference panel -->
-      <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:14px;">
-        <div style="font-size:11px;font-weight:700;color:#76b900;letter-spacing:1px;margin-bottom:10px;">INFERENCE</div>
-        <table style="width:100%;border-collapse:collapse;font-size:12px;">
-          <tr><td style="color:var(--text-muted);padding:3px 0;width:45%;">Provider</td><td id="nc-provider" style="color:var(--text-primary);font-family:\'JetBrains Mono\',monospace;">&#8212;</td></tr>
-          <tr><td style="color:var(--text-muted);padding:3px 0;">Model</td><td id="nc-model" style="color:var(--text-primary);font-family:\'JetBrains Mono\',monospace;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">&#8212;</td></tr>
-          <tr><td style="color:var(--text-muted);padding:3px 0;">Endpoint</td><td id="nc-endpoint" style="color:var(--text-tertiary);font-family:\'JetBrains Mono\',monospace;font-size:11px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">&#8212;</td></tr>
-          <tr><td style="color:var(--text-muted);padding:3px 0;">Onboarded</td><td id="nc-onboarded" style="color:var(--text-tertiary);font-family:\'JetBrains Mono\',monospace;font-size:11px;">&#8212;</td></tr>
-        </table>
-      </div>
-    </div>
-    <!-- Active Policy -->
-    <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px;">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-        <span style="font-size:11px;font-weight:700;color:#76b900;letter-spacing:1px;">ACTIVE POLICY</span>
-        <span id="nc-policy-hash" style="font-size:11px;color:var(--text-muted);font-family:\'JetBrains Mono\',monospace;background:var(--bg-primary);border:1px solid var(--border-secondary);border-radius:4px;padding:1px 6px;"></span>
-        <span id="nc-drift-badge" style="font-size:11px;font-weight:600;"></span>
-      </div>
-      <!-- Drift alert -->
-      <div id="nc-drift-alert" style="display:none;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:6px;padding:10px;margin-bottom:10px;">
-        <div style="font-size:12px;font-weight:700;color:#ef4444;">&#9888;&#65039; Policy drift detected</div>
-        <div id="nc-drift-detail" style="font-size:11px;color:var(--text-muted);margin-top:4px;font-family:\'JetBrains Mono\',monospace;"></div>
-      </div>
-      <!-- Network policies table -->
-      <div id="nc-policy-table" style="font-family:\'JetBrains Mono\',\'SF Mono\',monospace;font-size:12px;line-height:1.8;">
-        <div style="color:var(--text-muted);padding:8px 0;">Loading policy...</div>
-      </div>
-    </div>
-    <!-- Applied Presets -->
-    <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px;">
-      <div style="font-size:11px;font-weight:700;color:#76b900;letter-spacing:1px;margin-bottom:10px;">APPLIED PRESETS</div>
-      <div id="nc-presets" style="display:flex;flex-wrap:wrap;gap:6px;">
-        <span style="color:var(--text-muted);font-size:12px;">None detected</span>
-      </div>
-    </div>
-    <!-- Egress Approvals Panel -->
-    <div style="background:var(--bg-secondary);border:1px solid rgba(118,185,0,0.35);border-radius:8px;padding:14px;" id="nc-approvals-panel">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span style="font-size:11px;font-weight:700;color:#76b900;letter-spacing:1px;">PENDING EGRESS APPROVALS</span>
-          <span id="nc-approvals-count" style="display:none;font-size:11px;font-weight:700;background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3);border-radius:10px;padding:1px 8px;"></span>
-        </div>
-        <button class="refresh-btn" onclick="loadNemoClawApprovals()" style="font-size:11px;">&#8635; Refresh</button>
-      </div>
-      <div id="nc-approvals-list">
-        <div style="color:var(--text-muted);font-size:12px;padding:8px 0;">Loading...</div>
-      </div>
-    </div>
-  </div>
-</div><!-- end page-nemoclaw -->
-
-<!-- SELF-CONFIG DIFF VIEWER -->
-<div class="page" id="page-selfconfig">
-  <div style="padding:12px 0 8px 0;">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-      <div style="display:flex;align-items:center;gap:10px;">
-        <span style="font-size:14px;font-weight:700;color:var(--text-primary);">Self-Configuration History</span>
-        <span style="font-size:11px;color:var(--text-muted);background:var(--bg-secondary);border:1px solid var(--border);border-radius:12px;padding:2px 10px;">agent-managed files</span>
-      </div>
-      <button class="refresh-btn" onclick="loadSelfConfig()">&#8635; Refresh</button>
-    </div>
-    <!-- Two-column layout: file list + detail pane -->
-    <div style="display:grid;grid-template-columns:220px 1fr;gap:12px;min-height:400px;">
-      <!-- File list (left) -->
-      <div id="selfconfig-file-list" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:10px;">
-        <div style="font-size:11px;font-weight:700;color:var(--text-muted);letter-spacing:1px;margin-bottom:8px;">TRACKED FILES</div>
-        <div id="selfconfig-files-inner" style="color:var(--text-muted);font-size:12px;">Loading...</div>
-      </div>
-      <!-- Detail pane (right) -->
-      <div id="selfconfig-detail-pane" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:14px;">
-        <div id="selfconfig-empty-state" style="color:var(--text-muted);font-size:13px;padding:24px 0;text-align:center;">
-          Select a file on the left to view its revision history.
-        </div>
-        <div id="selfconfig-revisions-panel" style="display:none;">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-            <div style="font-size:13px;font-weight:700;color:var(--text-primary);" id="selfconfig-filename-heading"></div>
-            <div id="selfconfig-values-badge" style="display:none;background:rgba(251,146,60,0.15);color:#fb923c;border:1px solid rgba(251,146,60,0.4);border-radius:10px;padding:2px 10px;font-size:11px;font-weight:700;">&#9888; VALUES FILE</div>
-          </div>
-          <div id="selfconfig-revisions-list" style="font-size:12px;"></div>
-        </div>
-        <div id="selfconfig-diff-panel" style="display:none;">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-            <button onclick="selfconfigBackToRevisions()" style="background:var(--bg-primary);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;color:var(--text-secondary);">&#8592; Back</button>
-            <span style="font-size:12px;font-weight:700;color:var(--text-primary);" id="selfconfig-diff-heading"></span>
-            <span id="selfconfig-diff-stats" style="font-size:11px;color:var(--text-muted);"></span>
-          </div>
-          <div id="selfconfig-diff-content" style="font-family:\'JetBrains Mono\',\'SF Mono\',monospace;font-size:12px;line-height:1.6;overflow-x:auto;"></div>
-        </div>
-      </div>
-    </div>
-    <!-- Empty state when no edits ever detected -->
-    <div id="selfconfig-no-history-msg" style="display:none;margin-top:16px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:20px;text-align:center;">
-      <div style="font-size:13px;color:var(--text-muted);">No self-configuration edits yet. ClawMetry snapshots these files and shows diffs when your agent updates them.</div>
-    </div>
-  </div>
-</div><!-- end page-selfconfig -->
-
-<!-- SUB-AGENT TREE -->
-<div class="page" id="page-subagents">
-  <div class="refresh-bar">
-    <h2 style="font-size:16px;font-weight:700;color:var(--text-primary);margin:0;flex:1;">&#129313; Sub-Agent Tree</h2>
-    <button class="refresh-btn" onclick="loadSubagents()">&#8635; Refresh</button>
-  </div>
-  <div id="subagents-list"><div style="color:var(--text-muted);font-size:13px;padding:16px;">Loading...</div></div>
-</div><!-- end page-subagents -->
-
-<div class="page" id="page-skills">
-  <div class="refresh-bar">
-    <h2 style="font-size:16px;font-weight:700;color:var(--text-primary);margin:0;flex:1;">&#127381; Skills Fidelity</h2>
-    <button class="refresh-btn" onclick="loadSkills()">&#8635; Refresh</button>
-  </div>
-  <div id="skills-summary-row" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;"></div>
-  <div id="skills-list"><div style="color:var(--text-muted);font-size:13px;padding:16px;">Loading...</div></div>
-</div><!-- end page-skills -->
-
-<!-- Issue #1615: Review tab — sample 10 random sessions per day,
-     mark correct / wrong / borderline, watch accuracy trend over time. -->
-<div class="page" id="page-review">
-  <div class="refresh-bar">
-    <h2 style="font-size:16px;font-weight:700;color:var(--text-primary);margin:0;flex:1;">&#10067; Did the agent make the right choice?</h2>
-    <button class="refresh-btn" onclick="loadReview()">&#8635; Refresh</button>
-    <button class="refresh-btn" onclick="sampleReviewNow()" title="Pick fresh sessions to review right now">Sample now</button>
-  </div>
-  <div style="display:grid;grid-template-columns:1fr 320px;gap:16px;align-items:start;">
-    <div id="review-list"><div style="color:var(--text-muted);font-size:13px;padding:16px;">Loading...</div></div>
-    <div id="review-accuracy" style="background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:8px;padding:16px;">
-      <div style="color:var(--text-muted);font-size:13px;">Loading accuracy...</div>
-    </div>
-  </div>
-</div><!-- end page-review -->
-
-
-<script>
-
-// ═══ QUICK ACTIONS ═══════════════════════════════════════════════════════════
-var _qaCurrentAction = null;
-
-function qaConfirmAction(actionKey, title, body) {
-  _qaCurrentAction = actionKey;
-  document.getElementById('qa-confirm-title').textContent = title;
-  document.getElementById('qa-confirm-body').textContent = body;
-  var overlay = document.getElementById('qa-confirm-overlay');
-  overlay.style.display = 'flex';
-  document.getElementById('qa-confirm-ok').onclick = function() {
-    qaCloseConfirm();
-    qaRunAction(actionKey);
-  };
-}
-
-function qaCloseConfirm() {
-  var overlay = document.getElementById('qa-confirm-overlay');
-  if (overlay) overlay.style.display = 'none';
-  _qaCurrentAction = null;
-}
-
-async function qaRunAction(actionKey) {
-  var banner = document.getElementById('qa-result-banner');
-  if (banner) {
-    banner.style.display = 'block';
-    banner.style.background = 'rgba(96,165,250,0.1)';
-    banner.style.borderColor = 'rgba(96,165,250,0.3)';
-    banner.style.color = '#60a5fa';
-    banner.textContent = 'Running ' + actionKey + '...';
-  }
-  try {
-    var resp = await fetch('/api/actions/run', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({action: actionKey})
-    });
-    var data = await resp.json();
-    if (banner) {
-      if (data.ok) {
-        banner.style.background = 'rgba(34,197,94,0.1)';
-        banner.style.borderColor = 'rgba(34,197,94,0.3)';
-        banner.style.color = '#22c55e';
-        banner.textContent = '✓ ' + (data.output || actionKey + ' completed') + ' (' + (data.duration_ms || 0) + 'ms)';
-      } else {
-        banner.style.background = 'rgba(239,68,68,0.1)';
-        banner.style.borderColor = 'rgba(239,68,68,0.3)';
-        banner.style.color = '#ef4444';
-        banner.textContent = '✗ ' + (data.output || data.error || 'Action failed');
-      }
-    }
-    loadQAHistory();
-  } catch(e) {
-    if (banner) {
-      banner.style.background = 'rgba(239,68,68,0.1)';
-      banner.style.borderColor = 'rgba(239,68,68,0.3)';
-      banner.style.color = '#ef4444';
-      banner.textContent = '✗ ' + e.message;
-    }
-  }
-}
-
-async function loadQAHistory() {
-  var el = document.getElementById('qa-history-list');
-  if (!el) return;
-  try {
-    var resp = await fetch('/api/actions/history');
-    var data = await resp.json();
-    var actions = data.actions || [];
-    if (!actions.length) {
-      el.textContent = 'No actions run yet.';
-      return;
-    }
-    var html = '<table style="width:100%;border-collapse:collapse;">';
-    actions.slice().reverse().forEach(function(a) {
-      var color = a.ok ? '#22c55e' : '#ef4444';
-      var label = a.ok ? '✓' : '✗';
-      html += '<tr style="border-bottom:1px solid var(--border-color);">';
-      html += '<td style="padding:6px 8px;color:' + color + ';width:24px;">' + label + '</td>';
-      html += '<td style="padding:6px 8px;color:var(--text-secondary);width:130px;font-weight:600;">' + (a.action || '') + '</td>';
-      html += '<td style="padding:6px 8px;color:var(--text-muted);">' + (a.output || '').slice(0, 120) + '</td>';
-      html += '<td style="padding:6px 8px;color:var(--text-muted);text-align:right;width:65px;">' + (a.duration_ms || 0) + 'ms</td>';
-      html += '</tr>';
-    });
-    html += '</table>';
-    el.innerHTML = html;
-  } catch(e) {
-    el.textContent = 'Could not load action history.';
-  }
-}
-// ═══ END QUICK ACTIONS ═══════════════════════════════════════════════════════
-
-// === Budget & Alert Functions ===
-function openBudgetModal() {
-  document.getElementById('budget-modal').style.display = 'flex';
-  loadBudgetConfig();
-  loadBudgetStatus();
-  loadAgentBudgets();
-}
-
-function switchBudgetTab(tab, el) {
-  document.querySelectorAll('#budget-modal-tabs .modal-tab').forEach(function(t){t.classList.remove('active');});
-  if(el) el.classList.add('active');
-  ['limits','alerts','telegram','history'].forEach(function(t){
-    var d = document.getElementById('budget-tab-'+t);
-    if(d) d.style.display = t===tab ? 'block' : 'none';
-  });
-  if(tab==='alerts') { loadAlertRules(); loadWebhookConfig(); }
-  if(tab==='telegram') loadTelegramConfig();
-  if(tab==='history') loadAlertHistory();
-}
-
-// Per-agent budgets (issue #951)
-// Issue #1168: per-agent LIMITS are free in OSS, but Telegram dispatch
-// on per-agent thresholds is a Cloud-Pro feature. Server returns
-// `pro_dispatch_enabled` on /api/budget; render an inline upsell when
-// it's false so the user knows the bar will paint red but no message
-// will reach Telegram until they upgrade.
-async function loadAgentBudgets() {
-  try {
-    var data = await fetch('/api/budget').then(function(r){return r.json();});
-    var agents = (data && data.agents) || {};
-    var proEnabled = !!(data && data.pro_dispatch_enabled);
-    var upsellHtml = '';
-    if (!proEnabled) {
-      upsellHtml = '<div style="margin-bottom:10px;padding:10px 12px;background:var(--bg-tertiary);border:1px solid var(--border-primary);border-radius:8px;font-size:12px;color:var(--text-secondary);">'
-        + '<span style="font-weight:600;color:var(--text-primary);">Limits are free.</span> '
-        + 'Telegram alerts on per-agent budgets are a Cloud Pro feature. '
-        + '<a href="https://app.clawmetry.com/upgrade" target="_blank" rel="noopener" style="color:var(--bg-accent);text-decoration:underline;font-weight:600;">Upgrade to send alerts</a>'
-        + '</div>';
-    }
-    var ids = Object.keys(agents);
-    if (ids.length === 0) {
-      document.getElementById('agent-budget-list').innerHTML = upsellHtml +
-        '<div style="padding:20px;text-align:center;color:var(--text-muted);">No per-agent overrides yet.</div>';
-      return;
-    }
-    var html = '<table style="width:100%;border-collapse:collapse;font-size:12px;">';
-    html += '<tr style="border-bottom:1px solid var(--border-primary);">'
-         + '<th style="text-align:left;padding:6px;">Agent</th>'
-         + '<th style="text-align:right;padding:6px;">Daily</th>'
-         + '<th style="text-align:right;padding:6px;">Monthly</th>'
-         + '<th style="text-align:right;padding:6px;">Spend (MTD)</th>'
-         + '<th style="text-align:right;padding:6px;">Usage</th>'
-         + '<th style="padding:6px;"></th></tr>';
-    // Fetch live status for each agent (sequential is fine — tiny N).
-    var rows = await Promise.all(ids.map(async function(aid){
-      try {
-        var s = await fetch('/api/agents/'+encodeURIComponent(aid)+'/budget').then(function(r){return r.json();});
-        return [aid, agents[aid], s];
-      } catch(e) { return [aid, agents[aid], null]; }
-    }));
-    rows.forEach(function(t){
-      var aid = t[0], ov = t[1], s = t[2] || {};
-      var pct = Math.max(s.daily_pct||0, s.monthly_pct||0);
-      var barColor = pct >= 80 ? '#dc2626' : (pct >= 50 ? '#f59e0b' : '#16a34a');
-      html += '<tr style="border-bottom:1px solid var(--border-secondary);">';
-      html += '<td style="padding:6px;font-weight:600;">' + escHtml(aid) + '</td>';
-      html += '<td style="padding:6px;text-align:right;">' + (ov.daily_limit_usd != null ? '$' + (+ov.daily_limit_usd).toFixed(2) : '<span style="color:var(--text-muted);">global</span>') + '</td>';
-      html += '<td style="padding:6px;text-align:right;">' + (ov.monthly_limit_usd != null ? '$' + (+ov.monthly_limit_usd).toFixed(2) : '<span style="color:var(--text-muted);">global</span>') + '</td>';
-      html += '<td style="padding:6px;text-align:right;">$' + (+(s.mtd_spend||0)).toFixed(2) + '</td>';
-      html += '<td style="padding:6px;text-align:right;"><div style="display:inline-block;width:80px;height:8px;background:var(--bg-tertiary);border-radius:4px;overflow:hidden;"><div style="width:'+Math.min(100,pct)+'%;height:100%;background:'+barColor+';"></div></div> <span style="font-size:11px;color:var(--text-muted);">'+Math.round(pct)+'%</span></td>';
-      html += '<td style="padding:6px;text-align:right;"><span data-agent-id="'+escHtml(aid)+'" style="cursor:pointer;color:var(--text-error);font-size:14px;" onclick="deleteAgentBudget(this.dataset.agentId)" title="Remove override">&#x1f5d1;</span></td>';
-      html += '</tr>';
-    });
-    html += '</table>';
-    document.getElementById('agent-budget-list').innerHTML = upsellHtml + html;
-  } catch(e) {
-    document.getElementById('agent-budget-list').textContent = 'Failed to load';
-  }
-}
-
-async function saveAgentBudget() {
-  var aid = (document.getElementById('agent-budget-id').value || '').trim();
-  if (!aid) {
-    document.getElementById('agent-budget-status').textContent = 'Agent ID required';
-    return;
-  }
-  var d = document.getElementById('agent-budget-daily').value;
-  var m = document.getElementById('agent-budget-monthly').value;
-  var body = {};
-  if (d !== '' && d !== null) body.daily_limit_usd = parseFloat(d);
-  if (m !== '' && m !== null) body.monthly_limit_usd = parseFloat(m);
-  try {
-    var r = await fetch('/api/agents/'+encodeURIComponent(aid)+'/budget', {
-      method:'PUT',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify(body),
-    });
-    var j = await r.json();
-    if (j && j.ok) {
-      document.getElementById('agent-budget-status').textContent = 'Saved';
-      document.getElementById('agent-budget-id').value = '';
-      document.getElementById('agent-budget-daily').value = '';
-      document.getElementById('agent-budget-monthly').value = '';
-      loadAgentBudgets();
-    } else {
-      document.getElementById('agent-budget-status').textContent = (j && j.error) || 'Save failed';
-    }
-  } catch(e) {
-    document.getElementById('agent-budget-status').textContent = 'Save failed';
-  }
-}
-
-async function deleteAgentBudget(aid) {
-  if (!aid) return;
-  await fetch('/api/agents/'+encodeURIComponent(aid)+'/budget', {method:'DELETE'});
-  loadAgentBudgets();
-}
-
-async function loadBudgetConfig() {
-  try {
-    var cfg = await fetch('/api/budget/config').then(function(r){return r.json();});
-    document.getElementById('budget-daily').value = cfg.daily_limit || 0;
-    document.getElementById('budget-weekly').value = cfg.weekly_limit || 0;
-    document.getElementById('budget-monthly').value = cfg.monthly_limit || 0;
-    document.getElementById('budget-warn-pct').value = cfg.warning_threshold_pct || 80;
-    var apEl = document.getElementById('budget-autopause');
-    if (apEl) {
-      apEl.checked = cfg.auto_pause_enabled || false;
-      // Issue #1169: auto-pause is a Cloud Pro feature; disable + upsell for Free users.
-      var proOk = !!cfg.auto_pause_pro_enabled;
-      apEl.disabled = !proOk;
-      var upsellId = 'budget-autopause-upsell';
-      var existing = document.getElementById(upsellId);
-      if (existing) existing.parentNode.removeChild(existing);
-      if (!proOk) {
-        apEl.checked = false;
-        var note = document.createElement('div');
-        note.id = upsellId;
-        note.style.cssText = 'margin-top:6px;padding:8px 10px;background:var(--bg-tertiary);border:1px solid var(--border-primary);border-radius:6px;font-size:12px;color:var(--text-secondary);';
-        note.innerHTML = '<span style="font-weight:600;color:var(--text-primary);">Auto-pause is a Cloud Pro feature.</span> '
-          + 'Budget warnings still fire here. To stop the gateway automatically at 100%, '
-          + '<a href="https://app.clawmetry.com/upgrade" target="_blank" rel="noopener" style="color:var(--bg-accent);text-decoration:underline;font-weight:600;">start a 7-day free trial</a>.';
-        if (apEl.parentNode) apEl.parentNode.appendChild(note);
-      }
-    }
-  } catch(e) {}
-}
-
-async function loadBudgetStatus() {
-  try {
-    var s = await fetch('/api/budget/status').then(function(r){return r.json();});
-    var html = '';
-    function row(label, spent, limit, pct) {
-      var color = pct > 90 ? 'var(--text-error)' : pct > 70 ? 'var(--text-warning)' : 'var(--text-success)';
-      html += '<div style="display:flex;justify-content:space-between;padding:4px 0;">';
-      html += '<span>' + label + '</span>';
-      html += '<span style="font-weight:600;color:' + color + ';">$' + spent.toFixed(2);
-      if(limit > 0) html += ' / $' + limit.toFixed(2) + ' (' + pct.toFixed(0) + '%)';
-      html += '</span></div>';
-    }
-    row('Today', s.daily_spent, s.daily_limit, s.daily_pct);
-    row('This Week', s.weekly_spent, s.weekly_limit, s.weekly_pct);
-    row('This Month', s.monthly_spent, s.monthly_limit, s.monthly_pct);
-    if(s.paused) {
-      html += '<div style="margin-top:8px;padding:8px;background:var(--bg-error);border-radius:6px;color:var(--text-error);font-weight:600;">&#9888;&#65039; Gateway PAUSED: ' + escHtml(s.paused_reason) + '</div>';
-    }
-    document.getElementById('budget-status-content').innerHTML = html;
-  } catch(e) {
-    document.getElementById('budget-status-content').textContent = 'Failed to load';
-  }
-}
-
-async function saveBudgetConfig() {
-  var data = {
-    daily_limit: parseFloat(document.getElementById('budget-daily').value) || 0,
-    weekly_limit: parseFloat(document.getElementById('budget-weekly').value) || 0,
-    monthly_limit: parseFloat(document.getElementById('budget-monthly').value) || 0,
-    warning_threshold_pct: parseInt(document.getElementById('budget-warn-pct').value) || 80,
-    auto_pause_enabled: document.getElementById('budget-autopause').checked,
-  };
-  try {
-    var resp = await fetch('/api/budget/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)}).then(function(r){return r.json();});
-    if (resp && resp.auto_pause_pro_required) {
-      // Issue #1169: server stripped auto-pause; re-render upsell.
-      loadBudgetConfig();
-    }
-  } catch(e) {}
-  loadBudgetStatus();
-}
-
-async function resumeGateway() {
-  // Issue #555: prefer the new /resume-gateway alias so the cap-banner
-  // path is unambiguous. Falls back to the legacy /resume on any error
-  // (older daemons that haven't picked up the new endpoint yet).
-  try {
-    var r = await fetch('/api/budget/resume-gateway', {method:'POST'});
-    if(!r.ok) throw new Error('resume-gateway failed');
-  } catch(e) {
-    try { await fetch('/api/budget/resume', {method:'POST'}); } catch(_) {}
-  }
-  document.getElementById('alert-banner').style.display = 'none';
-  document.getElementById('alert-resume-btn').style.display = 'none';
-  if(typeof loadBudgetStatus === 'function') loadBudgetStatus();
-}
-
-function showAddAlertForm() {
-  document.getElementById('add-alert-form').style.display = 'block';
-}
-
-async function createAlertRule() {
-  var channels = [];
-  if(document.getElementById('alert-ch-banner').checked) channels.push('banner');
-  if(document.getElementById('alert-ch-telegram').checked) channels.push('telegram');
-  var data = {
-    type: document.getElementById('alert-type').value,
-    threshold: parseFloat(document.getElementById('alert-threshold').value) || 0,
-    channels: channels,
-    cooldown_min: parseInt(document.getElementById('alert-cooldown').value) || 30,
-  };
-  await fetch('/api/alerts/rules', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
-  document.getElementById('add-alert-form').style.display = 'none';
-  loadAlertRules();
-}
-
-async function loadAlertRules() {
-  try {
-    var data = await fetch('/api/alerts/rules').then(function(r){return r.json();});
-    var rules = data.rules || [];
-    // Issue #1419: PR #1410 comms envelope — banner + per-rule "Last fired" pill.
-    var comms = (data && data._comms) || {};
-    if(rules.length === 0) {
-      document.getElementById('alert-rules-list').innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-muted);">No alert rules configured</div>';
-      return;
-    }
-    var html = '';
-    if (comms.show_alerts_comms_banner) {
-      html += '<div id="alerts-comms-banner" style="padding:12px 14px;margin-bottom:10px;background:var(--bg-secondary);border:1px solid var(--border-primary);border-left:3px solid #16a34a;border-radius:8px;font-size:13px;color:var(--text-primary);display:flex;align-items:flex-start;gap:10px;">';
-      html += '<span style="font-size:16px;line-height:1;">&#x2728;</span>';
-      html += '<div style="flex:1;">';
-      html += '<div style="font-weight:600;margin-bottom:2px;">Heads up: alert rules now fire on real OpenClaw spend.</div>';
-      html += '<div style="color:var(--text-secondary);font-size:12px;">Your previous rules should start triggering normally.';
-      if (comms.show_cloud_pro_cta) {
-        html += ' Want richer telemetry plus 90-day retention? <a href="/cloud/billing" style="color:var(--text-accent);text-decoration:underline;">Upgrade to Cloud-Pro.</a>';
-      }
-      html += '</div></div>';
-      html += '<span style="cursor:pointer;color:var(--text-muted);font-size:18px;line-height:1;" onclick="this.parentElement.style.display=\'none\';" title="Dismiss">&times;</span>';
-      html += '</div>';
-    }
-    rules.forEach(function(r) {
-      var channels = [];
-      try { channels = JSON.parse(r.channels); } catch(e) { channels = [r.channels]; }
-      html += '<div style="padding:10px;border-bottom:1px solid var(--border-secondary);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">';
-      html += '<span style="font-weight:600;">' + escHtml(r.type) + '</span>';
-      html += '<span style="color:var(--text-accent);">' + (r.type==='spike' ? r.threshold+'x' : (r.type==='token_spike' ? r.threshold.toLocaleString()+' tok/min' : '$'+r.threshold)) + '</span>';
-      html += '<span style="color:var(--text-muted);font-size:11px;">' + channels.join(', ') + '</span>';
-      html += '<span style="color:var(--text-muted);font-size:11px;">' + r.cooldown_min + 'min cooldown</span>';
-      if (r.last_fired_at) {
-        var _ago = Math.floor((Date.now()/1000 - r.last_fired_at));
-        var _label = _ago < 60 ? _ago + 's ago' : (_ago < 3600 ? Math.floor(_ago/60) + 'm ago' : (_ago < 86400 ? Math.floor(_ago/3600) + 'h ago' : Math.floor(_ago/86400) + 'd ago'));
-        html += '<span style="font-size:11px;padding:2px 6px;border-radius:10px;background:rgba(22,163,74,0.12);color:#16a34a;">Last fired: ' + _label + '</span>';
-      } else {
-        html += '<span style="font-size:11px;padding:2px 6px;border-radius:10px;background:var(--bg-tertiary);color:var(--text-muted);">Not yet fired</span>';
-      }
-      html += '<span style="margin-left:auto;cursor:pointer;color:var(--text-error);font-size:16px;" data-rule-id="'+r.id+'" onclick="deleteAlertRule(this.dataset.ruleId)" title="Delete">&#x1f5d1;</span>';
-      html += '</div>';
-    });
-    document.getElementById('alert-rules-list').innerHTML = html;
-  } catch(e) {
-    document.getElementById('alert-rules-list').textContent = 'Failed to load';
-  }
-}
-
-async function deleteAlertRule(id) {
-  await fetch('/api/alerts/rules/'+id, {method:'DELETE'});
-  loadAlertRules();
-}
-
-async function loadWebhookConfig() {
-  try {
-    var cfg = await fetch('/api/alert-channels').then(function(r){return r.json();});
-    document.getElementById('alert-webhook-url').value = cfg.webhook_url || '';
-    document.getElementById('alert-slack-url').value = cfg.slack_webhook_url || '';
-    document.getElementById('alert-discord-url').value = cfg.discord_webhook_url || '';
-    document.getElementById('alert-toggle-cost-spike').checked = cfg.cost_spike_alerts !== false;
-    document.getElementById('alert-toggle-agent-error').checked = cfg.agent_error_rate_alerts !== false;
-    document.getElementById('alert-toggle-security').checked = cfg.security_posture_changes !== false;
-    var minSevEl = document.getElementById('alert-min-severity');
-    if (minSevEl) minSevEl.value = cfg.min_severity || 'warning';
-    document.getElementById('alert-webhook-status').textContent = '';
-  } catch(e) {}
-}
-
-async function saveWebhookConfig() {
-  var status = document.getElementById('alert-webhook-status');
-  status.textContent = 'Saving...';
-  var minSevEl = document.getElementById('alert-min-severity');
-  var payload = {
-    webhook_url: document.getElementById('alert-webhook-url').value.trim(),
-    slack_webhook_url: document.getElementById('alert-slack-url').value.trim(),
-    discord_webhook_url: document.getElementById('alert-discord-url').value.trim(),
-    cost_spike_alerts: document.getElementById('alert-toggle-cost-spike').checked,
-    agent_error_rate_alerts: document.getElementById('alert-toggle-agent-error').checked,
-    security_posture_changes: document.getElementById('alert-toggle-security').checked,
-    min_severity: minSevEl ? minSevEl.value : 'warning',
-  };
-  try {
-    var r = await fetch('/api/alert-channels', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(payload)
-    });
-    if (!r.ok) throw new Error('Save failed');
-    status.style.color = 'var(--text-success)';
-    status.textContent = 'Saved';
-  } catch(e) {
-    status.style.color = 'var(--text-error)';
-    status.textContent = 'Save failed';
-  }
-}
-
-async function testWebhookConfig(target) {
-  var status = document.getElementById('alert-webhook-status');
-  status.style.color = 'var(--text-muted)';
-  status.textContent = 'Sending test...';
-  try {
-    var r = await fetch('/api/alert-channels/test', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({target: target || 'all', severity: 'warning'})
-    });
-    var data = await r.json();
-    if(data.ok) {
-      status.style.color = 'var(--text-success)';
-      status.textContent = 'Test sent to: ' + (data.sent || []).join(', ');
-    } else {
-      status.style.color = 'var(--text-error)';
-      status.textContent = data.error || 'No URL configured for ' + (target || 'all');
-    }
-  } catch(e) {
-    status.style.color = 'var(--text-error)';
-    status.textContent = 'Test failed';
-  }
-}
-
-async function loadAlertHistory() {
-  try {
-    var data = await fetch('/api/alerts/history?limit=50').then(function(r){return r.json();});
-    var alerts = data.alerts || [];
-    if(alerts.length === 0) {
-      document.getElementById('alert-history-list').innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-muted);">No alerts fired yet</div>';
-      return;
-    }
-    var html = '';
-    alerts.forEach(function(a) {
-      var ts = new Date(a.fired_at * 1000).toLocaleString();
-      var ack = a.acknowledged ? '<span style="color:var(--text-success);">&#10003;</span>' : '<span style="color:var(--text-warning);">&#x25cf;</span>';
-      html += '<div style="padding:8px;border-bottom:1px solid var(--border-secondary);font-size:12px;">';
-      html += ack + ' <span style="color:var(--text-muted);">' + ts + '</span> ';
-      html += '<span style="font-weight:600;">[' + escHtml(a.type) + ']</span> ';
-      html += escHtml(a.message);
-      html += '</div>';
-    });
-    document.getElementById('alert-history-list').innerHTML = html;
-  } catch(e) {
-    document.getElementById('alert-history-list').textContent = 'Failed to load';
-  }
-}
-
-async function checkActiveAlerts() {
-  try {
-    var data = await fetch('/api/alerts/active').then(function(r){return r.json();});
-    var alerts = data.alerts || [];
-    var banner = document.getElementById('alert-banner');
-    var msgEl = document.getElementById('alert-banner-msg');
-    var resumeBtn = document.getElementById('alert-resume-btn');
-    // Issue #555 Phase 1: when the budget cap has paused the gateway,
-    // the banner shows a fixed cap-reached message and the resume CTA
-    // regardless of whether any alert_history rows exist. Without this
-    // an empty alerts table would hide the banner even though the
-    // gateway is paused, which is the dangerous state the cap exists
-    // to surface.
-    var status = await fetch('/api/budget/status').then(function(r){return r.json();});
-    if(status && status.paused) {
-      msgEl.textContent = 'Budget cap reached, gateway paused. Tap to resume.';
-      resumeBtn.style.display = '';
-      banner.style.display = 'flex';
-      return;
-    }
-    if(alerts.length === 0) {
-      banner.style.display = 'none';
-      resumeBtn.style.display = 'none';
-      return;
-    }
-    // Show most recent alert
-    var latest = alerts[0];
-    msgEl.textContent = latest.message;
-    banner.style.display = 'flex';
-    resumeBtn.style.display = 'none';
-  } catch(e) {}
-}
-
-async function ackAllAlerts() {
-  try {
-    var data = await fetch('/api/alerts/active').then(function(r){return r.json();});
-    var alerts = data.alerts || [];
-    for(var i=0; i<alerts.length; i++) {
-      await fetch('/api/alerts/history/'+alerts[i].id+'/ack', {method:'POST'});
-    }
-    document.getElementById('alert-banner').style.display = 'none';
-  } catch(e) {}
-}
-
-// Issue #1233: sticky dismiss for the gateway-tap opt-in banner.
-function dismissGwTapBanner() {
-  try { localStorage.setItem('gw_tap_banner_dismissed', '1'); } catch(e) {}
-  var el = document.getElementById('gw-tap-banner');
-  if (el) el.style.display = 'none';
-}
-
-// Check alerts every 30s
-setInterval(checkActiveAlerts, 30000);
-setTimeout(checkActiveAlerts, 3000);
-
-// === Telegram Config Functions ===
-async function loadTelegramConfig() {
-  try {
-    var cfg = await fetch('/api/budget/config').then(function(r){return r.json();});
-    var tokenEl = document.getElementById('tg-bot-token');
-    var chatEl = document.getElementById('tg-chat-id');
-    if(cfg.telegram_bot_token) tokenEl.value = cfg.telegram_bot_token;
-    if(cfg.telegram_chat_id) chatEl.value = cfg.telegram_chat_id;
-    var statusEl = document.getElementById('tg-status');
-    if(cfg.telegram_bot_token && cfg.telegram_chat_id) {
-      statusEl.innerHTML = '<span style="color:var(--text-success);">Configured</span>';
-    } else {
-      statusEl.innerHTML = '<span style="color:var(--text-muted);">Not configured</span>';
-    }
-  } catch(e) {}
-}
-
-async function saveTelegramConfig() {
-  var token = document.getElementById('tg-bot-token').value.trim();
-  var chatId = document.getElementById('tg-chat-id').value.trim();
-  await fetch('/api/budget/config', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({telegram_bot_token: token, telegram_chat_id: chatId})
-  });
-  document.getElementById('tg-status').innerHTML = '<span style="color:var(--text-success);">Saved!</span>';
-}
-
-async function testTelegram() {
-  var statusEl = document.getElementById('tg-status');
-  statusEl.innerHTML = '<span style="color:var(--text-muted);">Sending...</span>';
-  try {
-    var r = await fetch('/api/budget/test-telegram', {method: 'POST'});
-    var data = await r.json();
-    if(data.ok) {
-      statusEl.innerHTML = '<span style="color:var(--text-success);">Test sent!</span>';
-    } else {
-      statusEl.innerHTML = '<span style="color:var(--text-error);">' + escHtml(data.error || 'Failed') + '</span>';
-    }
-  } catch(e) {
-    statusEl.innerHTML = '<span style="color:var(--text-error);">Request failed</span>';
-  }
-}
-
-// === Update Check Functions ===
-async function checkUpdateStatus() {
-  try {
-    var data = await fetch('/api/update-check/status').then(function(r){return r.json();});
-    var banner = document.getElementById('update-banner');
-    var msg = document.getElementById('update-banner-msg');
-    if (data.show_banner && banner && msg) {
-      var latest = data.latest_check && data.latest_check.latest || 'newer';
-      msg.innerHTML = 'Update available: v' + escHtml(latest) + ' is now available. You are running v' + escHtml(data.latest_check.current) + '.';
-      banner.style.display = 'flex';
-    }
-  } catch(e) {}
-}
-
-async function dismissUpdateBanner() {
-  try {
-    var data = await fetch('/api/update-check/status').then(function(r){return r.json();});
-    if (data.latest_check && data.latest_check.latest) {
-      await fetch('/api/update-check/dismiss', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({version: data.latest_check.latest})
-      });
-    }
-    var banner = document.getElementById('update-banner');
-    if (banner) banner.style.display = 'none';
-  } catch(e) {}
-}
-
-// Check for updates periodically
-setInterval(checkUpdateStatus, 3600000); // Check every hour
-setTimeout(checkUpdateStatus, 5000); // Check 5s after load
-
-function switchTab(name) {
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
-  var page = document.getElementById('page-' + name);
-  if (page) page.classList.add('active');
-  var tabs = document.querySelectorAll('.nav-tab');
-  tabs.forEach(function(t) { if (t.getAttribute('onclick') && t.getAttribute('onclick').indexOf("'" + name + "'") !== -1) t.classList.add('active'); });
-  if (!document.querySelector('.nav-tab.active') && typeof event !== 'undefined' && event && event.target) event.target.classList.add('active');
-  // Stop cron auto-refresh when leaving crons tab
-  if (name !== 'crons' && _cronAutoRefreshTimer) { clearInterval(_cronAutoRefreshTimer); _cronAutoRefreshTimer = null; }
-  if (name === 'overview') loadAll();
-  if (name === 'overview') { if (typeof _velocityPollTimer !== 'undefined' && _velocityPollTimer) clearInterval(_velocityPollTimer); if (typeof loadTokenVelocity === 'function') _velocityPollTimer = setInterval(loadTokenVelocity, 30000); }
-  if (name === 'usage') loadUsage();
-  if (name === 'skills') loadSkills();
-  if (name === 'crons') loadCrons();
-  if (name === 'memory') loadMemory();
-  if (name === 'transcripts') loadTranscripts();
-  if (name === 'version-impact') loadVersionImpact();
-
-  if (name === 'limits') loadRateLimits();
-  if (name === 'flow') initFlow();
-  if (name === 'brain') { if (typeof loadBrainPage === 'function') loadBrainPage(); loadContextAnatomy(); }
-  if (name === 'security') { loadSecurityPage(); loadSecurityPosture(); }
-  if (name === 'actions') loadQAHistory();
-  if (name === 'logs') { if (!logStream || logStream.readyState === EventSource.CLOSED) startLogStream(); loadLogs(); }
-  if (name === 'models') loadModelAttribution();
-  if (name === 'nemoclaw') { loadNemoClaw(); _startNcApprovalsAutoRefresh(); }
-  if (name !== 'nemoclaw') _stopNcApprovalsAutoRefresh();
-  if (name === 'subagents') { loadSubagents(); if (!_subagentsTimer) _subagentsTimer = setInterval(loadSubagents, 5000); }
-  if (name !== 'subagents' && _subagentsTimer) { clearInterval(_subagentsTimer); _subagentsTimer = null; }
-  if (name === 'selfconfig') loadSelfConfig();
-  if (name === 'review') loadReview();
-  if (name === 'agents') loadAgentGraph();
-}
-
-// ── Review tab (issue #1615) ─────────────────────────────────────────────
-function _reviewEscape(s) {
-  if (s == null) return '';
-  return String(s).replace(/[&<>"']/g, function(c) {
-    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-  });
-}
-function _reviewStatusLabel(s) {
-  return {
-    'pending':              'Pending',
-    'reviewed_correct':     'Correct',
-    'reviewed_wrong':       'Wrong',
-    'reviewed_borderline':  'Borderline'
-  }[s] || s;
-}
-function _reviewAccuracyHtml(data) {
-  var g = data.global || {};
-  var per = data.per_agent || [];
-  var fmtAcc = function(a, c, w) {
-    if (a == null) return '<span style="color:var(--text-muted);">Not enough reviews yet</span>';
-    var pct = Math.round(a * 100);
-    var color = pct >= 90 ? '#22c55e' : (pct >= 75 ? '#f59e0b' : '#ef4444');
-    return '<span style="color:' + color + ';font-weight:700;">' + pct + '%</span>' +
-           ' <span style="color:var(--text-muted);font-size:11px;">(' + c + '/' + (c + w) + ')</span>';
-  };
-  var html = '<h3 style="margin:0 0 12px 0;font-size:13px;color:var(--text-primary);">' +
-             (data.window_days || 30) + '-day accuracy</h3>';
-  html += '<div style="font-size:24px;margin-bottom:4px;">' +
-          fmtAcc(g.accuracy, g.correct || 0, g.wrong || 0) + '</div>';
-  html += '<div style="font-size:11px;color:var(--text-muted);margin-bottom:16px;">' +
-          'Global accuracy across all agents. Borderline reviews (' +
-          (g.borderline || 0) + ') excluded from the denominator.</div>';
-  if (per.length > 0) {
-    html += '<h4 style="margin:8px 0;font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">Per agent</h4>';
-    per.forEach(function(p) {
-      html += '<div style="padding:8px 0;border-top:1px solid var(--border-primary);font-size:12px;">' +
-              '<div style="font-weight:600;color:var(--text-primary);">' + _reviewEscape(p.agent_id) + '</div>' +
-              '<div style="color:var(--text-muted);font-size:11px;margin-top:2px;">' +
-              fmtAcc(p.accuracy, p.correct, p.wrong) +
-              '</div></div>';
-    });
-  }
-  return html;
-}
-async function loadReview() {
-  var listEl = document.getElementById('review-list');
-  var accEl = document.getElementById('review-accuracy');
-  if (!listEl || !accEl) return;
-  listEl.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:16px;">Loading...</div>';
-  try {
-    var [queue, accuracy] = await Promise.all([
-      fetch('/api/review/queue').then(function(r){return r.json();}),
-      fetch('/api/review/accuracy?window=30').then(function(r){return r.json();})
-    ]);
-    accEl.innerHTML = _reviewAccuracyHtml(accuracy);
-    var rows = queue.rows || [];
-    if (rows.length === 0) {
-      listEl.innerHTML = '<div style="background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:8px;padding:24px;text-align:center;color:var(--text-muted);font-size:13px;">' +
-        '<div style="font-size:32px;margin-bottom:8px;">&#128064;</div>' +
-        '<div style="font-weight:600;color:var(--text-primary);margin-bottom:4px;">No sessions to review.</div>' +
-        '<div>Sampling fires nightly. Click <strong>Sample now</strong> to pull yesterday\'s sessions immediately.</div>' +
-        '</div>';
-      return;
-    }
-    var html = '';
-    rows.forEach(function(r) {
-      var s = r.session_summary || {};
-      var title = s.title || r.session_id;
-      var tokens = s.total_tokens || 0;
-      var msgs = s.message_count || 0;
-      var statusBadge = r.status === 'pending' ? '' :
-        '<span style="background:var(--bg-accent);color:#fff;border-radius:4px;padding:2px 6px;font-size:10px;font-weight:600;margin-left:6px;">' +
-        _reviewStatusLabel(r.status) + '</span>';
-      var notes = r.reviewer_notes ?
-        '<div style="margin-top:6px;font-size:12px;color:var(--text-muted);font-style:italic;">' +
-        _reviewEscape(r.reviewer_notes) + '</div>' : '';
-      html += '<div data-review-sid="' + _reviewEscape(r.session_id) + '" style="background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:8px;padding:14px;margin-bottom:10px;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">' +
-          '<div style="flex:1;min-width:0;">' +
-            '<div style="font-weight:600;color:var(--text-primary);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
-              _reviewEscape(title) + statusBadge +
-            '</div>' +
-            '<div style="color:var(--text-muted);font-size:11px;margin-top:2px;">' +
-              _reviewEscape(r.agent_id) + ' &middot; ' + tokens.toLocaleString() + ' tokens &middot; ' +
-              msgs + ' msgs &middot; sampled ' + _reviewEscape((r.sampled_at || '').slice(0, 10)) +
-            '</div>' +
-            notes +
-          '</div>' +
-          '<a href="#" onclick="switchTab(\'transcripts\');return false;" style="font-size:11px;color:var(--bg-accent);text-decoration:none;white-space:nowrap;">View transcript &rarr;</a>' +
-        '</div>' +
-        '<div style="display:flex;gap:6px;margin-top:10px;align-items:center;">' +
-          '<button onclick="submitReview(\'' + _reviewEscape(r.session_id) + '\',\'reviewed_correct\')" style="background:#16a34a;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;">&#9989; Correct</button>' +
-          '<button onclick="submitReview(\'' + _reviewEscape(r.session_id) + '\',\'reviewed_wrong\')" style="background:#dc2626;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;">&#10060; Wrong</button>' +
-          '<button onclick="submitReview(\'' + _reviewEscape(r.session_id) + '\',\'reviewed_borderline\')" style="background:#f59e0b;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;">&#129300; Borderline</button>' +
-          '<input type="text" id="review-notes-' + _reviewEscape(r.session_id) + '" placeholder="Optional note..." style="flex:1;background:var(--bg-primary);border:1px solid var(--border-primary);border-radius:6px;padding:6px 10px;font-size:12px;color:var(--text-primary);" />' +
-        '</div>' +
-      '</div>';
-    });
-    listEl.innerHTML = html;
-  } catch (err) {
-    listEl.innerHTML = '<div style="color:#ef4444;font-size:13px;padding:16px;">Failed to load reviews: ' +
-                       _reviewEscape(err && err.message || err) + '</div>';
-  }
-}
-async function submitReview(sid, status) {
-  var noteEl = document.getElementById('review-notes-' + sid);
-  var notes = noteEl ? (noteEl.value || '').trim() : '';
-  try {
-    var resp = await fetch('/api/review/' + encodeURIComponent(sid), {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({status: status, notes: notes || null})
-    });
-    if (!resp.ok) {
-      var err = await resp.json().catch(function(){return {};});
-      alert('Could not save review: ' + (err.error || resp.status));
-      return;
-    }
-  } catch (err) {
-    alert('Could not save review: ' + (err && err.message || err));
-    return;
-  }
-  loadReview();
-}
-async function sampleReviewNow() {
-  try {
-    var resp = await fetch('/api/review/sample', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: '{}'
-    });
-    var data = await resp.json().catch(function(){return {};});
-    if (!resp.ok) {
-      alert('Sampler failed: ' + (data.error || resp.status));
-      return;
-    }
-  } catch (err) {
-    alert('Sampler failed: ' + (err && err.message || err));
-    return;
-  }
-  loadReview();
-}
-
-function exportUsageData() {
-  window.location.href = '/api/usage/export';
-}
-
-async function loadSkills() {
-  var summaryEl = document.getElementById('skills-summary-row');
-  var listEl = document.getElementById('skills-list');
-  if (!summaryEl || !listEl) return;
-  // /api/skills is cloud-disabled (410 Gone). Render an empty state instead
-  // of triggering a console-error-generating fetch on the cloud iframe.
-  if (window.CLOUD_MODE) {
-    listEl.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:16px;">Skills inspector is local-only. Open the dashboard on the host running OpenClaw to view installed skills.</div>';
-    summaryEl.innerHTML = '';
-    return;
-  }
-  listEl.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:16px;">Loading...</div>';
-  try {
-    var data = await fetch('/api/skills').then(function(r){return r.json();});
-    var skills = data.skills || [];
-    var summary = data.summary || {};
-    var wastePct = summary.total_header_tokens > 0
-      ? Math.round(summary.wasted_header_tokens / summary.total_header_tokens * 100) : 0;
-    summaryEl.innerHTML =
-      '<div style="background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--text-primary);">' +
-        '<strong>' + (summary.total_installed||0) + '</strong> skills installed' +
-      '</div>' +
-      '<div style="background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:8px;padding:10px 16px;font-size:13px;color:#ef4444;">' +
-        '<strong>' + (summary.dead_count||0) + '</strong> dead' +
-      '</div>' +
-      '<div style="background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:8px;padding:10px 16px;font-size:13px;color:#f59e0b;">' +
-        '<strong>' + (summary.stuck_count||0) + '</strong> stuck' +
-      '</div>' +
-      '<div style="background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--text-muted);">' +
-        '<strong>' + (summary.wasted_header_tokens||0) + '</strong> tokens wasted on dead skills (' + wastePct + '%)' +
-      '</div>';
-    if (skills.length === 0) {
-      listEl.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:16px;">No skills installed.</div>';
-      return;
-    }
-    var _statusColor = {healthy:'#22c55e', unused:'#94a3b8', dead:'#ef4444', stuck:'#f59e0b'};
-    var html = '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
-      '<thead><tr style="color:var(--text-muted);text-align:left;border-bottom:1px solid var(--border-primary);">' +
-        '<th style="padding:8px 10px;">Name</th>' +
-        '<th style="padding:8px 10px;">Description</th>' +
-        '<th style="padding:8px 10px;">Status</th>' +
-        '<th style="padding:8px 10px;text-align:right;">Header Tokens</th>' +
-        '<th style="padding:8px 10px;text-align:right;">Body Fetches (7d)</th>' +
-        '<th style="padding:8px 10px;text-align:right;">Linked Reads (7d)</th>' +
-        '<th style="padding:8px 10px;">Last Used</th>' +
-      '</tr></thead><tbody>';
-    skills.forEach(function(sk, idx) {
-      var desc = (sk.description||'').length > 60 ? sk.description.slice(0,57)+'...' : (sk.description||'—');
-      var sc = _statusColor[sk.status] || '#94a3b8';
-      var badge = '<span style="background:' + sc + '22;color:' + sc + ';border:1px solid ' + sc + '44;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:600;">' + (sk.status||'?') + '</span>';
-      var lastUsed = sk.last_used_ts ? new Date(sk.last_used_ts * 1000).toLocaleDateString() : '—';
-      var rowBg = idx % 2 === 0 ? 'var(--bg-primary)' : 'var(--bg-secondary)';
-      var detailId = 'skill-detail-' + idx;
-      html += '<tr style="background:' + rowBg + ';cursor:pointer;border-bottom:1px solid var(--border-primary);" onclick="var d=document.getElementById(\'' + detailId + '\');d.style.display=d.style.display===\'none\'?\'table-row\':\'none\'">' +
-        '<td style="padding:8px 10px;font-weight:600;color:var(--text-primary);">' + escHtml(sk.name) + '</td>' +
-        '<td style="padding:8px 10px;color:var(--text-muted);">' + escHtml(desc) + '</td>' +
-        '<td style="padding:8px 10px;">' + badge + '</td>' +
-        '<td style="padding:8px 10px;text-align:right;color:var(--text-muted);">' + (sk.header_tokens||0) + '</td>' +
-        '<td style="padding:8px 10px;text-align:right;color:var(--text-muted);">' + (sk.body_fetch_count_7d||0) + '</td>' +
-        '<td style="padding:8px 10px;text-align:right;color:var(--text-muted);">' + (sk.linked_file_read_count_7d||0) + '</td>' +
-        '<td style="padding:8px 10px;color:var(--text-muted);">' + lastUsed + '</td>' +
-      '</tr>' +
-      '<tr id="' + detailId + '" style="display:none;background:var(--bg-tertiary);">' +
-        '<td colspan="7" style="padding:12px 20px;color:var(--text-muted);font-size:12px;">' +
-          '<strong>Description:</strong> ' + escHtml(sk.description||'(none)') + '<br>' +
-          '<strong>Has body:</strong> ' + (sk.has_body?'yes':'no') + ' &nbsp;|&nbsp; ' +
-          '<strong>Has linked files:</strong> ' + (sk.has_linked_files?'yes':'no') +
-        '</td>' +
-      '</tr>';
-    });
-    html += '</tbody></table>';
-    listEl.innerHTML = html;
-  } catch(e) {
-    if (listEl) listEl.innerHTML = '<div style="color:#ef4444;font-size:13px;padding:16px;">Failed to load skills: ' + e + '</div>';
-  }
-}
-
-// ═══ SELF-CONFIG DIFF VIEWER ═════════════════════════════════════════════════
-
-var _selfconfigCurrentFile = null;
-var _selfconfigRevisions = [];
-
-async function loadSelfConfig() {
-  var inner = document.getElementById('selfconfig-files-inner');
-  if (!inner) return;
-  inner.innerHTML = '<span style="color:var(--text-muted);">Loading...</span>';
-  // Reset detail pane
-  var detailEmpty = document.getElementById('selfconfig-empty-state');
-  var detailRevs = document.getElementById('selfconfig-revisions-panel');
-  var detailDiff = document.getElementById('selfconfig-diff-panel');
-  if (detailEmpty) { detailEmpty.style.display = 'block'; }
-  if (detailRevs) { detailRevs.style.display = 'none'; }
-  if (detailDiff) { detailDiff.style.display = 'none'; }
-  try {
-    var d = await fetchJsonWithTimeout('/api/selfconfig', 5000);
-    var files = d.files || [];
-    var hasAnyRevisions = files.some(function(f) { return f.revision_count > 0; });
-    var noHistMsg = document.getElementById('selfconfig-no-history-msg');
-    if (noHistMsg) noHistMsg.style.display = hasAnyRevisions ? 'none' : 'block';
-    if (!files.length) {
-      inner.innerHTML = '<span style="color:var(--text-muted);font-size:12px;">No tracked files found.</span>';
-      return;
-    }
-    inner.innerHTML = files.map(function(f) {
-      var badge = f.is_values_file
-        ? ' <span style="background:rgba(251,146,60,0.15);color:#fb923c;border:1px solid rgba(251,146,60,0.4);border-radius:8px;padding:1px 6px;font-size:10px;font-weight:700;">VALUES</span>'
-        : '';
-      var revCount = f.revision_count > 0
-        ? ' <span style="color:var(--text-muted);font-size:10px;">(' + f.revision_count + ' rev' + (f.revision_count !== 1 ? 's' : '') + ')</span>'
-        : ' <span style="color:var(--text-muted);font-size:10px;">(no edits)</span>';
-      var existStyle = f.exists ? '' : 'opacity:0.5;';
-      return '<div onclick="loadSelfConfigHistory(\'' + f.name + '\')" style="cursor:pointer;padding:7px 8px;border-radius:6px;margin-bottom:4px;' + existStyle + 'border:1px solid transparent;transition:all 0.15s;" onmouseover="this.style.background=\'var(--bg-hover)\'" onmouseout="this.style.background=\'transparent\'">'
-        + '<div style="font-size:12px;font-weight:600;color:var(--text-primary);">' + f.name + badge + '</div>'
-        + '<div style="font-size:11px;margin-top:2px;">' + revCount + '</div>'
-        + '</div>';
-    }).join('');
-  } catch(e) {
-    inner.innerHTML = '<span style="color:var(--text-muted);font-size:12px;">Error loading files.</span>';
-  }
-}
-
-async function loadSelfConfigHistory(filename) {
-  _selfconfigCurrentFile = filename;
-  var emptyEl = document.getElementById('selfconfig-empty-state');
-  var revsPanel = document.getElementById('selfconfig-revisions-panel');
-  var diffPanel = document.getElementById('selfconfig-diff-panel');
-  if (emptyEl) emptyEl.style.display = 'none';
-  if (diffPanel) diffPanel.style.display = 'none';
-  if (revsPanel) revsPanel.style.display = 'block';
-  var headEl = document.getElementById('selfconfig-filename-heading');
-  var badgeEl = document.getElementById('selfconfig-values-badge');
-  var listEl = document.getElementById('selfconfig-revisions-list');
-  if (headEl) headEl.textContent = filename;
-  if (listEl) listEl.innerHTML = '<span style="color:var(--text-muted);">Loading...</span>';
-  try {
-    var d = await fetchJsonWithTimeout('/api/selfconfig/' + encodeURIComponent(filename), 5000);
-    if (badgeEl) badgeEl.style.display = d.is_values_file ? 'block' : 'none';
-    _selfconfigRevisions = d.revisions || [];
-    if (!_selfconfigRevisions.length) {
-      listEl.innerHTML = '<div style="color:var(--text-muted);font-size:12px;padding:8px 0;">No revisions recorded yet. Edits will appear here automatically.</div>';
-      return;
-    }
-    listEl.innerHTML = _selfconfigRevisions.map(function(rev, idx) {
-      var dt = new Date(rev.ts * 1000).toLocaleString();
-      var delta = '';
-      if (idx < _selfconfigRevisions.length - 1) {
-        var prevSize = _selfconfigRevisions[idx + 1].size;
-        var diff = rev.size - prevSize;
-        delta = diff > 0
-          ? '<span style="color:#22c55e;font-weight:600;">+' + diff + '</span>'
-          : diff < 0
-            ? '<span style="color:#ef4444;font-weight:600;">' + diff + '</span>'
-            : '<span style="color:var(--text-muted);">±0</span>';
-      } else {
-        delta = '<span style="color:var(--text-muted);font-size:10px;">initial</span>';
-      }
-      var prevTs = idx < _selfconfigRevisions.length - 1 ? _selfconfigRevisions[idx + 1].ts : null;
-      var diffBtn = prevTs !== null
-        ? '<button onclick="loadSelfConfigDiff(\'' + filename + '\',' + prevTs + ',' + rev.ts + ')" style="background:var(--bg-primary);border:1px solid var(--border);border-radius:5px;padding:2px 8px;font-size:10px;cursor:pointer;color:var(--text-secondary);margin-left:8px;">View diff</button>'
-        : '';
-      return '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:6px;margin-bottom:4px;background:var(--bg-primary);border:1px solid var(--border-secondary);">'
-        + '<div>'
-        + '<div style="font-size:12px;font-weight:600;color:var(--text-primary);">' + dt + '</div>'
-        + '<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">' + rev.size.toLocaleString() + ' bytes &nbsp; ' + delta + '</div>'
-        + '</div>'
-        + diffBtn
-        + '</div>';
-    }).join('');
-  } catch(e) {
-    if (listEl) listEl.innerHTML = '<span style="color:var(--text-muted);font-size:12px;">Error loading history.</span>';
-  }
-}
-
-async function loadSelfConfigDiff(filename, fromTs, toTs) {
-  var diffPanel = document.getElementById('selfconfig-diff-panel');
-  var revsPanel = document.getElementById('selfconfig-revisions-panel');
-  var emptyEl   = document.getElementById('selfconfig-empty-state');
-  if (emptyEl) emptyEl.style.display = 'none';
-  if (revsPanel) revsPanel.style.display = 'none';
-  if (diffPanel) diffPanel.style.display = 'block';
-  var headEl    = document.getElementById('selfconfig-diff-heading');
-  var statsEl   = document.getElementById('selfconfig-diff-stats');
-  var contentEl = document.getElementById('selfconfig-diff-content');
-  if (headEl) headEl.textContent = filename + ' diff';
-  if (contentEl) contentEl.innerHTML = '<span style="color:var(--text-muted);">Loading diff...</span>';
-  try {
-    var url = '/api/selfconfig/' + encodeURIComponent(filename) + '/diff?from=' + fromTs + '&to=' + toTs;
-    var d = await fetchJsonWithTimeout(url, 8000);
-    if (statsEl) {
-      statsEl.innerHTML = '<span style="color:#22c55e;">+' + d.added_chars + '</span> / <span style="color:#ef4444;">-' + d.removed_chars + '</span> chars'
-        + (d.truncated ? ' <span style="color:#f59e0b;">(truncated)</span>' : '');
-    }
-    var lines = d.diff_lines || [];
-    if (!lines.length) {
-      contentEl.innerHTML = '<div style="color:var(--text-muted);font-size:12px;padding:8px 0;">No changes detected between these two versions.</div>';
-      return;
-    }
-    contentEl.innerHTML = lines.map(function(line) {
-      var txt = (line.text || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-      if (line.type === 'added') {
-        return '<div style="background:rgba(34,197,94,0.12);color:#86efac;padding:1px 6px;white-space:pre;">' + txt + '</div>';
-      } else if (line.type === 'removed') {
-        return '<div style="background:rgba(239,68,68,0.12);color:#fca5a5;padding:1px 6px;white-space:pre;">' + txt + '</div>';
-      } else if (line.type === 'meta') {
-        return '<div style="color:var(--text-muted);padding:1px 6px;white-space:pre;font-size:11px;">' + txt + '</div>';
-      } else {
-        return '<div style="color:var(--text-secondary);padding:1px 6px;white-space:pre;">' + txt + '</div>';
-      }
-    }).join('');
-  } catch(e) {
-    if (contentEl) contentEl.innerHTML = '<span style="color:var(--text-muted);font-size:12px;">Error loading diff.</span>';
-  }
-}
-
-function selfconfigBackToRevisions() {
-  var diffPanel = document.getElementById('selfconfig-diff-panel');
-  var revsPanel = document.getElementById('selfconfig-revisions-panel');
-  if (diffPanel) diffPanel.style.display = 'none';
-  if (revsPanel && _selfconfigCurrentFile) {
-    revsPanel.style.display = 'block';
-  }
-}
-
-// ═════════════════════════════════════════════════════════════════════════════
-
-var _sunSVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
-var _moonSVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-
-function toggleTheme() {
-  const body = document.body;
-  const toggle = document.getElementById('theme-toggle-btn');
-  const isLight = !body.hasAttribute('data-theme') || body.getAttribute('data-theme') !== 'dark';
-  
-  if (isLight) {
-    body.setAttribute('data-theme', 'dark');
-    toggle.innerHTML = _sunSVG;
-    toggle.title = 'Switch to light theme';
-    localStorage.setItem('openclaw-theme', 'dark');
-  } else {
-    body.removeAttribute('data-theme');
-    toggle.innerHTML = _moonSVG;
-    toggle.title = 'Switch to dark theme';
-    localStorage.setItem('openclaw-theme', 'light');
-  }
-}
-
-function initTheme() {
-  const savedTheme = 'dark'; localStorage.setItem('openclaw-theme', 'dark');
-  const body = document.body;
-  const toggle = document.getElementById('theme-toggle-btn');
-  
-  if (savedTheme === 'dark') {
-    body.setAttribute('data-theme', 'dark');
-    if (toggle) { toggle.innerHTML = _sunSVG; toggle.title = 'Switch to light theme'; }
-  } else {
-    body.removeAttribute('data-theme');
-    if (toggle) { toggle.innerHTML = _moonSVG; toggle.title = 'Switch to dark theme'; }
-  }
-}
-
-// === Zoom Controls ===
-let currentZoom = 1.0;
-const MIN_ZOOM = 0.5;
-const MAX_ZOOM = 2.0;
-const ZOOM_STEP = 0.1;
-
-function initZoom() {
-  const savedZoom = localStorage.getItem('openclaw-zoom');
-  if (savedZoom) {
-    currentZoom = parseFloat(savedZoom);
-  }
-  applyZoom();
-}
-
-function applyZoom() {
-  const wrapper = document.getElementById('zoom-wrapper');
-  const levelDisplay = document.getElementById('zoom-level');
-  
-  if (wrapper) {
-    wrapper.style.transform = `scale(${currentZoom})`;
-  }
-  if (levelDisplay) {
-    levelDisplay.textContent = Math.round(currentZoom * 100) + '%';
-  }
-  
-  // Save to localStorage
-  localStorage.setItem('openclaw-zoom', currentZoom.toString());
-}
-
-function zoomIn() {
-  if (currentZoom < MAX_ZOOM) {
-    currentZoom = Math.min(MAX_ZOOM, currentZoom + ZOOM_STEP);
-    applyZoom();
-  }
-}
-
-function zoomOut() {
-  if (currentZoom > MIN_ZOOM) {
-    currentZoom = Math.max(MIN_ZOOM, currentZoom - ZOOM_STEP);
-    applyZoom();
-  }
-}
-
-function resetZoom() {
-  currentZoom = 1.0;
-  applyZoom();
-}
-
-// Keyboard shortcuts for zoom
-document.addEventListener('keydown', function(e) {
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
-    if (e.key === '=' || e.key === '+') {
-      e.preventDefault();
-      zoomIn();
-    } else if (e.key === '-') {
-      e.preventDefault();
-      zoomOut();
-    } else if (e.key === '0') {
-      e.preventDefault();
-      resetZoom();
-    }
-  }
-});
-
-function timeAgo(ms) {
-  if (!ms) return 'never';
-  var diff = Date.now() - ms;
-  if (diff < 60000) return Math.floor(diff/1000) + 's ago';
-  if (diff < 3600000) return Math.floor(diff/60000) + 'm ago';
-  if (diff < 86400000) return Math.floor(diff/3600000) + 'h ago';
-  return Math.floor(diff/86400000) + 'd ago';
-}
-
-function formatTime(ms) {
-  if (!ms) return '--';
-  return new Date(ms).toLocaleString('en-GB', {hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'});
-}
-
-async function fetchJsonWithTimeout(url, timeoutMs) {
-  var ctrl = new AbortController();
-  var to = setTimeout(function() { ctrl.abort('timeout'); }, timeoutMs);
-  try {
-    var r = await fetch(url, {signal: ctrl.signal});
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return await r.json();
-  } finally {
-    clearTimeout(to);
-  }
-}
-
-async function resolvePrimaryModelFallback() {
-  try {
-    var data = await fetchJsonWithTimeout('/api/component/brain?limit=25', 4000);
-    var model = (((data || {}).stats || {}).model || '').trim();
-    return model || 'unknown';
-  } catch (e) {
-    return 'unknown';
-  }
-}
-
-function applyBrainModelToAll(modelName) {
-  if (!modelName) return;
-  var modelText = fitFlowLabel(modelName, 20);
-  document.querySelectorAll('[id$="brain-model-text"]').forEach(function(el) {
-    el.textContent = modelText;
-  });
-  document.querySelectorAll('[id$="brain-model-label"]').forEach(function(label) {
-    var short = modelName.split('/').pop().split('-').slice(0, 2).join(' ');
-    if (!short) short = 'AI Model';
-    label.textContent = fitFlowLabel(short.charAt(0).toUpperCase() + short.slice(1), 14);
-  });
-}
-
-function fitFlowLabel(text, maxLen) {
-  var s = String(text || '').trim();
-  if (!s) return '';
-  if (s.length <= maxLen) return s;
-  return s.substring(0, Math.max(1, maxLen - 1)) + '…';
-}
-
-function applyBillingHintToFlow(billingSummary) {
-  var hint = 'Auth: ?';
-  if (billingSummary === 'likely_api_key') hint = 'Auth: API';
-  else if (billingSummary === 'likely_oauth_or_included') hint = 'Auth: OAuth';
-  else if (billingSummary === 'mixed') hint = 'Auth: mixed';
-
-  document.querySelectorAll('[id$="brain-billing-text"]').forEach(function(el) {
-    el.textContent = fitFlowLabel(hint, 14);
-  });
-}
-
-function setFlowTextAll(idSuffix, text, maxLen) {
-  var fitted = fitFlowLabel(text, maxLen);
-  document.querySelectorAll('[id$="' + idSuffix + '"]').forEach(function(el) {
-    el.textContent = fitted;
-  });
-}
-
-
-var _velocityPollTimer = null;
-
-async function loadTokenVelocity() {
-  try {
-    var d = await fetchJsonWithTimeout('/api/token-velocity', 5000);
-    var banner = document.getElementById('velocity-alert-banner');
-    var msgEl  = document.getElementById('velocity-alert-msg');
-    var listEl = document.getElementById('velocity-flagged-list');
-    if (!banner) return;
-
-    if (!d.alert || d.level === 'ok') {
-      banner.style.display = 'none';
-      return;
-    }
-
-    var vel = d.velocity_2min ? d.velocity_2min.toLocaleString() : '0';
-    var cpm = d.cost_per_min ? '$' + d.cost_per_min.toFixed(3) + '/min' : '';
-    msgEl.textContent = '\u26a0\ufe0f High token velocity \u2014 ' + vel + ' tokens/2min' + (cpm ? '  (' + cpm + ')' : '');
-
-    if (d.level === 'critical') {
-      banner.style.background = 'rgba(220,38,38,0.18)';
-      banner.style.border     = '1px solid rgba(239,68,68,0.5)';
-      banner.style.color      = '#fca5a5';
-    } else {
-      banner.style.background = 'rgba(217,119,6,0.18)';
-      banner.style.border     = '1px solid rgba(245,158,11,0.5)';
-      banner.style.color      = '#fcd34d';
-    }
-
-    // Render flagged sessions with Kill buttons
-    if (listEl && d.flagged_sessions && d.flagged_sessions.length > 0) {
-      listEl.innerHTML = d.flagged_sessions.map(function(s) {
-        var info = s.tokens_2min ? s.tokens_2min.toLocaleString() + ' tok/2min' : '';
-        if (s.tool_chain_len >= 20) info += (info ? ', ' : '') + s.tool_chain_len + ' tool chain';
-        return '<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,0.3);border-radius:6px;padding:3px 8px;font-size:11px;font-weight:400;">'
-          + '<code style="font-size:10px;color:inherit;opacity:0.8;">' + s.id + '</code>'
-          + '<span style="opacity:0.7;">' + info + '</span>'
-          + '<button onclick="killSession(\'' + s.id + '\')" style="background:#dc2626;color:#fff;border:none;border-radius:4px;padding:1px 6px;font-size:10px;cursor:pointer;font-weight:600;">Kill</button>'
-          + '</span>';
-      }).join('');
-    } else if (listEl) {
-      listEl.innerHTML = '';
-    }
-
-    banner.style.display = 'block';
-  } catch(e) {
-    console.warn('token velocity check failed', e);
-  }
-}
-
-async function loadPromptErrors() {
-  try {
-    var d = await fetchJsonWithTimeout('/api/prompt-errors', 5000);
-    var banner = document.getElementById('prompt-error-banner');
-    var msgEl  = document.getElementById('prompt-error-msg');
-    var listEl = document.getElementById('prompt-error-list');
-    if (!banner) return;
-    if (!d.errors || d.errors.length === 0) { banner.style.display = 'none'; return; }
-
-    msgEl.textContent = '⚠️ ' + d.count + ' prompt error' + (d.count === 1 ? '' : 's') + ' detected';
-
-    if (listEl) {
-      listEl.innerHTML = d.errors.slice(0, 5).map(function(e) {
-        var when = e.ts ? new Date(e.ts).toLocaleTimeString() : '';
-        var who = [e.provider, e.model].filter(Boolean).join('/') || 'unknown provider';
-        var msg = e.error ? String(e.error).slice(0, 120) : 'unknown error';
-        return '<div style="background:rgba(0,0,0,0.25);border-radius:5px;padding:4px 8px;">'
-          + (when ? '<span style="opacity:0.6;">' + when + '</span> ' : '')
-          + '<span style="opacity:0.8;">' + who + '</span>'
-          + ' — ' + msg
-          + '</div>';
-      }).join('');
-    }
-
-    banner.style.display = 'block';
-  } catch(e) { /* non-critical */ }
-}
-
-async function killSession(sessionId) {
-  if (!confirm('Stop session ' + sessionId + '?')) return;
-  try {
-    var resp = await fetch('/api/sessions/' + encodeURIComponent(sessionId) + '/stop', {method: 'POST'});
-    if (resp.ok) { alert('Session stopped.'); loadTokenVelocity(); }
-    else alert('Failed to stop session: ' + resp.status);
-  } catch(e) { alert('Error: ' + e.message); }
-}
-
-// ---------------------------------------------------------------------------
-// Autonomy Score loader (#688)
-// ---------------------------------------------------------------------------
-async function loadAutonomy() {
-  var scoreEl = document.getElementById('autonomy-score-value');
-  var badgeEl = document.getElementById('autonomy-trend-badge');
-  var gapEl   = document.getElementById('autonomy-median-gap');
-  var trendEl = document.getElementById('autonomy-trend-pct');
-  var svgEl   = document.getElementById('autonomy-sparkline');
-  var sampEl  = document.getElementById('autonomy-samples');
-  if (!scoreEl) return;
-  try {
-    var d = await fetchJsonWithTimeout('/api/autonomy', 5000);
-
-    // Score
-    if (d.score == null) {
-      scoreEl.textContent = '--';
-      if (gapEl) gapEl.textContent = 'No data yet \u2014 start using your agent to track autonomy';
-      if (badgeEl) { badgeEl.textContent = ''; badgeEl.style.background = ''; }
-      if (trendEl) trendEl.textContent = '';
-      if (sampEl) sampEl.textContent = '';
-      return;
-    }
-    scoreEl.textContent = d.score.toFixed(2);
-
-    // Median gap
-    if (gapEl && d.median_gap_seconds_7d != null) {
-      var secs = Math.round(d.median_gap_seconds_7d);
-      var hrs = Math.floor(secs / 3600);
-      var mins = Math.floor((secs % 3600) / 60);
-      var s = secs % 60;
-      var parts = [];
-      if (hrs > 0) parts.push(hrs + 'h');
-      if (mins > 0) parts.push(mins + 'm');
-      parts.push(s + 's');
-      gapEl.textContent = 'Median time between nudges: ' + parts.join(' ');
-    } else if (gapEl) {
-      gapEl.textContent = 'Median time between nudges: --';
-    }
-
-    // Trend badge
-    if (badgeEl) {
-      var dir = d.trend_direction || 'flat';
-      if (dir === 'improving') {
-        badgeEl.textContent = '\u2191 improving';
-        badgeEl.style.background = 'rgba(16,185,129,0.18)';
-        badgeEl.style.color = '#10b981';
-        badgeEl.style.border = '1px solid rgba(16,185,129,0.35)';
-      } else if (dir === 'declining') {
-        badgeEl.textContent = '\u2193 declining';
-        badgeEl.style.background = 'rgba(239,68,68,0.18)';
-        badgeEl.style.color = '#ef4444';
-        badgeEl.style.border = '1px solid rgba(239,68,68,0.35)';
-      } else {
-        badgeEl.textContent = '\u2015 steady';
-        badgeEl.style.background = 'rgba(100,116,139,0.18)';
-        badgeEl.style.color = 'var(--text-muted)';
-        badgeEl.style.border = '1px solid var(--border-primary)';
-      }
-    }
-
-    // Trend pct from slope
-    if (trendEl && d.trend_slope_7d != null) {
-      var pct = Math.round(d.trend_slope_7d * 100);
-      if (pct > 0) trendEl.textContent = '+' + pct + '% this week';
-      else if (pct < 0) trendEl.textContent = pct + '% this week';
-      else trendEl.textContent = '';
-    }
-
-    // Samples
-    if (sampEl && d.samples_7d != null) {
-      sampEl.textContent = d.samples_7d + ' user msg' + (d.samples_7d !== 1 ? 's' : '') + ' in 7d';
-    }
-
-    // Sparkline — inline SVG of daily autonomy_ratio
-    if (svgEl && d.series_daily && d.series_daily.length > 0) {
-      var ratios = d.series_daily.map(function(e){ return e.autonomy_ratio; });
-      var valid = ratios.filter(function(v){ return v != null; });
-      if (valid.length >= 2) {
-        var W = 160, H = 48, pad = 4;
-        var minV = 0, maxV = 1;
-        var n = ratios.length;
-        var step = (W - pad * 2) / Math.max(n - 1, 1);
-        var pts = ratios.map(function(v, i) {
-          var x = pad + i * step;
-          var y = v == null ? null : H - pad - (v - minV) / (maxV - minV) * (H - pad * 2);
-          return {x: x, y: y, v: v};
-        });
-        // Build polyline from non-null points
-        var pathD = '';
-        pts.forEach(function(p, i) {
-          if (p.y == null) return;
-          if (!pathD || pts.slice(0, i).every(function(q){ return q.y == null; })) {
-            pathD += 'M' + p.x.toFixed(1) + ',' + p.y.toFixed(1);
-          } else {
-            pathD += ' L' + p.x.toFixed(1) + ',' + p.y.toFixed(1);
-          }
-        });
-        var svgContent = '';
-        // Area fill
-        var firstP = pts.find(function(p){ return p.y != null; });
-        var lastP = null; pts.forEach(function(p){ if(p.y != null) lastP = p; });
-        if (firstP && lastP && pathD) {
-          var fillD = pathD + ' L' + lastP.x.toFixed(1) + ',' + (H - pad) + ' L' + firstP.x.toFixed(1) + ',' + (H - pad) + ' Z';
-          svgContent += '<path d="' + fillD + '" fill="rgba(99,102,241,0.15)" stroke="none"/>';
-          svgContent += '<path d="' + pathD + '" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
-        }
-        // Dots
-        pts.forEach(function(p) {
-          if (p.y == null) return;
-          svgContent += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="2.5" fill="#6366f1"/>';
-        });
-        svgEl.innerHTML = svgContent;
-      } else {
-        svgEl.innerHTML = '<text x="80" y="28" text-anchor="middle" fill="var(--text-muted)" font-size="10">Not enough data</text>';
-      }
-    }
-  } catch(e) {
-    console.warn('autonomy load failed', e);
-    if (scoreEl) scoreEl.textContent = '--';
-    if (gapEl) gapEl.textContent = 'No data yet \u2014 start using your agent to track autonomy';
-  }
-}
-
-async function loadAll() {
-  try {
-    // Render overview quickly; do not block on heavy usage aggregation.
-    var overview = await fetchJsonWithTimeout('/api/overview', 3000);
-
-    // Start secondary panels immediately.
-    startActiveTasksRefresh();
-    loadAutonomy().catch(function(e){console.warn('autonomy failed',e)});
-    loadActivityStream().catch(function(e){console.warn('activity stream failed',e)});
-    loadHealth().catch(function(e){console.warn('health failed',e)});
-    // /api/mc-tasks removed in commit 62e1fe7 — see issue #1127.
-    if (typeof loadReliabilityCard === 'function') loadReliabilityCard().catch(function(e){console.warn('reliability card failed',e)});
-    if (typeof loadAnomalyPanel === 'function') loadAnomalyPanel().catch(function(e){console.warn('anomaly panel failed',e)});
-    if (typeof loadTokenVelocity === 'function') loadTokenVelocity().catch(function(e){console.warn('velocity check failed',e)});
-    if (typeof loadPromptErrors === 'function') loadPromptErrors().catch(function(e){console.warn('prompt errors failed',e)});
-    if (typeof loadDiagnostics === 'function') loadDiagnostics().catch(function(e){console.warn('diagnostics failed',e)});
-    if (typeof loadHeartbeat === 'function') loadHeartbeat().catch(function(e){console.warn('heartbeat panel failed',e)});
-    if (typeof loadMcpStats === 'function') loadMcpStats().catch(function(e){console.warn('mcp stats failed',e)});
-    document.getElementById('refresh-time').textContent = 'Updated ' + new Date().toLocaleTimeString();
-
-    if (overview.infra) {
-      var i = overview.infra;
-      if (i.runtime) setFlowTextAll('infra-runtime-text', i.runtime, 18);
-      if (i.machine) setFlowTextAll('infra-machine-text', i.machine, 18);
-      if (i.storage) setFlowTextAll('infra-storage-text', i.storage, 16);
-      if (i.network) setFlowTextAll('infra-network-text', 'LAN ' + i.network, 18);
-      if (i.userName) setFlowTextAll('flow-human-name', i.userName, 10);
-    }
-
-    // Issue #1233: surface the opt-in nudge for users impacted by PR #1228
-    // default-OFF flip of the gateway WS tap. Sticky dismiss via localStorage.
-    try {
-      var comms = (overview && overview._comms) || {};
-      var gwBanner = document.getElementById('gw-tap-banner');
-      if (gwBanner && comms.show_gateway_tap_banner && localStorage.getItem('gw_tap_banner_dismissed') !== '1') {
-        gwBanner.style.display = 'flex';
-        var proCta = document.getElementById('gw-tap-banner-pro');
-        if (proCta) proCta.style.display = comms.show_pro_cta ? 'inline-block' : 'none';
-      }
-    } catch(e) { /* never let banner code break overview */ }
-
-    // If overview cannot determine model yet, use brain endpoint fallback immediately.
-    if (!overview.model || overview.model === 'unknown') {
-      var fallbackModel = await resolvePrimaryModelFallback();
-      if (fallbackModel && fallbackModel !== 'unknown') {
-        overview.model = fallbackModel;
-      }
-    }
-    if (overview.model && overview.model !== 'unknown') {
-      applyBrainModelToAll(overview.model);
-    }
-
-    // Usage may be slow on first run; keep trying in background with timeout.
-    try {
-      var usage = await fetchJsonWithTimeout('/api/usage', 5000);
-      loadMiniWidgets(overview, usage);
-    } catch (e) {
-      // Keep UI responsive with placeholder values until next refresh.
-      loadMiniWidgets(overview, {todayCost:0, weekCost:0, monthCost:0, month:0, today:0});
-    }
-    return true;
-  } catch (e) {
-    console.error('Initial load failed', e);
-    document.getElementById('refresh-time').textContent = 'Load failed - retrying...';
-    return false;
-  }
-}
-
-async function loadReliabilityCard() {
-  try {
-    var r = await fetchJsonWithTimeout('/api/history/reliability', 5000);
-    var icons = {improving:'📈',degrading:'⚠️',stable:'✅',insufficient_data:'🔄'};
-    var icon = icons[r.direction] || '🔄';
-    var label = r.direction === 'insufficient_data' ? 'No data' : r.direction.charAt(0).toUpperCase() + r.direction.slice(1);
-    var el = document.getElementById('reliability-icon');
-    if (el) el.textContent = icon;
-    el = document.getElementById('reliability-direction');
-    if (el) el.textContent = label;
-    el = document.getElementById('reliability-detail');
-    if (el) el.textContent = r.session_count + ' sessions / ' + r.window_days + 'd';
-    el = document.getElementById('reliability-icon-lt');
-    if (el) el.textContent = icon;
-    el = document.getElementById('reliability-direction-lt');
-    if (el) el.textContent = label;
-    el = document.getElementById('reliability-detail-lt');
-    if (el) el.textContent = r.session_count + ' sessions / ' + r.window_days + 'd';
-  } catch(e) { console.warn('reliability card load failed', e); }
-}
-
-async function loadMcpStats() {
-  try {
-    var d = await fetchJsonWithTimeout('/api/mcp-stats', 8000);
-    var wrap = document.getElementById('sh-mcp-wrap');
-    var el = document.getElementById('sh-mcp');
-    if (!wrap || !el) return;
-    if (!d.tools || d.tools.length === 0) {
-      wrap.style.display = 'block';
-      el.innerHTML = '<div style="color:var(--text-muted);font-size:12px;">No MCP tool calls detected in recent sessions.</div>';
-      return;
-    }
-    var rows = d.tools.map(function(t) {
-      var errCell = t.errors > 0
-        ? '<span style="color:#e05;">' + t.errors + ' (' + t.error_rate_pct + '%)</span>'
-        : '<span style="color:var(--text-muted);">0</span>';
-      var latCell = t.avg_latency_ms != null
-        ? (t.avg_latency_ms >= 1000
-            ? (t.avg_latency_ms / 1000).toFixed(1) + 's'
-            : t.avg_latency_ms + 'ms')
-        : '<span style="color:var(--text-faint);">—</span>';
-      return '<tr style="border-top:1px solid var(--border-secondary);">'
-        + '<td style="padding:4px 6px 4px 0;font-size:12px;font-family:\'JetBrains Mono\',monospace;color:var(--text-primary);">' + t.name + '</td>'
-        + '<td style="padding:4px 6px;font-size:12px;color:var(--text-secondary);text-align:right;">' + t.calls + '</td>'
-        + '<td style="padding:4px 6px;font-size:12px;text-align:right;">' + errCell + '</td>'
-        + '<td style="padding:4px 0 4px 6px;font-size:12px;color:var(--text-secondary);text-align:right;">' + latCell + '</td>'
-        + '</tr>';
-    }).join('');
-    el.innerHTML = '<table style="width:100%;border-collapse:collapse;">'
-      + '<thead><tr>'
-      + '<th style="padding:0 6px 4px 0;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-faint);text-align:left;font-weight:500;">Tool</th>'
-      + '<th style="padding:0 6px 4px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-faint);text-align:right;font-weight:500;">Calls</th>'
-      + '<th style="padding:0 6px 4px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-faint);text-align:right;font-weight:500;">Errors</th>'
-      + '<th style="padding:0 0 4px 6px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-faint);text-align:right;font-weight:500;">Avg Latency</th>'
-      + '</tr></thead>'
-      + '<tbody>' + rows + '</tbody>'
-      + '</table>';
-    wrap.style.display = 'block';
-  } catch(e) { console.warn('mcp stats failed', e); }
-}
-
-async function loadHeartbeat() {
-  try {
-    var d = await fetchJsonWithTimeout('/api/heartbeat', 5000);
-    var dot = document.getElementById('hb-pulse-dot');
-    var label = document.getElementById('hb-pulse-label');
-    var badge = document.getElementById('hb-status-badge');
-    var lastBeat = document.getElementById('hb-last-beat');
-    var cadenceEl = document.getElementById('hb-cadence');
-    var okRatioEl = document.getElementById('hb-ok-ratio');
-    var actionRatioEl = document.getElementById('hb-action-ratio');
-    var sparkEl = document.getElementById('hb-sparkline');
-
-    if (!dot) return;
-
-    var status = d.status || 'never';
-    var colors = { healthy: '#22c55e', drifting: '#f59e0b', missed: '#ef4444', never: '#6b7280' };
-    var anims = {
-      healthy: 'hb-pulse-healthy 2s ease-in-out infinite',
-      drifting: 'hb-pulse-drifting 1.5s ease-in-out infinite',
-      missed: 'hb-pulse-missed 1.2s ease-in-out infinite',
-      never: 'none'
-    };
-    var badgeColors = {
-      healthy: { bg: 'rgba(34,197,94,0.15)', color: '#4ade80' },
-      drifting: { bg: 'rgba(245,158,11,0.15)', color: '#fbbf24' },
-      missed: { bg: 'rgba(239,68,68,0.15)', color: '#f87171' },
-      never: { bg: 'rgba(107,114,128,0.15)', color: '#9ca3af' }
-    };
-
-    dot.style.background = colors[status] || colors.never;
-    dot.style.animation = anims[status] || 'none';
-    if (label) label.textContent = status;
-
-    if (badge) {
-      var bc = badgeColors[status] || badgeColors.never;
-      badge.style.background = bc.bg;
-      badge.style.color = bc.color;
-      badge.textContent = status.charAt(0).toUpperCase() + status.slice(1);
-    }
-
-    // Last beat age
-    if (lastBeat) {
-      if (d.last_heartbeat_age_seconds !== null && d.last_heartbeat_age_seconds !== undefined) {
-        var age = d.last_heartbeat_age_seconds;
-        var ageStr;
-        if (age < 60) ageStr = age + 's ago';
-        else if (age < 3600) ageStr = Math.floor(age / 60) + ' min ago';
-        else if (age < 86400) ageStr = Math.floor(age / 3600) + 'h ago';
-        else ageStr = Math.floor(age / 86400) + 'd ago';
-        lastBeat.textContent = ageStr;
-        lastBeat.style.color = colors[status] || '#9ca3af';
-      } else {
-        lastBeat.textContent = 'never';
-        lastBeat.style.color = '#9ca3af';
-      }
-    }
-
-    // Cadence
-    if (cadenceEl && d.cadence_24h) {
-      var c = d.cadence_24h;
-      var pct = c.expected_beats > 0 ? Math.round(c.on_time_ratio * 100) : 0;
-      cadenceEl.textContent = c.actual_beats + ' / ' + c.expected_beats + ' expected (' + pct + '%)';
-    }
-
-    // OK vs Action ratios
-    if (okRatioEl && d.ok_vs_action_24h) {
-      var oa = d.ok_vs_action_24h;
-      okRatioEl.textContent = Math.round(oa.ok_ratio * 100) + '%';
-      if (actionRatioEl) {
-        var actionPct = Math.round((1 - oa.ok_ratio) * 100);
-        actionRatioEl.textContent = actionPct + '%';
-        actionRatioEl.style.color = actionPct > 20 ? '#f87171' : '#fbbf24';
-      }
-    }
-
-    // Sparkline of last 10 beats
-    if (sparkEl && d.recent_beats && d.recent_beats.length > 0) {
-      sparkEl.innerHTML = d.recent_beats.map(function(b) {
-        var c = b.outcome === 'ok' ? '#22c55e' : '#f59e0b';
-        var title = b.outcome === 'ok' ? 'HEARTBEAT_OK' : 'Action taken';
-        return '<span title="' + title + '" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + c + ';"></span>';
-      }).join('');
-    } else if (sparkEl) {
-      sparkEl.innerHTML = '<span style="font-size:11px;color:var(--text-muted);">no beats yet</span>';
-    }
-  } catch(e) { console.warn('heartbeat panel load failed', e); }
-}
-
-async function loadContextAnatomy() {
-  try {
-    var d = await fetchJsonWithTimeout('/api/context-anatomy', 4000);
-    if (!d || !d.buckets || !d.buckets.length) return;
-    var wrap = document.getElementById('ctx-anatomy-wrap');
-    if (!wrap) return;
-    wrap.style.display = '';
-    var pct = document.getElementById('ctx-pct-label');
-    if (pct) pct.textContent = (d.pct_used || 0) + '% of ' + Math.round((d.context_limit || 200000) / 1000) + 'K window';
-    var total = d.total_estimated || 1;
-    var bar = document.getElementById('ctx-bar');
-    if (bar) {
-      bar.innerHTML = d.buckets.map(function(b) {
-        var w = Math.max(0.5, b.tokens / total * 100).toFixed(1);
-        return '<div title="' + b.label + ': ~' + b.tokens.toLocaleString() + ' tok" style="width:' + w + '%;background:' + b.color + ';"></div>';
-      }).join('');
-    }
-    var legend = document.getElementById('ctx-legend');
-    if (legend) {
-      legend.innerHTML = d.buckets.map(function(b) {
-        var tok = b.tokens > 999 ? Math.round(b.tokens / 1000) + 'K' : b.tokens;
-        return '<span style="display:inline-flex;align-items:center;gap:3px;font-size:10px;color:var(--text-secondary);">' +
-          '<span style="width:8px;height:8px;border-radius:2px;flex-shrink:0;background:' + b.color + ';"></span>' +
-          b.label + ' ~' + tok + '</span>';
-      }).join('');
-    }
-  } catch(e) { /* silent — panel stays hidden when data unavailable */ }
-}
-
-async function loadMiniWidgets(overview, usage) {
-  // 💰 Cost Ticker 
-  function fmtCost(c) { return c >= 0.01 ? '$' + c.toFixed(2) : c > 0 ? '<$0.01' : '$0.00'; }
-  document.getElementById('cost-today').textContent = fmtCost(usage.todayCost || 0);
-  document.getElementById('cost-week').textContent = fmtCost(usage.weekCost || 0);
-  document.getElementById('cost-month').textContent = fmtCost(usage.monthCost || 0);
-  
-  var trend = '';
-  if (usage.trend && usage.trend.trend) {
-    var trendIcon = usage.trend.trend === 'increasing' ? '📈' : usage.trend.trend === 'decreasing' ? '📉' : '➡️';
-    trend = trendIcon + ' ' + usage.trend.trend;
-  }
-  var isOauthLikely = (usage.billingSummary === 'likely_oauth_or_included');
-  var isMixed = (usage.billingSummary === 'mixed');
-  var trendEl = document.getElementById('cost-trend');
-  var badgeEl = document.getElementById('cost-billing-badge');
-  var infoIcon = document.getElementById('cost-info-icon');
-
-  if (isOauthLikely) {
-    if (badgeEl) {
-      badgeEl.style.display = '';
-      badgeEl.textContent = 'est. equivalent if billed - OAuth likely';
-    }
-    trendEl.style.display = 'none';
-  } else {
-    if (badgeEl) {
-      badgeEl.style.display = 'none';
-      badgeEl.textContent = '';
-    }
-    trendEl.textContent = trend || 'Today\'s running total';
-    trendEl.style.display = trend ? '' : 'none';
-  }
-
-  if (infoIcon) {
-    if (isOauthLikely || isMixed) {
-      infoIcon.style.display = '';
-      infoIcon.title = 'Equivalent if billed from token usage. OAuth/included models may be billed $0 at provider level.';
-    } else {
-      infoIcon.style.display = 'none';
-      infoIcon.title = '';
-    }
-  }
-
-  applyBillingHintToFlow(usage.billingSummary || 'unknown');
-
-  // Budget enforcement widget: hard-cap banner + burn rate + projected monthly cost.
-  try {
-    var status = await fetch('/api/budget/status').then(function(r){ return r.json(); });
-    var now = new Date();
-    var elapsedHours = now.getHours() + (now.getMinutes() / 60.0) + (now.getSeconds() / 3600.0);
-    elapsedHours = elapsedHours > 0 ? elapsedHours : 1 / 60.0;
-    var burnTokensHr = (usage.today || 0) / elapsedHours;
-    var burnCostHr = (usage.todayCost || 0) / elapsedHours;
-    var daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    var projectedMonthlyCost = burnCostHr * 24 * daysInMonth;
-
-    var burnEl = document.getElementById('budget-burn-rate');
-    var projEl = document.getElementById('budget-projected-month');
-    if (burnEl) burnEl.textContent = Math.round(burnTokensHr).toLocaleString() + ' tok/h';
-    if (projEl) projEl.textContent = fmtCost(projectedMonthlyCost);
-
-    var banner = document.getElementById('budget-cap-banner');
-    var bannerMsg = document.getElementById('budget-cap-banner-msg');
-    var dailyLimit = Number(status.daily_limit || 0);
-    var dailySpent = Number(status.daily_spent || 0);
-    if (banner && bannerMsg) {
-      if (dailyLimit > 0 && dailySpent > dailyLimit) {
-        bannerMsg.textContent = 'Daily hard cap exceeded: ' + fmtCost(dailySpent) + ' / ' + fmtCost(dailyLimit);
-        banner.style.display = 'flex';
-      } else {
-        banner.style.display = 'none';
-      }
-    }
-  } catch (e) {
-    var burnFallback = document.getElementById('budget-burn-rate');
-    var projFallback = document.getElementById('budget-projected-month');
-    if (burnFallback) burnFallback.textContent = '--';
-    if (projFallback) projFallback.textContent = '--';
-  }
-  
-  // ⚡ Tool Activity (load from logs)
-  loadToolActivity();
-  
-  // 📊 Token Burn Rate
-  function fmtTokens(n) { return n >= 1000000 ? (n/1000000).toFixed(1) + 'M' : n >= 1000 ? (n/1000).toFixed(0) + 'K' : String(n); }
-  document.getElementById('token-rate').textContent = fmtTokens(usage.month || 0);
-  document.getElementById('tokens-today').textContent = fmtTokens(usage.today || 0);
-  
-  // 🔥 Hot Sessions -- use /api/sessions for consistency with modal
-  fetch('/api/sessions').then(function(r){return r.json()}).then(function(sd) {
-    var sl = sd.sessions || sd || [];
-    if (!Array.isArray(sl)) sl = [];
-    document.getElementById('hot-sessions-count').textContent = sl.length;
-    // Build session-type breakdown subtitle (heartbeat / user / sub-agent)
-    var typeCounts = {};
-    sl.forEach(function(s) { var t = s.session_type || 'main'; typeCounts[t] = (typeCounts[t] || 0) + 1; });
-    var parts = [];
-    ['heartbeat', 'user', 'sub-agent'].forEach(function(t) {
-      if (typeCounts[t]) parts.push(typeCounts[t] + ' ' + t);
-    });
-    var sub = document.getElementById('hot-sessions-sub');
-    if (sub) sub.textContent = parts.length ? parts.join(' · ') : '';
-  }).catch(function() {
-    document.getElementById('hot-sessions-count').textContent = overview.sessionCount || 0;
-  });
-  
-  // 📈 Model Mix
-  document.getElementById('model-primary').textContent = overview.model || 'unknown';
-  var modelLabel = document.getElementById('main-activity-model');
-  if (modelLabel && overview.model) {
-    var m = overview.model;
-    if (m.indexOf('/') !== -1) m = m.split('/').pop();
-    m = m.replace(/-/g, ' ').replace(/\b\w/g, function(c){return c.toUpperCase();});
-    modelLabel.textContent = m;
-  }
-  var modelBreakdown = '';
-  if (usage.modelBreakdown && usage.modelBreakdown.length > 0) {
-    var primary = usage.modelBreakdown[0];
-    var others = usage.modelBreakdown.slice(1, 3);
-    modelBreakdown = fmtTokens(primary.tokens) + ' tokens';
-    if (others.length > 0) {
-      modelBreakdown += ' (+' + others.length + ' others)';
-    }
-  } else {
-    modelBreakdown = 'Primary model';
-  }
-  document.getElementById('model-breakdown').textContent = modelBreakdown;
-  
-  // 🐝 Worker Bees (Sub-Agents)
-  loadSubAgents();
-  
-}
-
-async function loadSubAgents() {
-  try {
-    var data = await fetch('/api/subagents').then(r => r.json());
-    var counts = data.counts;
-    var subagents = data.subagents;
-    
-    // Update main counter
-    document.getElementById('subagents-count').textContent = counts.total;
-    
-    // Update status text
-    var statusText = '';
-    if (counts.active > 0) {
-      statusText = counts.active + ' active';
-      if (counts.idle > 0) statusText += ', ' + counts.idle + ' idle';
-      if (counts.stale > 0) statusText += ', ' + counts.stale + ' stale';
-    } else if (counts.total === 0) {
-      statusText = 'No sub-agents spawned';
-    } else {
-      statusText = 'All idle/stale';
-    }
-    document.getElementById('subagents-status').textContent = statusText;
-    
-    // Update preview with top sub-agents (human-readable)
-    var previewHtml = '';
-    if (subagents.length === 0) {
-      previewHtml = '<div style="font-size:11px;color:#666;">No active tasks</div>';
-    } else {
-      // Show active ones first
-      var activeFirst = subagents.filter(function(a){return a.status==='active';}).concat(subagents.filter(function(a){return a.status!=='active';}));
-      var topAgents = activeFirst.slice(0, 3);
-      topAgents.forEach(function(agent) {
-        var icon = agent.status === 'active' ? '🔄' : agent.status === 'idle' ? '[ok]' : '⬜';
-        var name = cleanTaskName(agent.displayName);
-        if (name.length > 40) name = name.substring(0, 37) + '…';
-        previewHtml += '<div class="subagent-item">';
-        previewHtml += '<span style="font-size:10px;">' + icon + '</span>';
-        previewHtml += '<span class="subagent-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(name) + '</span>';
-        previewHtml += '<span class="subagent-runtime">' + agent.runtime + '</span>';
-        previewHtml += '</div>';
-      });
-      
-      if (subagents.length > 3) {
-        previewHtml += '<div style="font-size:9px;color:#555;margin-top:4px;">+' + (subagents.length - 3) + ' more</div>';
-      }
-    }
-    
-    document.getElementById('subagents-preview').innerHTML = previewHtml;
-    
-  } catch(e) {
-    document.getElementById('subagents-count').textContent = '?';
-    document.getElementById('subagents-status').textContent = 'Error loading sub-agents';
-    document.getElementById('subagents-preview').innerHTML = '<div style="color:#e74c3c;font-size:11px;">Failed to load workforce</div>';
-  }
-}
-
-// === Active Tasks for Overview ===
-var _activeTasksTimer = null;
-function cleanTaskName(raw) {
-  // Strip timestamp prefixes like "[Sun 2026-02-08 18:22 GMT+1] "
-  var name = (raw || '').replace(/^\[.*?\]\s*/, '');
-  // Truncate to first sentence or 80 chars
-  var dot = name.indexOf('. ');
-  if (dot > 10 && dot < 80) name = name.substring(0, dot + 1);
-  if (name.length > 80) name = name.substring(0, 77) + '…';
-  return name || 'Background task';
-}
-
-function detectProjectBadge(text) {
-  var projects = {
-    'mockround': { label: 'MockRound', color: '#7c3aed' },
-    'vedicvoice': { label: 'VedicVoice', color: '#d97706' },
-    'openclaw': { label: 'OpenClaw', color: '#2563eb' },
-    'dashboard': { label: 'Dashboard', color: '#0891b2' },
-    'shopify': { label: 'Shopify', color: '#16a34a' },
-    'sanskrit': { label: 'Sanskrit', color: '#ea580c' },
-    'telegram': { label: 'Telegram', color: '#0088cc' },
-    'discord': { label: 'Discord', color: '#5865f2' },
-  };
-  var lower = (text || '').toLowerCase();
-  for (var key in projects) {
-    if (lower.includes(key)) return projects[key];
-  }
-  return null;
-}
-
-function humanTime(runtimeMs) {
-  if (!runtimeMs || runtimeMs === Infinity) return '';
-  var sec = Math.floor(runtimeMs / 1000);
-  if (sec < 60) return 'Started ' + sec + 's ago';
-  var min = Math.floor(sec / 60);
-  if (min < 60) return 'Started ' + min + ' min ago';
-  var hr = Math.floor(min / 60);
-  if (hr < 24) return 'Started ' + hr + 'h ago';
-  return 'Started ' + Math.floor(hr / 24) + 'd ago';
-}
-
-function humanTimeDone(runtimeMs) {
-  if (!runtimeMs || runtimeMs === Infinity) return '';
-  var sec = Math.floor(runtimeMs / 1000);
-  if (sec < 60) return 'Finished ' + sec + 's ago';
-  var min = Math.floor(sec / 60);
-  if (min < 60) return 'Finished ' + min + ' min ago';
-  var hr = Math.floor(min / 60);
-  if (hr < 24) return 'Finished ' + hr + 'h ago';
-  return 'Finished ' + Math.floor(hr / 24) + 'd ago';
-}
-
-async function loadActiveTasks() {
-  try {
-    var grid = document.getElementById('overview-tasks-list') || document.getElementById('active-tasks-grid');
-    if (!grid) return;
-
-    // Fetch active sub-agents
-    var saData = await fetch('/api/subagents').then(r => r.json()).catch(function() { return {subagents:[]}; });
-
-    var agents = (saData.subagents || []).filter(function(a) {
-      return a.status === 'active';
-    });
-
-    if (agents.length === 0) {
-      grid.innerHTML = '<div class="card" style="text-align:center;padding:24px;color:var(--text-muted);grid-column:1/-1;">'
-        + '<div style="font-size:24px;margin-bottom:8px;">✨</div>'
-        + '<div style="font-size:13px;">No active tasks - all quiet</div></div>';
-      var badge = document.getElementById('overview-tasks-count-badge');
-      if (badge) badge.textContent = '';
-      return;
-    }
-
-    var html = '';
-    var badge = document.getElementById('overview-tasks-count-badge');
-    if (badge) badge.textContent = agents.length + ' active';
-
-    // Render active sub-agents
-    agents.forEach(function(agent) {
-      var taskName = cleanTaskName(agent.displayName);
-      var badge2 = detectProjectBadge(agent.displayName);
-      var mins = Math.max(1, Math.floor((agent.runtimeMs || 0) / 60000));
-
-      html += '<div class="task-card running" style="cursor:pointer;" onclick="openTaskModal(\'' + escHtml(agent.sessionId).replace(/'/g,"\\'") + '\',\'' + escHtml(taskName).replace(/'/g,"\\'") + '\',\'' + escHtml(agent.key || agent.sessionId).replace(/'/g,"\\'") + '\')">';
-      html += '<div class="task-card-pulse active"></div>';
-      html += '<div class="task-card-header">';
-      html += '<div class="task-card-name">' + escHtml(taskName) + '</div>';
-      html += '<span class="task-card-badge running" style="font-size:10px;">🤖 ' + mins + ' min</span>';
-      html += '</div>';
-      html += '<div style="display:flex;align-items:center;gap:8px;">';
-      if (badge2) {
-        html += '<span style="display:inline-block;padding:1px 8px;border-radius:10px;font-size:10px;font-weight:700;background:' + badge2.color + '22;color:' + badge2.color + ';border:1px solid ' + badge2.color + '44;">' + badge2.label + '</span>';
-      }
-      html += '<span style="font-size:11px;color:var(--text-muted);">' + escHtml(humanTime(agent.runtimeMs)) + '</span>';
-      html += '</div>';
-      html += '</div>';
-    });
-
-    grid.innerHTML = html;
-  } catch(e) {
-    // silently fail
-  }
-}
-// Auto-refresh active tasks every 30s
-function startActiveTasksRefresh() {
-  loadActiveTasks();
-  if (_activeTasksTimer) clearInterval(_activeTasksTimer);
-  _activeTasksTimer = setInterval(loadActiveTasks, 30000);
-}
-
-async function loadToolActivity() {
-  try {
-    var logs = await fetch('/api/logs?lines=100').then(r => r.json());
-    var toolCounts = { exec: 0, browser: 0, search: 0, other: 0 };
-    var recentTools = [];
-    
-    logs.lines.forEach(function(line) {
-      var msg = line.toLowerCase();
-      if (msg.includes('tool') || msg.includes('invoke')) {
-        if (msg.includes('exec') || msg.includes('shell')) { 
-          toolCounts.exec++; recentTools.push('exec'); 
-        } else if (msg.includes('browser') || msg.includes('screenshot')) { 
-          toolCounts.browser++; recentTools.push('browser'); 
-        } else if (msg.includes('web_search') || msg.includes('web_fetch')) { 
-          toolCounts.search++; recentTools.push('search'); 
-        } else {
-          toolCounts.other++;
-        }
-      }
-    });
-    
-    document.getElementById('tools-active').textContent = recentTools.slice(0, 3).join(', ') || 'Idle';
-    document.getElementById('tools-recent').textContent = 'Last ' + Math.min(logs.lines.length, 100) + ' log entries';
-    
-    var sparks = document.querySelectorAll('.tool-spark span');
-    sparks[0].textContent = toolCounts.exec;
-    sparks[1].textContent = toolCounts.browser;  
-    sparks[2].textContent = toolCounts.search;
-  } catch(e) {
-    document.getElementById('tools-active').textContent = '--';
-  }
-}
-
-async function loadActivityStream() {
-  try {
-    var transcripts = await fetchJsonWithTimeout('/api/transcripts', 4000);
-    var activities = [];
-    
-    // Get the most recent transcript to parse for activity
-    if (transcripts.transcripts && transcripts.transcripts.length > 0) {
-      var recent = transcripts.transcripts[0];
-      try {
-        var transcript = await fetchJsonWithTimeout('/api/transcript/' + recent.id, 4000);
-        var recentMessages = transcript.messages.slice(-10); // Last 10 messages
-        
-        recentMessages.forEach(function(msg) {
-          if (msg.role === 'assistant' && msg.content) {
-            var content = msg.content.toLowerCase();
-            var activity = '';
-            var time = new Date(msg.timestamp || Date.now()).toLocaleTimeString();
-            
-            if (content.includes('searching') || content.includes('search')) {
-              activity = time + ' [check] Searching web for information';
-            } else if (content.includes('reading') || content.includes('file')) {
-              activity = time + ' 📖 Reading files';
-            } else if (content.includes('writing') || content.includes('edit')) {
-              activity = time + ' ✏️ Editing files'; 
-            } else if (content.includes('exec') || content.includes('command')) {
-              activity = time + ' ⚡ Running commands';
-            } else if (content.includes('browser') || content.includes('screenshot')) {
-              activity = time + ' 🌐 Browser automation';
-            } else if (msg.content.length > 50) {
-              var preview = msg.content.substring(0, 80).replace(/[^\w\s]/g, ' ').trim();
-              activity = time + ' 💭 ' + preview + '...';
-            }
-            
-            if (activity) activities.push(activity);
-          }
-        });
-      } catch(e) {}
-    }
-    
-    if (activities.length === 0) {
-      activities = [
-        new Date().toLocaleTimeString() + ' 🤖 AI agent initialized',
-        new Date().toLocaleTimeString() + ' 📡 Monitoring for activity...'
-      ];
-    }
-    
-    var html = activities.slice(-8).map(function(a) {
-      return '<div style="padding:4px 0; border-bottom:1px solid #1a1a30; color:#ccc;">' + escHtml(a) + '</div>';
-    }).join('');
-    
-    document.getElementById('activity-stream').innerHTML = html;
-  } catch(e) {
-    document.getElementById('activity-stream').innerHTML = '<div style="color:#666;">Error loading activity stream</div>';
-  }
-}
-
-
-// ── Brain tab
-// ── Brain tab ─────────────────────────────────────────────────────────
-var _brainRefreshTimer = null;
-var _brainSourceColors = {};
-var _brainColorPalette = ['#2dd4bf','#f97316','#eab308','#ec4899','#3b82f6','#a78bfa','#f43f5e','#10b981'];
-var _brainColorIdx = 0;
-
-function brainSourceColor(source) {
-  if (source === 'main') return '#a855f7';
-  if (!_brainSourceColors[source]) {
-    _brainSourceColors[source] = _brainColorPalette[_brainColorIdx % _brainColorPalette.length];
-    _brainColorIdx++;
-  }
-  return _brainSourceColors[source];
-}
-
-function formatBrainTime(isoStr) {
-  try {
-    var d = new Date(isoStr);
-    var now = new Date();
-    var sameDay = d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth() && d.getDate()===now.getDate();
-    var time = d.toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
-    var prefix = sameDay ? 'Today' : d.toLocaleDateString('en-GB', {day:'numeric',month:'short'});
-    return '<span style="opacity:0.45;font-size:10px;margin-right:3px;">' + prefix + '</span>' + time;
-  } catch(e) { return isoStr || ''; }
-}
-
-function renderBrainDetail(detail) {
-  if (!detail) return '';
-  var s = detail.trim();
-  // Try JSON rendering
-  var jsonMatch = s.match(/^```json\s*([\s\S]*?)```$/) || s.match(/^(\{[\s\S]*\}|\[[\s\S]*\])$/);
-  if (jsonMatch) {
-    try {
-      var obj = JSON.parse(jsonMatch[1] || jsonMatch[0]);
-      var pretty = JSON.stringify(obj, null, 2);
-      return '<pre style="background:var(--bg-tertiary,#1a1a2e);border:1px solid var(--border-primary,#333);border-radius:6px;padding:8px 10px;margin:4px 0 0;font-size:11px;color:var(--text-secondary);overflow-x:auto;white-space:pre-wrap;word-break:break-all;max-height:180px;">' + escHtml(pretty) + '</pre>';
-    } catch(e) {}
-  }
-  // Inline markdown: **bold**, `code`, ```block```
-  var html = escHtml(s);
-  // Code blocks
-  html = html.replace(/```([\s\S]*?)```/g, '<pre style="background:var(--bg-tertiary,#1a1a2e);border:1px solid var(--border-primary,#333);border-radius:6px;padding:6px 10px;margin:4px 0 0;font-size:11px;overflow-x:auto;white-space:pre-wrap;max-height:180px;">$1</pre>');
-  // Inline code
-  html = html.replace(/`([^`]+)`/g, '<code style="background:var(--bg-tertiary,#1a1a2e);padding:1px 5px;border-radius:3px;font-size:11px;">$1</code>');
-  // Bold
-  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  return '<span style="white-space:pre-wrap;word-break:break-word;">' + html + '</span>';
-}
-
-var _brainFilter = 'all';
-var _brainTypeFilter = 'all';
-var _brainAllEvents = [];
-var _brainViewMode = 'list';
-var _brainGraph = {
-  canvas: null,
-  ctx: null,
-  width: 0,
-  height: 500,
-  dpr: 1,
-  lastTs: 0,
-  rafId: 0,
-  animating: false,
-  agents: {},
-  agentOrder: [],
-  events: [],
-  lastPulseAt: 0
-};
-var _brainGraphResizeBound = false;
-
-function _brainGraphHash(str) {
-  var h = 2166136261;
-  str = String(str || '');
-  for (var i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
-  }
-  return h >>> 0;
-}
-
-function _brainGraphEnsureCanvas() {
-  var canvas = document.getElementById('brain-graph-canvas');
-  if (!canvas) return false;
-  if (!_brainGraph.canvas) {
-    _brainGraph.canvas = canvas;
-    _brainGraph.ctx = canvas.getContext('2d');
-  }
-  var rect = canvas.getBoundingClientRect();
-  var dpr = Math.max(1, window.devicePixelRatio || 1);
-  var w = Math.max(320, Math.floor(rect.width || canvas.clientWidth || 800));
-  var h = 500;
-  if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-    canvas.width = Math.floor(w * dpr);
-    canvas.height = Math.floor(h * dpr);
-  }
-  _brainGraph.dpr = dpr;
-  _brainGraph.width = w;
-  _brainGraph.height = h;
-  return true;
-}
-
-function setBrainViewMode(mode, btn) {
-  _brainViewMode = 'list';
-}
-
-function syncBrainGraph(events) {
-  events = Array.isArray(events) ? events : [];
-  var oldAgents = _brainGraph.agents || {};
-  var oldEvents = {};
-  (_brainGraph.events || []).forEach(function(node) { oldEvents[node.id] = node; });
-  var now = Date.now();
-  var centerX = (_brainGraph.width || 900) / 2;
-  var centerY = (_brainGraph.height || 500) / 2;
-  var recent = events.slice(0, 200);
-  var agentMap = {};
-  recent.forEach(function(ev) {
-    var source = ev && ev.source ? ev.source : 'main';
-    if (!agentMap[source]) {
-      agentMap[source] = {
-        id: source,
-        label: ev && ev.sourceLabel ? ev.sourceLabel : source,
-        lastSeen: 0,
-        count: 0
-      };
-    }
-    var ts = ev && ev.time ? (new Date(ev.time).getTime() || 0) : 0;
-    if (ts > agentMap[source].lastSeen) agentMap[source].lastSeen = ts;
-    agentMap[source].count++;
-  });
-  if (!agentMap.main && recent.length) {
-    agentMap.main = {id: 'main', label: 'main', lastSeen: now, count: 1};
-  }
-  var agentIds = Object.keys(agentMap).sort(function(a, b) {
-    var da = agentMap[a], db = agentMap[b];
-    if (db.lastSeen !== da.lastSeen) return db.lastSeen - da.lastSeen;
-    return db.count - da.count;
-  }).slice(0, 20);
-  var chosen = {};
-  agentIds.forEach(function(id) { chosen[id] = true; });
-  var nextAgents = {};
-  var ringR = Math.max(90, Math.min(180, Math.min(centerX, centerY) - 40));
-  agentIds.forEach(function(id, i) {
-    var baseAngle = (Math.PI * 2 * i) / Math.max(1, agentIds.length);
-    var prev = oldAgents[id];
-    nextAgents[id] = {
-      id: id,
-      label: agentMap[id].label || id,
-      lastSeen: agentMap[id].lastSeen || 0,
-      x: prev ? prev.x : centerX + Math.cos(baseAngle) * ringR,
-      y: prev ? prev.y : centerY + Math.sin(baseAngle) * ringR,
-      vx: prev ? prev.vx : 0,
-      vy: prev ? prev.vy : 0,
-      r: 14
-    };
-  });
-  var nextEvents = [];
-  for (var ei = 0; ei < events.length && nextEvents.length < 50; ei++) {
-    var ev = events[ei];
-    var source = ev && ev.source ? ev.source : 'main';
-    if (!chosen[source]) continue;
-    var key = (ev.time || '') + '|' + source + '|' + (ev.type || '') + '|' + (ev.detail || '');
-    var id = 'ev:' + _brainGraphHash(key).toString(16);
-    var prevNode = oldEvents[id];
-    var agent = nextAgents[source];
-    var seed = _brainGraphHash(id);
-    var angle = ((seed % 6283) / 1000);
-    nextEvents.push({
-      id: id,
-      source: source,
-      type: ev.type || 'TOOL',
-      color: ev.color || brainSourceColor(source),
-      x: prevNode ? prevNode.x : (agent.x + Math.cos(angle) * 42),
-      y: prevNode ? prevNode.y : (agent.y + Math.sin(angle) * 42),
-      vx: prevNode ? prevNode.vx : 0,
-      vy: prevNode ? prevNode.vy : 0,
-      orbitR: 34 + (seed % 24),
-      orbitSpeed: 0.00025 + ((seed % 100) / 500000),
-      orbitPhase: angle,
-      r: 4
-    });
-  }
-  _brainGraph.agents = nextAgents;
-  _brainGraph.agentOrder = agentIds;
-  _brainGraph.events = nextEvents;
-}
-
-function _startBrainGraphLoop() {
-  if (_brainGraph.animating) return;
-  _brainGraph.animating = true;
-  _brainGraph.lastTs = 0;
-  _brainGraph.rafId = requestAnimationFrame(_brainGraphTick);
-}
-
-function _brainGraphTick(ts) {
-  _brainGraph.rafId = requestAnimationFrame(_brainGraphTick);
-  if (_brainViewMode !== 'graph') return;
-  if (!document.getElementById('page-brain') || !document.getElementById('page-brain').classList.contains('active')) return;
-  if (!_brainGraphEnsureCanvas()) return;
-  var dt = _brainGraph.lastTs ? Math.min(33, ts - _brainGraph.lastTs) / 16.67 : 1;
-  _brainGraph.lastTs = ts;
-  var now = Date.now();
-  var agents = _brainGraph.agentOrder.map(function(id) { return _brainGraph.agents[id]; }).filter(Boolean);
-  var events = _brainGraph.events;
-  var W = _brainGraph.width;
-  var H = _brainGraph.height;
-  var cx = W / 2;
-  var cy = H / 2;
-  agents.forEach(function(a) {
-    var dx = cx - a.x;
-    var dy = cy - a.y;
-    a.vx += dx * 0.0007 * dt;
-    a.vy += dy * 0.0007 * dt;
-  });
-  for (var i = 0; i < agents.length; i++) {
-    for (var j = i + 1; j < agents.length; j++) {
-      var a = agents[i], b = agents[j];
-      var dx = b.x - a.x, dy = b.y - a.y;
-      var d2 = dx * dx + dy * dy + 0.01;
-      var d = Math.sqrt(d2);
-      var force = Math.min(6, 900 / d2);
-      var fx = (dx / d) * force;
-      var fy = (dy / d) * force;
-      a.vx -= fx * dt; a.vy -= fy * dt;
-      b.vx += fx * dt; b.vy += fy * dt;
-    }
-  }
-  if (ts - _brainGraph.lastPulseAt > 2000) {
-    agents.forEach(function(a) {
-      if (now - a.lastSeen < 90000) {
-        if (!a.pulses) a.pulses = [];
-        a.pulses.push({start: ts});
-      }
-    });
-    _brainGraph.lastPulseAt = ts;
-  }
-  agents.forEach(function(a) {
-    a.vx *= 0.9; a.vy *= 0.9;
-    a.x += a.vx * dt;
-    a.y += a.vy * dt;
-    a.x = Math.max(24, Math.min(W - 24, a.x));
-    a.y = Math.max(24, Math.min(H - 24, a.y));
-  });
-  events.forEach(function(ev, idx) {
-    var agent = _brainGraph.agents[ev.source];
-    if (!agent) return;
-    var orbitA = ev.orbitPhase + ts * ev.orbitSpeed;
-    var tx = agent.x + Math.cos(orbitA) * ev.orbitR;
-    var ty = agent.y + Math.sin(orbitA) * ev.orbitR;
-    ev.vx += (tx - ev.x) * 0.04 * dt;
-    ev.vy += (ty - ev.y) * 0.04 * dt;
-    for (var k = idx + 1; k < events.length; k++) {
-      var other = events[k];
-      if (other.source !== ev.source) continue;
-      var rx = other.x - ev.x;
-      var ry = other.y - ev.y;
-      var rd2 = rx * rx + ry * ry + 0.01;
-      if (rd2 > 1200) continue;
-      var rf = 20 / rd2;
-      ev.vx -= rx * rf * dt;
-      ev.vy -= ry * rf * dt;
-      other.vx += rx * rf * dt;
-      other.vy += ry * rf * dt;
-    }
-    ev.vx *= 0.88; ev.vy *= 0.88;
-    ev.x += ev.vx * dt;
-    ev.y += ev.vy * dt;
-    ev.x = Math.max(8, Math.min(W - 8, ev.x));
-    ev.y = Math.max(8, Math.min(H - 8, ev.y));
-  });
-  _drawBrainGraph(ts, now);
-}
-
-function _drawBrainGraph(ts, now) {
-  var ctx = _brainGraph.ctx;
-  if (!ctx) return;
-  var dpr = _brainGraph.dpr || 1;
-  var W = _brainGraph.width;
-  var H = _brainGraph.height;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(20,23,34,0.35)';
-  ctx.fillRect(0, 0, W, H);
-  _brainGraph.events.forEach(function(ev) {
-    var a = _brainGraph.agents[ev.source];
-    if (!a) return;
-    ctx.strokeStyle = 'rgba(148,163,184,0.22)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(ev.x, ev.y);
-    ctx.stroke();
-  });
-  _brainGraph.events.forEach(function(ev) {
-    ctx.shadowBlur = 8;
-    ctx.shadowColor = ev.color || '#60a5fa';
-    ctx.fillStyle = ev.color || '#60a5fa';
-    ctx.beginPath();
-    ctx.arc(ev.x, ev.y, ev.r, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  _brainGraph.agentOrder.forEach(function(id) {
-    var a = _brainGraph.agents[id];
-    if (!a) return;
-    var active = now - a.lastSeen < 90000;
-    var color = active ? '#a855f7' : '#f59e0b';
-    if (!a.pulses) a.pulses = [];
-    a.pulses = a.pulses.filter(function(p) { return ts - p.start < 1200; });
-    a.pulses.forEach(function(p) {
-      var age = ts - p.start;
-      var t = age / 1200;
-      var radius = a.r + (44 * t);
-      var alpha = Math.max(0, 0.35 * (1 - t));
-      ctx.strokeStyle = active ? 'rgba(168,85,247,' + alpha + ')' : 'rgba(245,158,11,' + alpha + ')';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(a.x, a.y, radius, 0, Math.PI * 2);
-      ctx.stroke();
-    });
-    ctx.shadowBlur = 20;
-    ctx.shadowColor = color;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(230,234,244,0.92)';
-    ctx.font = '11px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText((a.label || a.id || 'agent').slice(0, 20), a.x, a.y + 28);
-  });
-  ctx.shadowBlur = 0;
-}
-
-var _brainTypeIcons = {
-  'EXEC': '⚙️', 'SHELL': '⚙️', 'READ': '📖', 'WRITE': '✏️',
-  'BROWSER': '🌐', 'MSG': '📨', 'SEARCH': '🔍', 'SPAWN': '🚀',
-  'DONE': '✅', 'ERROR': '❌', 'TOOL': '🔧',
-  'USER': '💬', 'THINK': '🧠', 'AGENT': '🤖'
-};
-
-
-function setBrainTypeFilter(type, btn) {
-  _brainTypeFilter = type;
-  document.querySelectorAll('.brain-type-chip').forEach(function(b) {
-    var isActive = b.dataset.type === type;
-    b.style.background = isActive ? 'rgba(168,85,247,0.2)' : 'transparent';
-    b.style.fontWeight = isActive ? '600' : '400';
-  });
-  renderBrainFeed();
-}
-function setBrainFilter(source, btn) {
-  _brainFilter = source;
-  // Reset all pills
-  document.querySelectorAll('.brain-chip').forEach(function(b) {
-    b.classList.remove('active');
-    b.style.background = 'transparent';
-    b.style.fontWeight = '400';
-    b.style.boxShadow = 'none';
-    b.style.opacity = '0.45';
-  });
-  // Highlight selected pill with fill + glow
-  btn.classList.add('active');
-  var col = btn.style.color || '#a855f7';
-  btn.style.background = col;
-  btn.style.color = '#0d1117';
-  btn.style.fontWeight = '700';
-  btn.style.boxShadow = '0 0 8px ' + col;
-  btn.style.opacity = '1';
-  // Fade others slightly but keep visible
-  document.querySelectorAll('.brain-chip:not(.active)').forEach(function(b) {
-    b.style.opacity = '0.4';
-  });
-  var streamEl = document.getElementById('brain-stream');
-  var chartEl = document.getElementById('brain-density-chart');
-  if (streamEl) streamEl.innerHTML = '<div style="padding:40px;text-align:center;color:#a855f7;font-size:14px;font-weight:500;">● Filtering...</div>';
-  if (chartEl) { var ctx2=chartEl.getContext('2d'); ctx2.clearRect(0,0,chartEl.width,chartEl.height); }
-  setTimeout(function() {
-    renderBrainChart(_brainAllEvents);
-    renderBrainStream(_brainAllEvents);
-  }, 80);
-}
-
-function scrollBrainToTop() {
-  var el = document.getElementById('brain-stream');
-  if (el) el.scrollTop = 0;
-  var pill = document.getElementById('brain-new-pill');
-  if (pill) pill.style.display = 'none';
-}
-
-function renderBrainFilterChips(sources) {
-  var container = document.getElementById('brain-filter-chips');
-  if (!container || !sources) return;
-  var html = '<button class="brain-chip' + (_brainFilter === 'all' ? ' active' : '') + '" data-source="all" onclick="setBrainFilter(&apos;all&apos;,this)" style="padding:3px 10px;border-radius:12px;border:1px solid #a855f7;background:' + (_brainFilter === 'all' ? 'rgba(168,85,247,0.2)' : 'transparent') + ';color:#a855f7;font-size:11px;cursor:pointer;font-weight:' + (_brainFilter === 'all' ? '600' : '400') + ';">All</button>';
-    clawmetry --workspace ~/bot           # Custom workspace
-    OPENCLAW_HOME=~/bot clawmetry
-
-https://github.com/vivekchand/clawmetry
-MIT License
-"""
 
 import os
 import sys
@@ -9737,16 +4681,12 @@ _OG_DEFAULT_API_URL = "https://api.opsgenie.com/v2/alerts"
 
 
 def _pro_sinks():
-    """Return ``clawmetry_pro.sinks`` when importable, else ``None``.
+    """Local-only build: no cloud sinks. Always returns ``None``.
 
     Cached implicitly by the Python import system; first miss pays one
     ImportError, subsequent misses are a dict lookup.
     """
-    try:
-        from clawmetry_pro import sinks as _s
-        return _s
-    except Exception:
-        return None
+    return None
 
 
 def _build_pagerduty_payload(alert_data: dict, routing_key: str) -> dict:
@@ -11506,22 +6446,7 @@ def detect_config(args=None):
     else:
         USER_NAME = "You"
 
-    # ── Register blueprints (Phase 4) ───────────────────────────────────────
-    # Pro features (selfevolve, asset_registry, custom_runtime_ingest, ...)
-    # live in clawmetry-pro. When that package is installed its Blueprints
-    # already registered earlier via ``_ext_load(app)`` and won the URL
-    # routes; the OSS-side 402-stub Blueprints must skip registration to
-    # avoid a Flask blueprint-name collision. When pro is NOT installed
-    # the OSS stubs register and serve HTTP 402 ``upgrade_required``.
-    try:
-        import clawmetry_pro as _pro
-        _pro_loaded = bool(getattr(_pro, "is_loaded", lambda: False)())
-    except Exception:
-        _pro_loaded = False
-
-    app.register_blueprint(bp_advisor)
-    if not _pro_loaded:
-        app.register_blueprint(bp_selfevolve)
+    # ── Register blueprints (local-only) ───────────────────────────────────
     app.register_blueprint(bp_alerts)
     app.register_blueprint(bp_autonomy)
     app.register_blueprint(bp_auth)
@@ -11531,27 +6456,12 @@ def detect_config(args=None):
     app.register_blueprint(bp_components)
     app.register_blueprint(bp_config)
     app.register_blueprint(bp_crons)
-    app.register_blueprint(bp_fleet)
     app.register_blueprint(bp_gateway)
     app.register_blueprint(bp_harness)
     app.register_blueprint(bp_health)
     app.register_blueprint(bp_logs)
     app.register_blueprint(bp_memory)
     app.register_blueprint(bp_otel)
-    app.register_blueprint(bp_otel_export)
-    # Custom-runtime HTTP ingest is a Pro feature; the impl lives in
-    # clawmetry-pro. When that package is installed, its blueprint was
-    # already registered by ``_ext_load(app)`` above and won the URL
-    # routes; skip the OSS 402-stub registration here to avoid a Flask
-    # blueprint-name collision. When the closed package is NOT installed
-    # the OSS stub registers and returns HTTP 402 ``upgrade_required``.
-    try:
-        import clawmetry_pro as _pro
-        _pro_loaded = bool(getattr(_pro, "is_loaded", lambda: False)())
-    except Exception:
-        _pro_loaded = False
-    if not _pro_loaded:
-        app.register_blueprint(bp_runtime_ingest)
     app.register_blueprint(bp_otlp_traces)
     app.register_blueprint(bp_overview)
     app.register_blueprint(bp_security)
@@ -11561,23 +6471,11 @@ def detect_config(args=None):
     app.register_blueprint(bp_usage)
     app.register_blueprint(bp_version)
     app.register_blueprint(bp_version_impact)
-
-    app.register_blueprint(bp_cloud_relay)
-    # NeMo governance + approval queue is a Pro feature; the impl lives in
-    # clawmetry-pro. When that package is installed, its blueprint was
-    # already registered by ``_ext_load(app)`` above and won the URL
-    # routes; skip the OSS 402-stub registration here to avoid a Flask
-    # blueprint-name collision. When the closed package is NOT installed
-    # the OSS stub registers and returns HTTP 402 ``upgrade_required``.
-    if not _pro_loaded:
-        app.register_blueprint(bp_nemoclaw)
     app.register_blueprint(bp_skills)
     app.register_blueprint(bp_heartbeat)
     app.register_blueprint(bp_selfconfig)
     app.register_blueprint(bp_agents)
     app.register_blueprint(bp_inventory)
-    if not _pro_loaded:
-        app.register_blueprint(bp_assets)
     app.register_blueprint(bp_reasoning)
     app.register_blueprint(bp_plugins)
     app.register_blueprint(bp_local_query)
@@ -11587,18 +6485,8 @@ def detect_config(args=None):
     app.register_blueprint(bp_turn_anatomy)
     app.register_blueprint(bp_tool_catalog)
     app.register_blueprint(bp_context_economics)
-    app.register_blueprint(bp_entitlement)
-    app.register_blueprint(bp_extensions)
-    app.register_blueprint(bp_audit)
     app.register_blueprint(bp_device)
-
-    # Register built-in agent adapters. External plugins can register more
-    # via clawmetry.extensions entry points — see clawmetry/adapters/.
-    from clawmetry.adapters import registry as _adapter_registry
-    from clawmetry.adapters.openclaw import OpenClawAdapter
-    _adapter_registry.register(OpenClawAdapter())
     app.register_blueprint(bp_openapi)
-    app.register_blueprint(bp_update_check)
     app.register_blueprint(bp_workspaces)
     app.register_blueprint(bp_bootstrap)
     app.register_blueprint(bp_insights)
@@ -11606,103 +6494,10 @@ def detect_config(args=None):
     app.register_blueprint(bp_evals)
     app.register_blueprint(bp_hitl)
 
-    # ── v2 React SPA (opt-in) ───────────────────────────────────────────────
-    # Default OFF so existing v1 users notice nothing. Enabled when the user
-    # passes `--v2` to the CLI or sets CLAWMETRY_V2=1. See clawmetry/v2/.
-    if os.environ.get("CLAWMETRY_V2") == "1":
-        try:
-            from clawmetry.v2.routes import bp_v2 as _bp_v2
-            app.register_blueprint(_bp_v2)
-        except Exception as _v2_err:  # pragma: no cover - defensive
-            import logging as _logging
-            _logging.getLogger(__name__).warning(
-                "CLAWMETRY_V2=1 set but v2 blueprint failed to register: %s",
-                _v2_err,
-            )
-
-    # Register built-in agent adapters. External plugins can register more
-    # via clawmetry.extensions entry points — see clawmetry/adapters/.
+    # Register the single supported runtime adapter (OpenClaw only).
     from clawmetry.adapters import registry as _adapter_registry
     from clawmetry.adapters.openclaw import OpenClawAdapter
     _adapter_registry.register(OpenClawAdapter())
-
-    # NemoClaw is a Free observed runtime alongside OpenClaw (homepage hero
-    # promises "OpenClaw + NemoClaw"). The runtime is a NVIDIA OpenClaw
-    # wrapper; this read-side facade reads its DuckDB events (tagged
-    # agent_type='nemoclaw') so /api/agents + the runtime switcher list it
-    # alongside the rest. Register only when detect() finds nemoclaw-tagged
-    # events already in the store so an OSS install with no NemoClaw data
-    # does not clutter the multi-agent view.
-    #
-    # NB: NemoClawAdapter (runtime) is distinct from NeMo Guardrails
-    # (governance feature, agent_type='nemo'). The latter is exposed via
-    # routes/nemoclaw.py governance endpoints, NOT /api/agents.
-    try:
-        from clawmetry.adapters.nemo import NemoClawAdapter
-        _nemoclaw_reader = NemoClawAdapter()
-        if _nemoclaw_reader.detect().detected:
-            _adapter_registry.register(_nemoclaw_reader)
-    except Exception as _nemo_err:  # pragma: no cover - defensive
-        import logging as _logging
-        _logging.getLogger(__name__).debug("Skipped NemoClaw reader registration: %s", _nemo_err)
-
-    # Non-OpenClaw runtimes ClawMetry can observe via a dedicated reader adapter
-    # (Hermes, Claude Code, Codex, Cursor, PicoClaw, NanoClaw, ...). Each uses
-    # its own native session format. Register each only when its own cheap,
-    # never-raising detect() reports the runtime present on this host, so an
-    # absent runtime never clutters the multi-agent view. The single source of
-    # truth for which runtimes exist is sync._family_adapter_classes().
-    try:
-        from clawmetry.sync import _family_adapter_classes as _fam_classes
-        for _family_cls in _fam_classes():
-            try:
-                _inst = _family_cls()
-                # A licensed install's clawmetry-pro plugin registers its own
-                # (closed) adapter for some runtimes at import time, before this
-                # loop runs. Don't clobber it — the registry intentionally lets
-                # plugins override the bundled adapter. Free installs have no
-                # plugin, so this is a no-op and OSS registers its own.
-                if _adapter_registry.get(_inst.name) is not None:
-                    continue
-                if _inst.detect().detected:
-                    _adapter_registry.register(_inst)
-            except Exception as _fam_err:  # pragma: no cover - defensive
-                import logging as _logging
-                _logging.getLogger(__name__).debug(
-                    "Skipped %s registration: %s", _family_cls.__name__, _fam_err
-                )
-    except Exception as _fam_import_err:  # pragma: no cover - defensive
-        import logging as _logging
-        _logging.getLogger(__name__).debug(
-            "Family-runtime adapters unavailable: %s", _fam_import_err
-        )
-
-    # Local-OSS shims for cloud-only endpoints. Return empty arrays so the
-    # Approvals tab renders cleanly without cloud sync.
-    _oss_note = ("OSS install — connect to ClawMetry Cloud "
-                 "(`clawmetry connect`) to enable cloud-mediated approvals.")
-    @app.route("/api/cloud/approvals", endpoint="oss_approvals_shim")
-    def _oss_approvals_shim():
-        from flask import jsonify as _jsonify
-        return _jsonify({"approvals": [], "count": 0, "note": _oss_note})
-
-    @app.route("/api/cloud/policies", endpoint="oss_policies_shim",
-               methods=["GET", "POST"])
-    def _oss_policies_shim():
-        from flask import jsonify as _jsonify, request as _req
-        if _req.method == "POST":
-            return _jsonify({"error": "Connect to ClawMetry Cloud to save "
-                             "policies from the UI.", "note": _oss_note}), 402
-        return _jsonify({"policies": [], "count": 0, "note": _oss_note})
-
-    @app.route("/api/cloud/integrations", endpoint="oss_integrations_shim",
-               methods=["GET", "POST"])
-    def _oss_integrations_shim():
-        from flask import jsonify as _jsonify, request as _req
-        if _req.method == "POST":
-            return _jsonify({"error": "Connect to ClawMetry Cloud to save "
-                             "integrations.", "note": _oss_note}), 402
-        return _jsonify({"integrations": [], "count": 0, "note": _oss_note})
 
     # vivekchand/clawmetry#748 — Initial-sync progress for the dashboard
     # banner. The sync daemon writes ~/.clawmetry/sync_progress.json after
@@ -11719,31 +6514,3261 @@ def detect_config(args=None):
         except Exception as _e:
             return _jsonify({"error": f"unreadable: {_e}"}), 500
 
-    # #1937: cloud-status tri-state so the dashboard banner JS knows whether
-    # to show the "Syncing your OpenClaw workspace" banner at all. The banner
-    # describes CLOUD-side work, so it's misleading (or just frozen) when:
-    #   - cloud sync is opt-out disabled (CLAWMETRY_NO_CLOUD=1 or
-    #     ~/.clawmetry/nocloud), or
-    #   - the user never connected (no config.json) so there's nothing to sync.
-    # The banner only mounts when configured=true AND disabled=false.
-    @app.route("/api/cloud-status", endpoint="cloud_status")
-    def _cloud_status():
-        from flask import jsonify as _jsonify
-        from clawmetry.config import is_cloud_disabled, NOCLOUD_MARKER_PATH
-        cfg_path = os.path.expanduser("~/.clawmetry/config.json")
-        api_key = ""
-        if os.path.isfile(cfg_path):
+
+def _detect_workspace_from_config():
+    """Try to read workspace from Moltbot/OpenClaw agent config."""
+    config_paths = [
+        os.path.expanduser("~/.clawdbot/agents/main/config.json"),
+        os.path.expanduser("~/.clawdbot/config.json"),
+    ]
+    for cp in config_paths:
+        try:
+            with open(cp) as f:
+                data = json.load(f)
+                ws = data.get("workspace") or data.get("workspaceDir")
+                if ws:
+                    return os.path.expanduser(ws)
+        except (FileNotFoundError, json.JSONDecodeError, KeyError):
+            pass
+    return None
+
+
+def _detect_gateway_port():
+    """Detect the OpenClaw gateway port from config files or environment."""
+    # Check environment variable first
+    env_port = os.environ.get("OPENCLAW_GATEWAY_PORT", "").strip()
+    if env_port:
+        try:
+            return int(env_port)
+        except ValueError:
+            pass
+    # Try reading from gateway config
+    # Try JSON configs first (openclaw.json / moltbot.json / clawdbot.json)
+    _oc_dir = _get_openclaw_dir()
+    json_paths = [
+        os.path.join(_oc_dir, "openclaw.json"),
+        os.path.join(_oc_dir, "moltbot.json"),
+        os.path.join(_oc_dir, "clawdbot.json"),
+        os.path.expanduser("~/.clawdbot/clawdbot.json"),
+    ]
+    for jp in json_paths:
+        try:
+            import json as _json
+
+            with open(jp) as f:
+                cfg = _json.load(f)
+            gw = cfg.get("gateway", {})
+            if isinstance(gw, dict) and "port" in gw:
+                return int(gw["port"])
+        except (FileNotFoundError, ValueError, KeyError, TypeError):
+            pass
+    # Try YAML configs
+    yaml_paths = [
+        os.path.expanduser("~/.openclaw/gateway.yaml"),
+        os.path.expanduser("~/.openclaw/gateway.yml"),
+        os.path.expanduser("~/.clawdbot/gateway.yaml"),
+        os.path.expanduser("~/.clawdbot/gateway.yml"),
+    ]
+    for cp in yaml_paths:
+        try:
+            with open(cp) as f:
+                for line in f:
+                    line = line.strip()
+                    if line.startswith("port:"):
+                        port_val = line.split(":", 1)[1].strip()
+                        return int(port_val)
+        except (FileNotFoundError, ValueError, IndexError):
+            pass
+    return 18789  # Default OpenClaw gateway port
+
+
+def _detect_gateway_token():
+    """Detect the OpenClaw gateway auth token from env, config files, or running process."""
+    # 1. Environment variable (most reliable - matches running gateway)
+    env_token = os.environ.get("OPENCLAW_GATEWAY_TOKEN", "").strip()
+    if env_token:
+        return env_token
+    # 2. Try reading from running gateway process env (Linux only)
+    try:
+        import subprocess as _sp
+
+        result = _sp.run(
+            ["pgrep", "-f", "openclaw-gateway"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+        for pid in result.stdout.strip().split("\n"):
+            pid = pid.strip()
+            if pid:
+                try:
+                    with open(f"/proc/{pid}/environ", "r") as f:
+                        env_data = f.read()
+                    for entry in env_data.split("\0"):
+                        if entry.startswith("OPENCLAW_GATEWAY_TOKEN="):
+                            return entry.split("=", 1)[1]
+                except (PermissionError, FileNotFoundError):
+                    pass
+    except Exception:
+        pass
+    # 3. Config files
+    _oc_dir = _get_openclaw_dir()
+    json_paths = [
+        os.path.join(_oc_dir, "openclaw.json"),
+        os.path.join(_oc_dir, "moltbot.json"),
+        os.path.join(_oc_dir, "clawdbot.json"),
+        os.path.expanduser("~/.clawdbot/clawdbot.json"),
+    ]
+    for jp in json_paths:
+        try:
+            import json as _json
+
+            with open(jp) as f:
+                cfg = _json.load(f)
+            # Primary path on current OpenClaw: cfg["gateway"]["auth"]["token"].
+            # Some installs / older schemas store the token at top-level
+            # cfg["auth"]["token"] (issue #1127). Try the nested gateway
+            # path first, then the top-level auth path so we cover both
+            # without breaking the common case.
+            gw = cfg.get("gateway", {})
+            if isinstance(gw, dict):
+                gw_auth = gw.get("auth", {})
+                if isinstance(gw_auth, dict) and gw_auth.get("token"):
+                    return gw_auth["token"]
+            top_auth = cfg.get("auth", {})
+            if isinstance(top_auth, dict) and top_auth.get("token"):
+                return top_auth["token"]
+        except (FileNotFoundError, ValueError, KeyError, TypeError):
+            pass
+    return None
+
+
+def _detect_disk_mounts():
+    """Detect mounted filesystems to monitor (root + any large data drives)."""
+    mounts = ["/"]
+    try:
+        with open("/proc/mounts") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) >= 2:
+                    mount_point = parts[1]
+                    fs_type = parts[2] if len(parts) > 2 else ""
+                    # Include additional data mounts (skip virtual/special filesystems)
+                    if (
+                        mount_point.startswith("/mnt/")
+                        or mount_point.startswith("/data")
+                    ) and fs_type not in (
+                        "tmpfs",
+                        "devtmpfs",
+                        "proc",
+                        "sysfs",
+                        "cgroup",
+                        "cgroup2",
+                    ):
+                        mounts.append(mount_point)
+    except (IOError, OSError):
+        pass
+    return mounts
+
+
+def get_public_ip():
+    """Get the machine's public IP address (useful for cloud/VPS users)."""
+    try:
+        import urllib.request
+
+        return (
+            urllib.request.urlopen("https://api.ipify.org", timeout=2)
+            .read()
+            .decode()
+            .strip()
+        )
+    except Exception:
+        return None
+
+
+def get_local_ip():
+    """Get the machine's LAN IP address."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(0.2)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except (socket.error, OSError):
+        # Network unavailable or socket error - common in offline/restricted environments
+        return "127.0.0.1"
+    except Exception as e:
+        print(f"[warn]  Warning: Unexpected error getting local IP: {e}")
+        return "127.0.0.1"
+
+
+# ── HTML Template ───────────────────────────────────────────────────────
+
+
+import os
+import sys
+
+# Force UTF-8 output on Windows (emoji in BANNER would crash with cp1252)
+if sys.platform == "win32":
+    import io
+
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
+
+import threading
+from datetime import timezone, timedelta
+from flask import (
+    Flask,
+)
+
+# History / time-series module
+try:
+    from history import HistoryDB, HistoryCollector, AgentReliabilityScorer
+
+    _HAS_HISTORY = True
+except ImportError:
+    _HAS_HISTORY = False
+    HistoryDB = None
+    HistoryCollector = None
+    AgentReliabilityScorer = None
+
+_history_db = None
+_history_collector = None
+
+# Optional: OpenTelemetry protobuf support for OTLP receiver
+_HAS_OTEL_PROTO = False
+try:
+    from opentelemetry.proto.collector.metrics.v1 import metrics_service_pb2
+    from opentelemetry.proto.collector.trace.v1 import trace_service_pb2
+    from opentelemetry.proto.collector.logs.v1 import logs_service_pb2
+
+    _HAS_OTEL_PROTO = True
+except ImportError:
+    metrics_service_pb2 = None
+    trace_service_pb2 = None
+    logs_service_pb2 = None
+
+
+app = Flask(
+    __name__,
+    static_folder=os.path.join(os.path.dirname(__file__), 'clawmetry', 'static'),
+    template_folder=os.path.join(os.path.dirname(__file__), 'clawmetry', 'templates'),
+)
+
+# Cap request body size (DoS guard). OTLP/JSON batches and config posts are
+# small; a 32 MB ceiling lets Flask reject oversized bodies (413) before they
+# are read into memory. Override with CLAWMETRY_MAX_REQUEST_MB for large OTLP
+# exporters.
+try:
+    _MAX_REQUEST_MB = int(os.environ.get("CLAWMETRY_MAX_REQUEST_MB", "32"))
+except (TypeError, ValueError):
+    _MAX_REQUEST_MB = 32
+app.config["MAX_CONTENT_LENGTH"] = max(1, _MAX_REQUEST_MB) * 1024 * 1024
+
+# ── Cross-platform helpers ──────────────────────────────────────────────
+import platform as _platform
+
+
+# _grep_log_file, _tail_lines, _get_log_dirs moved to helpers/logs.py (re-exported above)
+
+
+# _detect_host_hardware moved to helpers/hardware.py (re-exported above)
+
+
+_CURRENT_PLATFORM = _platform.system().lower()
+# ── End cross-platform helpers ──────────────────────────────────────────
+
+# ── Configuration (auto-detected, overridable via CLI/env) ──────────────
+MC_URL = os.environ.get("MC_URL", "")  # Optional Mission Control URL, empty = disabled
+WORKSPACE = None
+MEMORY_DIR = None
+LOG_DIR = None
+SESSIONS_DIR = None
+USER_NAME = None
+GATEWAY_URL = None  # e.g. http://localhost:18789
+GATEWAY_TOKEN = None  # Bearer token for /tools/invoke
+CET = timezone(timedelta(hours=1))
+# SSE_MAX_SECONDS moved to helpers/streams.py (re-exported above)
+# Stream-slot caps + state moved to helpers/streams.py (re-exported above)
+EXTRA_SERVICES = []  # List of {'name': str, 'port': int} from --monitor-service flags
+# _active_brain_stream_clients moved to helpers/streams.py
+
+# ── Multi-Node Fleet Configuration ─────────────────────────────────────
+FLEET_API_KEY = os.environ.get("CLAWMETRY_FLEET_KEY", "")
+FLEET_DB_PATH = None  # Set via CLI or auto-detected
+FLEET_NODE_TIMEOUT = 300  # seconds before node is considered offline
+
+# ── Stuck-Session Detection ────────────────────────────────────────────
+STUCK_SESSION_TIMEOUT_SEC = 300   # 5 min silent → warning alert
+STUCK_SESSION_CRITICAL_SEC = 900  # 15 min silent → critical alert
+_STUCK_SESSION_MAX_WINDOW_SEC = 7200  # beyond 2 h, assume completed — stop alerting
+_STUCK_SESSION_COOLDOWN_SEC = 1800  # per-session alert cooldown (30 min)
+_stuck_session_cooldowns: dict = {}  # session_id → last alert timestamp
+
+# ── Budget & Alert Configuration ───────────────────────────────────────
+_budget_paused = False
+_budget_paused_at = 0
+_budget_paused_reason = ""
+_budget_alert_cooldowns = {}  # rule_id -> last_fired_timestamp
+_AGENT_DOWN_SECONDS = 300  # 5 min with no OTLP data = agent down alert
+
+# ── Heartbeat Gap Alerting ─────────────────────────────────────────────
+_last_heartbeat_ts = 0  # timestamp of last detected heartbeat event
+_heartbeat_interval_sec = 1800  # default 30 min, auto-detected from config
+_heartbeat_silent_since = 0  # when silence was first detected (0 = not silent)
+
+
+def _detect_heartbeat_interval():
+    """Read heartbeat interval from OpenClaw config."""
+    global _heartbeat_interval_sec
+    for cf in [
+        os.path.expanduser("~/.clawdbot/openclaw.json"),
+        os.path.expanduser("~/.openclaw/openclaw.json"),
+    ]:
+        try:
+            with open(cf) as f:
+                cfg = json.load(f)
+            hb = cfg.get("agents", {}).get("defaults", {}).get("heartbeat", {})
+            every = hb.get("every", "")
+            if every:
+                import re as _re_hb
+
+                m = _re_hb.match(
+                    r"^(\d+)\s*(m|min|h|hr|s|sec)?$", str(every).strip().lower()
+                )
+                if m:
+                    val = int(m.group(1))
+                    unit = m.group(2) or "m"
+                    if unit.startswith("h"):
+                        _heartbeat_interval_sec = val * 3600
+                    elif unit.startswith("s"):
+                        _heartbeat_interval_sec = val
+                    else:
+                        _heartbeat_interval_sec = val * 60
+                    return
+        except Exception:
+            continue
+
+
+def _record_heartbeat():
+    """Record that a heartbeat event was observed."""
+    global _last_heartbeat_ts, _heartbeat_silent_since
+    _last_heartbeat_ts = time.time()
+    _heartbeat_silent_since = 0  # reset silence tracker
+
+
+def _detect_sandbox_metadata():
+    """Detect sandbox environment metadata. Returns dict or None."""
+    sandbox = {}
+    # Check environment variables (set by container wrappers like NemoClaw, Docker, etc.)
+    name = os.environ.get("SANDBOX_NAME") or os.environ.get("CONTAINER_NAME")
+    stype = os.environ.get("SANDBOX_TYPE") or os.environ.get("CONTAINER_TYPE")
+    status = os.environ.get("SANDBOX_STATUS", "running")
+    # Check if running inside Docker
+    in_docker = os.path.exists("/.dockerenv")
+    if not in_docker:
+        try:
+            with open("/proc/1/cgroup", "r") as f:
+                in_docker = "docker" in f.read() or "containerd" in f.read()
+        except Exception:
+            pass
+    # Check openclaw.json for sandbox config
+    cfg = _load_gw_config()
+    sandbox_cfg = cfg.get("sandbox", {}) if isinstance(cfg, dict) else {}
+    if isinstance(sandbox_cfg, dict) and sandbox_cfg:
+        name = name or sandbox_cfg.get("name")
+        stype = stype or sandbox_cfg.get("type")
+        status = sandbox_cfg.get("status", status)
+    if name or stype or in_docker:
+        sandbox["name"] = name or ("Docker Container" if in_docker else "Unknown")
+        sandbox["type"] = stype or ("docker" if in_docker else "unknown")
+        sandbox["status"] = status
+        return sandbox
+    return None
+
+
+def _detect_inference_metadata():
+    """Detect inference provider metadata. Returns dict or None."""
+    provider = os.environ.get("INFERENCE_PROVIDER")
+    model = os.environ.get("INFERENCE_MODEL")
+    # Check openclaw.json
+    cfg = _load_gw_config()
+    if isinstance(cfg, dict):
+        inf_cfg = cfg.get("inference", {})
+        if isinstance(inf_cfg, dict) and inf_cfg:
+            provider = provider or inf_cfg.get("provider")
+            model = model or inf_cfg.get("model")
+        # Also check default model from standard config
+        if not model:
+            model = cfg.get("model") or cfg.get("default_model")
+        if not provider and model:
+            # Infer provider from model name
+            m = (model or "").lower()
+            if "claude" in m or "anthropic" in m:
+                provider = "Anthropic"
+            elif "gpt" in m or "o1" in m or "o3" in m or "o4" in m:
+                provider = "OpenAI"
+            elif "gemini" in m:
+                provider = "Google"
+            elif "llama" in m or "mistral" in m or "mixtral" in m:
+                provider = "Local/Ollama"
+    if provider or model:
+        return {"provider": provider, "model": model}
+    return None
+
+
+def _detect_security_metadata():
+    """Detect security posture metadata. Returns dict or None."""
+    security = {}
+    cfg = _load_gw_config()
+    if isinstance(cfg, dict):
+        sec_cfg = cfg.get("security", {})
+        if isinstance(sec_cfg, dict):
+            if "sandbox_enabled" in sec_cfg:
+                security["sandbox_enabled"] = sec_cfg["sandbox_enabled"]
+            if "network_policy" in sec_cfg:
+                security["network_policy"] = sec_cfg["network_policy"]
+        # Check exec security mode
+        exec_cfg = cfg.get("exec", {})
+        if isinstance(exec_cfg, dict) and exec_cfg.get("security"):
+            security["exec_security"] = exec_cfg["security"]
+        # Check if auth is configured
+        if cfg.get("auth") or cfg.get("token"):
+            security["auth_enabled"] = True
+        # Check bind address
+        bind = cfg.get("bind") or cfg.get("host")
+        if bind:
+            security["bind_address"] = bind
+            security["localhost_only"] = bind in ("127.0.0.1", "localhost", "::1")
+    # Check Docker sandbox
+    if os.path.exists("/.dockerenv"):
+        security["sandbox_enabled"] = True
+        security["sandbox_type"] = "docker"
+    if security:
+        return security
+    return None
+
+
+def _get_heartbeat_status():
+    """Return heartbeat gap status for the API."""
+    now = time.time()
+    interval = _heartbeat_interval_sec
+    threshold = interval * 1.5
+    gap_sec = (now - _last_heartbeat_ts) if _last_heartbeat_ts > 0 else 0
+    status = "unknown"
+    if _last_heartbeat_ts == 0:
+        status = "unknown"
+    elif gap_sec <= interval:
+        status = "ok"
+    elif gap_sec <= threshold:
+        status = "warning"
+    else:
+        status = "silent"
+    return {
+        "status": status,
+        "last_heartbeat_ts": _last_heartbeat_ts,
+        "gap_seconds": int(gap_sec) if _last_heartbeat_ts > 0 else None,
+        "interval_seconds": interval,
+        "threshold_seconds": int(threshold),
+        "silent_since": _heartbeat_silent_since
+        if _heartbeat_silent_since > 0
+        else None,
+    }
+
+
+# ── Agent-presence detection (no-agent empty-state, sibling of #1604) ──
+# Distinct from ``_get_heartbeat_status``:
+#   * heartbeat-status answers "has THIS install's daemon checked in yet?"
+#     (transient race, resolves in ~30s — drives #1631's onboarding banner)
+#   * detect_agent_install() answers "is there any underlying agent at
+#     all?" (persistent until the user installs one — drives the
+#     "No OpenClaw or NemoClaw detected" page-level empty-state).
+# Cached 60s so every tab switch doesn't re-stat 4+ paths and shell out
+# to ``shutil.which``.
+_agent_presence_cache = {"ts": 0.0, "value": None}
+_AGENT_PRESENCE_TTL_SEC = 60
+
+
+def _openclaw_gateway_running():
+    """True only if the OpenClaw gateway is actually live (pid alive or the
+    JSON-RPC port is listening). Stat + a 200ms localhost probe; never raises."""
+    home = os.environ.get("OPENCLAW_HOME") or os.path.expanduser("~/.openclaw")
+    pid_path = os.path.join(home, "gateway", "gateway.pid")
+    try:
+        if os.path.exists(pid_path):
+            with open(pid_path) as fh:
+                pid = int((fh.read() or "0").strip())
+            if pid > 0:
+                os.kill(pid, 0)
+                return True
+    except (OSError, ValueError):
+        pass
+    try:
+        import socket as _sock
+        s = _sock.socket(_sock.AF_INET, _sock.SOCK_STREAM)
+        s.settimeout(0.2)
+        rc = s.connect_ex(("127.0.0.1", 18789))
+        s.close()
+        return rc == 0
+    except Exception:
+        return False
+
+
+def _detect_openclaw_install():
+    """Return True only when OpenClaw is GENUINELY installed (a real artifact),
+    not when only ClawMetry's own ~/.openclaw scratch dir exists.
+
+    ClawMetry creates ~/.openclaw/workspace (it drops .clawmetry-fleet.db /
+    .clawmetry-metrics.json there), so "the dir exists / is non-empty" is NOT a
+    signal — that bare-dir heuristic false-positived OpenClaw on uninstalled
+    machines (fixed 2026-05-30). Cheap stat-only checks; no subprocess, no DuckDB.
+    """
+    import shutil as _shutil
+    # 0. The openclaw CLI on PATH or the app bundle — unambiguous install.
+    if _shutil.which("openclaw") or os.path.isdir("/Applications/OpenClaw.app"):
+        return True
+    home = os.environ.get("OPENCLAW_HOME") or os.path.expanduser("~/.openclaw")
+    if not home:
+        return False
+    # 1. Gateway PID file / live gateway — strongest "is/was running" signal.
+    if os.path.exists(os.path.join(home, "gateway", "gateway.pid")):
+        return True
+    if _openclaw_gateway_running():
+        return True
+    # 2. Session JSONLs (agent has produced events at some point).
+    sess_dir = os.path.join(home, "agents", "main", "sessions")
+    if os.path.isdir(sess_dir):
+        try:
+            for name in os.listdir(sess_dir):
+                if name.endswith(".jsonl"):
+                    return True
+        except OSError:
+            pass
+    # 3. Workspace marker files (SOUL.md / AGENTS.md / MEMORY.md) — a real
+    # OpenClaw workspace, not ClawMetry's scratch dir.
+    ws = os.path.join(home, "workspace")
+    for marker in ("SOUL.md", "AGENTS.md", "MEMORY.md"):
+        if os.path.exists(os.path.join(ws, marker)):
+            return True
+    return False
+
+
+def _detect_nemoclaw_install():
+    """Return True if NemoClaw appears installed. Defers to the existing
+    ``_detect_nemoclaw`` helper but only needs the boolean — avoids the
+    expensive ``nemoclaw list`` subprocess call by short-circuiting on
+    ``shutil.which`` and the config dir."""
+    import shutil as _shutil
+    if _shutil.which("nemoclaw"):
+        return True
+    cfg = os.path.expanduser("~/.nemoclaw")
+    if os.path.isdir(cfg):
+        try:
+            if any(True for _ in os.scandir(cfg)):
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def _detect_any_local_data():
+    """Return True if local DuckDB store has *any* events row. Used as the
+    third leg of the no-agent decision so that an OpenClaw-less user who
+    is none-the-less getting OTLP traces in still gets the normal UI."""
+    try:
+        from clawmetry import local_store  # type: ignore
+        store = local_store.get_store(read_only=True)
+    except Exception:
+        return False
+    # Best-effort: any of these public query helpers returning a row means
+    # "we have data". Wrapped in try/except so a missing-table on a half-
+    # initialised DB never raises into the UI thread.
+    for method, kwargs in (
+        ("query_events", {"limit": 1}),
+        ("query_heartbeats", {"limit": 1}),
+    ):
+        try:
+            fn = getattr(store, method, None)
+            if fn is None:
+                continue
+            rows = fn(**kwargs)
+            if rows:
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def detect_agent_install():
+    """Return ``{openclaw_detected, nemoclaw_detected, any_data, signals}``
+    answering "is there an underlying agent producing data?".
+
+    Cached for ``_AGENT_PRESENCE_TTL_SEC`` (60s) — every tab switch on the
+    dashboard polls this; the underlying filesystem state changes on the
+    order of minutes-hours, not milliseconds.
+    """
+    now = time.time()
+    cached = _agent_presence_cache.get("value")
+    if cached and (now - _agent_presence_cache["ts"]) < _AGENT_PRESENCE_TTL_SEC:
+        return cached
+    openclaw = bool(_detect_openclaw_install())
+    openclaw_running = bool(_openclaw_gateway_running()) if openclaw else False
+    nemoclaw = bool(_detect_nemoclaw_install())
+    any_data = bool(_detect_any_local_data())
+    signals = []
+    if openclaw:
+        signals.append("openclaw")
+    if nemoclaw:
+        signals.append("nemoclaw")
+    if any_data:
+        signals.append("local_data")
+    payload = {
+        "openclaw_detected": openclaw,
+        "openclaw_running": openclaw_running,  # installed AND gateway live
+        "nemoclaw_detected": nemoclaw,
+        "any_data": any_data,
+        "signals": signals,
+        "no_agent": not (openclaw or nemoclaw or any_data),
+    }
+    _agent_presence_cache["ts"] = now
+    _agent_presence_cache["value"] = payload
+    return payload
+
+
+# ── OTLP Metrics Store ─────────────────────────────────────────────────
+METRICS_FILE = None  # Set via CLI/env, defaults to {WORKSPACE}/.clawmetry-metrics.json
+_metrics_lock = threading.Lock()
+_otel_last_received = 0  # timestamp of last OTLP data received
+
+metrics_store = {
+    "tokens": [],  # [{timestamp, input, output, total, model, channel, provider}]
+    "cost": [],  # [{timestamp, usd, model, channel, provider}]
+    "runs": [],  # [{timestamp, duration_ms, model, channel}]
+    "messages": [],  # [{timestamp, channel, outcome, duration_ms}]
+    "webhooks": [],  # [{timestamp, channel, type}]
+    "queues": [],  # [{timestamp, channel, depth}]
+}
+MAX_STORE_ENTRIES = 10_000
+STORE_RETENTION_DAYS = 14
+
+
+def _metrics_file_path():
+    """Get the path to the metrics persistence file."""
+    if METRICS_FILE:
+        return METRICS_FILE
+    if WORKSPACE:
+        return os.path.join(WORKSPACE, ".clawmetry-metrics.json")
+    return os.path.expanduser("~/.clawmetry-metrics.json")
+
+
+def _load_metrics_from_disk():
+    """Load persisted metrics on startup."""
+    global metrics_store, _otel_last_received
+    path = _metrics_file_path()
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, "r") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            for key in metrics_store:
+                if key in data and isinstance(data[key], list):
+                    metrics_store[key] = data[key][-MAX_STORE_ENTRIES:]
+            _otel_last_received = data.get("_last_received", 0)
+        _expire_old_entries()
+    except json.JSONDecodeError as e:
+        print(f"[warn]  Warning: Failed to parse metrics file {path}: {e}")
+        # Create backup of corrupted file
+        backup_path = f"{path}.corrupted.{int(time.time())}"
+        try:
+            os.rename(path, backup_path)
+            print(f"💾 Corrupted file backed up to {backup_path}")
+        except OSError:
+            pass
+    except (IOError, OSError) as e:
+        print(f"[warn]  Warning: Failed to read metrics file {path}: {e}")
+    except Exception as e:
+        print(f"[warn]  Warning: Unexpected error loading metrics: {e}")
+
+
+def _save_metrics_to_disk():
+    """Persist metrics store to JSON file."""
+    path = _metrics_file_path()
+    try:
+        d = os.path.dirname(path)
+        if d:
+            os.makedirs(d, exist_ok=True)
+        data = {}
+        with _metrics_lock:
+            for k in metrics_store:
+                data[k] = list(metrics_store[k])
+        data["_last_received"] = _otel_last_received
+        data["_saved_at"] = time.time()
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(data, f)
+        os.replace(tmp, path)
+    except OSError as e:
+        print(f"[warn]  Warning: Failed to save metrics to {path}: {e}")
+        if "No space left on device" in str(e):
+            print("💾 Disk full! Consider cleaning up old files or expanding storage.")
+    except json.JSONEncodeError as e:
+        print(f"[warn]  Warning: Failed to serialize metrics data: {e}")
+    except Exception as e:
+        print(f"[warn]  Warning: Unexpected error saving metrics: {e}")
+
+
+def _expire_old_entries():
+    """Remove entries older than STORE_RETENTION_DAYS."""
+    cutoff = time.time() - (STORE_RETENTION_DAYS * 86400)
+    with _metrics_lock:
+        for key in metrics_store:
+            metrics_store[key] = [
+                e for e in metrics_store[key] if e.get("timestamp", 0) > cutoff
+            ][-MAX_STORE_ENTRIES:]
+
+
+def _add_metric(category, entry):
+    """Add an entry to the metrics store (thread-safe)."""
+    global _otel_last_received
+    with _metrics_lock:
+        metrics_store[category].append(entry)
+        if len(metrics_store[category]) > MAX_STORE_ENTRIES:
+            metrics_store[category] = metrics_store[category][-MAX_STORE_ENTRIES:]
+        _otel_last_received = time.time()
+    # Check budget on cost entries
+    if category == "cost":
+        try:
+            _budget_check()
+        except Exception:
+            pass
+
+
+def _metrics_flush_loop():
+    """Background thread: save metrics to disk every 60 seconds."""
+    while True:
+        time.sleep(60)
+        try:
+            _expire_old_entries()
+            _save_metrics_to_disk()
+        except KeyboardInterrupt:
+            print("📊 Metrics flush loop shutting down...")
+            break
+        except Exception as e:
+            print(f"[warn]  Warning: Error in metrics flush loop: {e}")
+            # Continue running despite errors
+
+
+def _start_metrics_flush_thread():
+    """Start the background metrics flush thread."""
+    t = threading.Thread(target=_metrics_flush_loop, daemon=True)
+    t.start()
+
+
+def _has_otel_data():
+    """Check if we have any OTLP metrics data."""
+    return any(len(metrics_store[k]) > 0 for k in metrics_store)
+
+
+# ── Multi-Node Fleet Database ───────────────────────────────────────────
+
+_fleet_db_lock = threading.Lock()
+
+
+def _fleet_db_path():
+    """Get path to the fleet SQLite database.
+
+    Always uses ~/.clawmetry/fleet.db, creating the directory if needed.
+    The curl installer creates ~/.clawmetry/ but we must not rely on that --
+    this function is the authoritative path and ensures the dir exists.
+
+    Falls back to a workspace-relative path when WORKSPACE is set (dev mode).
+    """
+    if FLEET_DB_PATH:
+        return FLEET_DB_PATH
+    if WORKSPACE:
+        return os.path.join(WORKSPACE, ".clawmetry-fleet.db")
+    # Always use ~/.clawmetry/fleet.db -- create the dir if the installer
+    # has not run yet or this is a fresh pip install without curl | bash.
+    preferred_dir = os.path.expanduser("~/.clawmetry")
+    try:
+        os.makedirs(preferred_dir, exist_ok=True)
+    except OSError:
+        pass  # makedirs failed (permissions?), fall through to legacy path
+    if os.path.isdir(preferred_dir):
+        return os.path.join(preferred_dir, "fleet.db")
+    # Last resort: legacy flat file in home dir (pre-installer environments)
+    return os.path.expanduser("~/.clawmetry-fleet.db")
+
+
+def _fleet_db():
+    """Get a SQLite connection to the fleet database."""
+    path = _fleet_db_path()
+    # Ensure parent directory exists (defence-in-depth: guards against callers
+    # that bypass _fleet_init_db, and older code paths that skipped makedirs).
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    db = _sqlite3.connect(path, timeout=10)
+    db.row_factory = _sqlite3.Row
+    db.execute("PRAGMA journal_mode=WAL")
+    return db
+
+
+def _fleet_init_db():
+    """Initialize fleet database tables."""
+    path = _fleet_db_path()
+    d = os.path.dirname(path)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    db = _fleet_db()
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS nodes (
+            node_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            hostname TEXT,
+            tags TEXT,
+            api_key_hash TEXT,
+            version TEXT,
+            registered_at REAL,
+            last_seen_at REAL,
+            status TEXT DEFAULT 'unknown'
+        );
+        CREATE TABLE IF NOT EXISTS node_metrics (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            node_id TEXT NOT NULL,
+            timestamp REAL NOT NULL,
+            metrics_json TEXT NOT NULL,
+            FOREIGN KEY (node_id) REFERENCES nodes(node_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_node_metrics_node_ts
+            ON node_metrics(node_id, timestamp DESC);
+    """)
+    db.close()
+
+
+def _fleet_check_key(req):
+    """Validate fleet API key from request header. Returns True if valid."""
+    if not FLEET_API_KEY:
+        return True  # No key configured = open (for dev/testing)
+    key = req.headers.get("X-Fleet-Key", "")
+    return hmac.compare_digest(key, FLEET_API_KEY)
+
+
+def _fleet_update_statuses():
+    """Update node statuses based on last_seen_at."""
+    cutoff = time.time() - FLEET_NODE_TIMEOUT
+    with _fleet_db_lock:
+        db = _fleet_db()
+        db.execute(
+            "UPDATE nodes SET status = 'offline' WHERE last_seen_at < ? AND status != 'offline'",
+            (cutoff,),
+        )
+        db.commit()
+        db.close()
+
+
+def _fleet_prune_metrics():
+    """Remove metrics older than 7 days."""
+    cutoff = time.time() - (7 * 86400)
+    with _fleet_db_lock:
+        db = _fleet_db()
+        db.execute("DELETE FROM node_metrics WHERE timestamp < ?", (cutoff,))
+        db.commit()
+        db.close()
+
+
+def _fleet_maintenance_loop():
+    """Background thread: update statuses and prune old metrics."""
+    while True:
+        time.sleep(300)  # every 5 minutes
+        try:
+            _fleet_update_statuses()
+            _fleet_prune_metrics()
+        except Exception as e:
+            print(f"Warning: Fleet maintenance error: {e}")
+
+
+def _start_fleet_maintenance_thread():
+    """Start the background fleet maintenance thread."""
+    t = threading.Thread(target=_fleet_maintenance_loop, daemon=True)
+    t.start()
+
+
+# ── Stuck-Session Health Loop ──────────────────────────────────────────
+
+
+def _check_stuck_sessions() -> None:
+    """Fire a stuck_session alert for any session silent longer than STUCK_SESSION_TIMEOUT_SEC.
+
+    Uses the session's updatedAt (ms) as the last-activity proxy.  For the
+    gateway-RPC path, sessions.list only contains live sessions, making this
+    reliable.  For the file-based fallback, file mtime serves as the proxy;
+    we cap the upper window at 2 h to avoid alerting on sessions that simply
+    finished without a terminal event.
+    """
+    global _stuck_session_cooldowns
+    now = time.time()
+    try:
+        sessions = _get_sessions()
+    except Exception:
+        return
+    for s in sessions:
+        sid = s.get("sessionId", "")
+        if not sid:
+            continue
+        # Don't alert on ClawMetry's own helper sessions (clawmetry-fix /
+        # clawmetry-selfevolve / clawmetry-mem-probe …) — they're our plumbing,
+        # not the user's agent activity. Override: CLAWMETRY_SHOW_INTERNAL_SESSIONS=1.
+        from clawmetry.config import hide_clawmetry_session
+        if hide_clawmetry_session(sid):
+            continue
+        updated_ms = s.get("updatedAt") or 0
+        if not updated_ms:
+            continue
+        age_sec = now - (updated_ms / 1000.0)
+        if age_sec < STUCK_SESSION_TIMEOUT_SEC:
+            continue  # still active
+        if age_sec > _STUCK_SESSION_MAX_WINDOW_SEC:
+            continue  # too old — likely completed, not stuck
+        last_alerted = _stuck_session_cooldowns.get(sid, 0)
+        if now - last_alerted < _STUCK_SESSION_COOLDOWN_SEC:
+            continue
+        _stuck_session_cooldowns[sid] = now
+        severity = "critical" if age_sec >= STUCK_SESSION_CRITICAL_SEC else "warning"
+        minutes = int(age_sec / 60)
+        # Build a richer, human-readable label so users see WHAT got stuck, not
+        # a UUID prefix. Order of preference: first user prompt (= the actual
+        # task the agent was given) → displayName (if it isn't just a UUID
+        # prefix itself) → channel + agent + model fallback → UUID prefix.
+        label = _stuck_session_label(s, sid)
+        agent = s.get("agent", "main")
+        msg = (
+            f'Session "{label}" appears stuck — no activity for {minutes} min'
+            f" (agent: {agent})"
+        )
+        # rule_id carries the FULL session id (was [:32] truncated, which broke
+        # frontend deep-links for standard UUID/UUID-ish session keys). Exact
+        # match still works for cooldown lookup.
+        _fire_alert(f"stuck_session_{sid}", "stuck_session", msg, severity=severity)
+
+
+_UUIDISH_RE = _re.compile(r"^[0-9a-f]{6,}([-_][0-9a-f]+)*$", _re.I)
+
+
+def _stuck_session_label(sess: dict, sid: str) -> str:
+    """Render a human-readable label for the stuck-session banner.
+
+    Tries (in order): the session's first user prompt (the actual task) →
+    the gateway-supplied displayName (if it isn't a bare UUID) → a context
+    blurb (channel · agent · model) → a UUID prefix. Bounded to ~60 chars.
+    Never raises — falls through to ``sid[:16]`` on any error so the alert
+    still fires.
+    """
+    try:
+        prompt = _first_user_prompt_for_session(sid)
+        if prompt:
+            return prompt[:60] + ("…" if len(prompt) > 60 else "")
+        name = (sess.get("displayName") or "").strip()
+        # Skip pure UUID-prefix display names (the gateway returns these when
+        # the agent never set a real one — they're noise to the user).
+        if name and not _UUIDISH_RE.match(name):
+            return name[:60]
+        bits = [b for b in (sess.get("channel"), sess.get("agent"), sess.get("model")) if b]
+        if bits:
+            return " · ".join(str(b) for b in bits)[:60]
+    except Exception:
+        pass
+    return sid[:16]
+
+
+def _first_user_prompt_for_session(sid: str) -> str:
+    """Return the first user-message text from the session JSONL, truncated.
+
+    The user prompt is the most informative single piece of context for a
+    stuck session (it's the task the agent was given). Read just enough of
+    the file to extract it; bail on any error (network-mounted dirs, missing
+    file, malformed lines) — the caller has a safe fallback. PR docs:
+    matches ``_extract_spawn_task`` shape (dashboard.py:14825) but as a
+    module-level helper so other features can reuse it.
+    """
+    try:
+        sessions_dir = _get_sessions_dir()
+        fpath = os.path.join(sessions_dir, sid + ".jsonl")
+        if not os.path.isfile(fpath):
+            return ""
+        with open(fpath) as f:
+            for line in f:
+                try:
+                    obj = json.loads(line.strip())
+                except (json.JSONDecodeError, ValueError):
+                    continue
+                # OpenClaw v3 normalises to {type:"prompt.submitted",
+                # data:{finalPromptText:...}}; legacy event shape is
+                # {type:"message", message:{role:"user", content:...}}.
+                if obj.get("type") in ("prompt.submitted",) or obj.get("_v3_type") == "prompt.submitted":
+                    txt = (obj.get("data", {}) or {}).get("finalPromptText") or obj.get("finalPromptText")
+                    if isinstance(txt, str) and txt.strip():
+                        return txt.strip()
+                if obj.get("type") == "message":
+                    m = obj.get("message", {}) or {}
+                    if m.get("role") != "user":
+                        continue
+                    content = m.get("content", "")
+                    if isinstance(content, str) and content.strip():
+                        return content.strip()
+                    if isinstance(content, list):
+                        for block in content:
+                            if isinstance(block, dict) and block.get("type") == "text":
+                                t = block.get("text", "")
+                                if isinstance(t, str) and t.strip():
+                                    return t.strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _session_health_loop() -> None:
+    """Background thread: check for stuck sessions every 30 s."""
+    while True:
+        time.sleep(30)
+        try:
+            _check_stuck_sessions()
+        except Exception as e:
+            print(f"Warning: stuck-session check error: {e}")
+
+
+def _start_session_health_thread() -> None:
+    """Start the background stuck-session detection thread."""
+    t = threading.Thread(target=_session_health_loop, daemon=True)
+    t.start()
+
+
+# ── Budget & Alert Database ────────────────────────────────────────────
+
+
+def _budget_init_db():
+    """Initialize budget and alert tables in the fleet database."""
+    db = _fleet_db()
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS budget_config (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            updated_at REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS alert_rules (
+            id TEXT PRIMARY KEY,
+            type TEXT NOT NULL,
+            threshold REAL NOT NULL,
+            channels TEXT NOT NULL,
+            cooldown_min INTEGER DEFAULT 30,
+            enabled INTEGER DEFAULT 1,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS alert_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            rule_id TEXT,
+            type TEXT NOT NULL,
+            message TEXT NOT NULL,
+            channel TEXT NOT NULL,
+            fired_at REAL NOT NULL,
+            acknowledged INTEGER DEFAULT 0,
+            ack_at REAL,
+            FOREIGN KEY (rule_id) REFERENCES alert_rules(id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_alert_history_fired
+            ON alert_history(fired_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_alert_history_rule
+            ON alert_history(rule_id, fired_at DESC);
+    """)
+    db.close()
+
+
+def _get_budget_config():
+    """Get all budget config as a dict."""
+    defaults = {
+        "daily_limit": 0,
+        "weekly_limit": 0,
+        "monthly_limit": 0,
+        "auto_pause_enabled": False,
+        "auto_pause_threshold_pct": 100,
+        "auto_pause_threshold_usd": 0,
+        "auto_pause_action": "pause",
+        "warning_threshold_pct": 80,
+        "telegram_bot_token": "",
+        "telegram_chat_id": "",
+        # Issue #555 Phase 1 — hard budget cap. Distinct from
+        # ``*_limit`` (soft, warning-thresholded). When ``*_cap_usd`` is
+        # > 0 and current spend meets/exceeds it, ``_is_over_cap()``
+        # returns True and the dashboard banner shows the resume CTA.
+        # ``session_cap_usd`` is accepted now and consumed by per-session
+        # accounting in Phase 2.
+        "daily_cap_usd": 0.0,
+        "monthly_cap_usd": 0.0,
+        "session_cap_usd": 0.0,
+    }
+    try:
+        with _fleet_db_lock:
+            db = _fleet_db()
+            rows = db.execute("SELECT key, value FROM budget_config").fetchall()
+            db.close()
+        for row in rows:
+            k = row["key"]
+            v = row["value"]
+            if k in defaults:
+                if isinstance(defaults[k], bool):
+                    defaults[k] = v.lower() in ("true", "1", "yes")
+                elif isinstance(defaults[k], (int, float)):
+                    try:
+                        defaults[k] = float(v)
+                    except ValueError:
+                        pass
+                else:
+                    defaults[k] = v
+    except Exception:
+        pass
+    return defaults
+
+
+def _set_budget_config(updates):
+    """Update budget config keys."""
+    now = time.time()
+    with _fleet_db_lock:
+        db = _fleet_db()
+        for k, v in updates.items():
+            db.execute(
+                "INSERT OR REPLACE INTO budget_config (key, value, updated_at) VALUES (?, ?, ?)",
+                (k, str(v), now),
+            )
+        db.commit()
+        db.close()
+
+
+_SEVERITY_LEVELS = {"info": 0, "warning": 1, "critical": 2}
+_SEVERITY_COLORS_SLACK = {"info": "#36a64f", "warning": "#f59e0b", "critical": "#ef4444"}
+_SEVERITY_COLORS_DISCORD = {"info": 3581519, "warning": 16023040, "critical": 15680580}
+
+
+def _default_alerts_webhook_config():
+    return {
+        "webhook_url": "",
+        "slack_webhook_url": "",
+        "discord_webhook_url": "",
+        # PagerDuty Events API v2 integration key (32-char hex). Empty = disabled.
+        "pagerduty_routing_key": "",
+        # OpsGenie API key (Authorization: GenieKey ...). Empty = disabled.
+        "opsgenie_api_key": "",
+        # Optional EU host override for OpsGenie ("https://api.eu.opsgenie.com").
+        "opsgenie_api_url": "",
+        "cost_spike_alerts": True,
+        "agent_error_rate_alerts": True,
+        "security_posture_changes": True,
+        "min_severity": "warning",
+    }
+
+
+def _load_alerts_webhook_config():
+    cfg = _default_alerts_webhook_config()
+    try:
+        if os.path.exists(_ALERTS_CONFIG_FILE):
+            with open(_ALERTS_CONFIG_FILE, "r") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                for k in cfg:
+                    if k in data:
+                        cfg[k] = data[k]
+                if "min_severity" in data:
+                    cfg["min_severity"] = data["min_severity"]
+    except Exception:
+        pass
+    return cfg
+
+
+def _save_alerts_webhook_config(updates):
+    cfg = _load_alerts_webhook_config()
+    allowed = {
+        "webhook_url", "slack_webhook_url", "discord_webhook_url",
+        "pagerduty_routing_key", "opsgenie_api_key", "opsgenie_api_url",
+        "cost_spike_alerts", "agent_error_rate_alerts", "security_posture_changes",
+        "min_severity",
+    }
+    for k in allowed:
+        if k in updates:
+            cfg[k] = updates[k]
+    try:
+        os.makedirs(os.path.dirname(_ALERTS_CONFIG_FILE), exist_ok=True)
+        with open(_ALERTS_CONFIG_FILE, "w") as f:
+            json.dump(cfg, f, indent=2)
+    except Exception:
+        pass
+    return cfg
+
+
+def _should_send_webhook_for_type(alert_type):
+    cfg = _load_alerts_webhook_config()
+    if alert_type in (
+        "cost_spike",
+        "daily_threshold_breached",
+        "weekly_threshold_breached",
+    ):
+        return bool(cfg.get("cost_spike_alerts", True))
+    if alert_type == "agent_error_rate":
+        return bool(cfg.get("agent_error_rate_alerts", True))
+    if alert_type == "security_posture_change":
+        return bool(cfg.get("security_posture_changes", True))
+    return True
+
+
+def _severity_passes_filter(severity):
+    """Return True if the given severity meets the configured minimum threshold."""
+    cfg = _load_alerts_webhook_config()
+    min_sev = str(cfg.get("min_severity", "warning")).lower()
+    min_level = _SEVERITY_LEVELS.get(min_sev, 1)
+    sev_level = _SEVERITY_LEVELS.get(str(severity).lower(), 1)
+    return sev_level >= min_level
+
+
+def _send_slack_alert(message, severity="warning", title="ClawMetry Alert"):
+    """Send a Slack-formatted attachment alert using the configured Slack webhook URL."""
+    cfg = _load_alerts_webhook_config()
+    url = str(cfg.get("slack_webhook_url", "")).strip()
+    if not url:
+        return
+    color = _SEVERITY_COLORS_SLACK.get(str(severity).lower(), "#f59e0b")
+    payload = {
+        "attachments": [
+            {
+                "color": color,
+                "title": title,
+                "text": message,
+                "footer": "ClawMetry",
+                "ts": int(time.time()),
+                "fields": [
+                    {"title": "Severity", "value": severity.upper(), "short": True},
+                ],
+            }
+        ]
+    }
+    _send_webhook_alert(url, payload, payload_type="generic")
+
+
+def _send_discord_alert(message, severity="warning", title="ClawMetry Alert"):
+    """Send a Discord embed alert using the configured Discord webhook URL."""
+    cfg = _load_alerts_webhook_config()
+    url = str(cfg.get("discord_webhook_url", "")).strip()
+    if not url:
+        return
+    color = _SEVERITY_COLORS_DISCORD.get(str(severity).lower(), 16023040)
+    payload = {
+        "embeds": [
+            {
+                "title": title,
+                "description": message,
+                "color": color,
+                "fields": [
+                    {"name": "Severity", "value": severity.upper(), "inline": True},
+                ],
+                "footer": {"text": "ClawMetry"},
+                "timestamp": datetime.utcfromtimestamp(time.time()).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"
+                ),
+            }
+        ]
+    }
+    _send_webhook_alert(url, payload, payload_type="generic")
+
+
+def _dispatch_alert(title, message, severity="warning", alert_type=None):
+    """Dispatch an alert to all configured channels (Slack, Discord, generic webhook).
+
+    Respects the global min_severity filter and per-type toggles.
+    Called automatically from _fire_alert() so all alerts reach webhook channels.
+    """
+    if not _severity_passes_filter(severity):
+        return
+    if alert_type and not _should_send_webhook_for_type(alert_type):
+        return
+    cfg = _load_alerts_webhook_config()
+    generic_url = str(cfg.get("webhook_url", "")).strip()
+    slack_url = str(cfg.get("slack_webhook_url", "")).strip()
+    discord_url = str(cfg.get("discord_webhook_url", "")).strip()
+
+    if generic_url:
+        payload = {
+            "type": alert_type or "alert",
+            "title": title,
+            "message": message,
+            "severity": severity,
+            "timestamp": time.time(),
+        }
+        _send_webhook_alert(generic_url, payload, payload_type="generic")
+    if slack_url:
+        _send_slack_alert(message, severity=severity, title=title)
+    if discord_url:
+        _send_discord_alert(message, severity=severity, title=title)
+
+
+def _dispatch_configured_webhooks(alert_type, payload):
+    if not _should_send_webhook_for_type(alert_type):
+        return
+    cfg = _load_alerts_webhook_config()
+    generic_url = str(cfg.get("webhook_url", "")).strip()
+    slack_url = str(cfg.get("slack_webhook_url", "")).strip()
+    discord_url = str(cfg.get("discord_webhook_url", "")).strip()
+    if generic_url:
+        _send_webhook_alert(generic_url, payload, payload_type="generic")
+    if slack_url:
+        _send_webhook_alert(slack_url, payload, payload_type="slack")
+    if discord_url:
+        _send_webhook_alert(discord_url, payload, payload_type="discord")
+
+
+def _fire_alert(rule_id, alert_type, message, channels=None, severity="warning"):
+    """Fire an alert with cooldown check and dispatch to configured webhook channels."""
+    global _budget_alert_cooldowns
+    now = time.time()
+
+    # Check cooldown (default 30 min for budget alerts)
+    cooldown_sec = 1800
+    last_fired = _budget_alert_cooldowns.get(rule_id, 0)
+    if now - last_fired < cooldown_sec:
+        return
+
+    _budget_alert_cooldowns[rule_id] = now
+
+    # Save to alert history
+    if channels is None:
+        channels = ["banner"]
+    try:
+        with _fleet_db_lock:
+            db = _fleet_db()
+            for ch in channels:
+                db.execute(
+                    "INSERT INTO alert_history (rule_id, type, message, channel, fired_at) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (rule_id, alert_type, message, ch, now),
+                )
+            db.commit()
+            db.close()
+    except Exception as e:
+        print(f"Warning: Failed to save alert history: {e}")
+
+    # Send to explicit channels (telegram, banner, webhook)
+    for ch in channels:
+        if ch == "telegram":
+            _send_telegram_alert(message)
+        elif ch == "webhook":
+            pass  # legacy: webhook dispatch now handled below via _dispatch_alert
+
+    # LLM-narrated enrichment (issue #1412, Feature C).  Replaces the raw
+    # threshold string with a 1-3 sentence human explanation when the LLM is
+    # available and the event hasn't been coalesced.  Falls back silently.
+    try:
+        from clawmetry import narrator as _narrator
+        _narrated = _narrator.narrate(
+            alert_type or "threshold",
+            {"message": message, "rule_id": rule_id, "alert_type": alert_type,
+             "severity": severity},
+        )
+        if _narrated:
+            message = _narrated
+    except Exception:
+        pass
+
+    # Always dispatch to configured alert channels (Slack / Discord / generic webhook)
+    _dispatch_alert(
+        title=f"ClawMetry Alert [{alert_type}]",
+        message=message,
+        severity=severity,
+        alert_type=alert_type,
+    )
+
+
+def _send_telegram_alert(message):
+    """Send alert via direct Telegram API (preferred) or gateway fallback."""
+    try:
+        cfg = _get_budget_config()
+        token = str(cfg.get("telegram_bot_token", "")).strip()
+        chat_id = str(cfg.get("telegram_chat_id", "")).strip()
+        if token and chat_id:
+            import urllib.request
+
+            url = f"https://api.telegram.org/bot{token}/sendMessage"
+            payload = json.dumps(
+                {
+                    "chat_id": chat_id,
+                    "text": f"[ClawMetry Alert] {message}",
+                    "parse_mode": "Markdown",
+                }
+            ).encode()
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+            )
+            urllib.request.urlopen(req, timeout=10)
+            return
+    except Exception as e:
+        print(f"Warning: Direct Telegram alert failed: {e}")
+    try:
+        _gw_invoke(
+            "message",
+            {
+                "action": "send",
+                "message": f"[ClawMetry Alert] {message}",
+            },
+        )
+    except Exception:
+        pass
+
+
+# PagerDuty and OpsGenie integration constants. The actual payload
+# builders + transport moved to the closed-source clawmetry-pro package
+# (clawmetry_pro/sinks/{pagerduty,opsgenie}.py) per the open-core plan.
+# These constants are public URLs / trivial maps and stay in OSS so the
+# alerts/webhook-test endpoint can reference them for its UI hints
+# without importing the closed package.
+_PD_SEVERITY = {"info": "info", "warning": "warning", "error": "error", "critical": "critical"}
+_OG_PRIORITY = {"info": "P5", "warning": "P3", "error": "P2", "critical": "P1"}
+_PD_EVENTS_URL = "https://events.pagerduty.com/v2/enqueue"
+_OG_DEFAULT_API_URL = "https://api.opsgenie.com/v2/alerts"
+
+
+def _pro_sinks():
+    """Local-only build: no cloud sinks. Always returns ``None``.
+
+    Cached implicitly by the Python import system; first miss pays one
+    ImportError, subsequent misses are a dict lookup.
+    """
+    return None
+
+
+def _build_pagerduty_payload(alert_data: dict, routing_key: str) -> dict:
+    """Delegate to clawmetry-pro's PD payload builder.
+
+    Returns ``{}`` when the closed package is not installed so callers
+    can detect "no payload built" without exception handling. Public OSS
+    cannot actually send PagerDuty events (sink delegation no-ops); this
+    helper is here only for tests and for backward-compatible signatures
+    in routes/alerts.py callers.
+    """
+    sinks = _pro_sinks()
+    if sinks is None:
+        return {}
+    try:
+        return sinks.build_pagerduty_payload(alert_data, routing_key)
+    except Exception:
+        return {}
+
+
+def _build_opsgenie_payload(alert_data: dict) -> dict:
+    """Delegate to clawmetry-pro's OpsGenie payload builder. Returns
+    ``{}`` when the closed package is not installed."""
+    sinks = _pro_sinks()
+    if sinks is None:
+        return {}
+    try:
+        return sinks.build_opsgenie_payload(alert_data)
+    except Exception:
+        return {}
+
+
+def _send_webhook_alert(url, alert_data, payload_type="generic"):
+    """Send alert to a webhook URL (generic JSON, Slack attachment, Discord
+    embed). PagerDuty + OpsGenie are delegated to clawmetry-pro when
+    installed; when not installed the call is a no-op (Pro feature).
+    """
+    # PagerDuty + OpsGenie moved to clawmetry-pro/sinks/. Delegate when
+    # the closed package is installed; log + return when it isn't (so
+    # OSS-only callers don't pretend the alert went out).
+    if payload_type in ("pagerduty", "opsgenie"):
+        import logging as _lg
+        _wh_log = _lg.getLogger("clawmetry.dashboard.webhook")
+        sinks = _pro_sinks()
+        if sinks is None:
+            _wh_log.info(
+                "_send_webhook_alert: %s sink requires clawmetry-pro "
+                "(install with a license key, or use Cloud Pro). "
+                "Alert dropped.", payload_type,
+            )
+            return
+        try:
+            if payload_type == "pagerduty":
+                routing_key = str(alert_data.get("_pd_routing_key", "")).strip()
+                if not routing_key:
+                    return
+                sinks.send_pagerduty(alert_data, routing_key)
+            else:
+                api_key = str(alert_data.get("_og_api_key", "")).strip()
+                if not api_key:
+                    return
+                og_url = (url or "").strip() or None
+                sinks.send_opsgenie(alert_data, api_key, api_url=og_url)
+        except Exception as exc:
+            _wh_log.warning("_send_webhook_alert: %s delegation failed: %s", payload_type, exc)
+        return
+
+    try:
+        import urllib.request as _ur
+
+        extra_headers: dict[str, str] = {}
+        if payload_type == "discord":
+            message_text = (
+                alert_data.get("message")
+                or "[{t}] cost=${c} threshold=${th}".format(
+                    t=alert_data.get("type", "alert"),
+                    c=alert_data.get("cost_usd", 0),
+                    th=alert_data.get("threshold", 0),
+                )
+            )
+            severity = str(alert_data.get("severity", "warning")).lower()
+            color = _SEVERITY_COLORS_DISCORD.get(severity, 16023040)
+            body = {
+                "embeds": [
+                    {
+                        "title": alert_data.get("title", "ClawMetry Alert"),
+                        "description": message_text,
+                        "color": color,
+                        "fields": [
+                            {"name": "Severity", "value": severity.upper(), "inline": True},
+                            {"name": "Type", "value": str(alert_data.get("type", "alert")), "inline": True},
+                        ],
+                        "footer": {"text": "ClawMetry"},
+                        "timestamp": datetime.utcfromtimestamp(time.time()).strftime(
+                            "%Y-%m-%dT%H:%M:%SZ"
+                        ),
+                    }
+                ]
+            }
+        elif payload_type == "slack":
+            message_text = (
+                alert_data.get("message")
+                or "[{t}] cost=${c} threshold=${th}".format(
+                    t=alert_data.get("type", "alert"),
+                    c=alert_data.get("cost_usd", 0),
+                    th=alert_data.get("threshold", 0),
+                )
+            )
+            severity = str(alert_data.get("severity", "warning")).lower()
+            color = _SEVERITY_COLORS_SLACK.get(severity, "#f59e0b")
+            body = {
+                "attachments": [
+                    {
+                        "color": color,
+                        "title": alert_data.get("title", "ClawMetry Alert"),
+                        "text": message_text,
+                        "footer": "ClawMetry",
+                        "ts": int(time.time()),
+                        "fields": [
+                            {"title": "Severity", "value": severity.upper(), "short": True},
+                            {"title": "Type", "value": str(alert_data.get("type", "alert")), "short": True},
+                        ],
+                    }
+                ]
+            }
+        else:
+            body = alert_data
+            target_url = url
+        # PD/OpsGenie branches set their own target_url; everything else uses
+        # the caller-supplied url (covers generic / slack / discord).
+        if payload_type not in ("pagerduty", "opsgenie"):
+            target_url = url
+        data = json.dumps(body).encode()
+        headers = {"Content-Type": "application/json"}
+        headers.update(extra_headers)
+        req = _ur.Request(
+            target_url,
+            data=data,
+            headers=headers,
+            method="POST",
+        )
+        _ur.urlopen(req, timeout=10)
+    except Exception:
+        pass
+
+
+def _dispatch_alert_to_all_sinks(alert_data: dict) -> list[str]:
+    """Send an alert to every configured sink in one shot.
+
+    Returns the list of sinks that were attempted (e.g. ``["slack",
+    "pagerduty"]``). Used by the dispatcher hooks + the /test endpoint.
+    Each ``_send_webhook_alert`` call is best-effort: failures are
+    swallowed so a flaky vendor doesn't break the rest of the fan-out.
+    """
+    cfg = _load_alerts_webhook_config()
+    sent: list = []
+    url = str(cfg.get("webhook_url", "")).strip()
+    if url:
+        _send_webhook_alert(url, alert_data, payload_type="generic")
+        sent.append("generic")
+    slack = str(cfg.get("slack_webhook_url", "")).strip()
+    if slack:
+        _send_webhook_alert(slack, alert_data, payload_type="slack")
+        sent.append("slack")
+    discord = str(cfg.get("discord_webhook_url", "")).strip()
+    if discord:
+        _send_webhook_alert(discord, alert_data, payload_type="discord")
+        sent.append("discord")
+    pd_key = str(cfg.get("pagerduty_routing_key", "")).strip()
+    if pd_key:
+        # Stash the key on the payload so the formatter can read it; it
+        # never leaks into outbound generic/slack/discord bodies because
+        # they don't read the underscore-prefixed keys.
+        _send_webhook_alert(
+            "",  # ignored; PD uses the fixed enqueue endpoint
+            dict(alert_data, _pd_routing_key=pd_key),
+            payload_type="pagerduty",
+        )
+        sent.append("pagerduty")
+    og_key = str(cfg.get("opsgenie_api_key", "")).strip()
+    if og_key:
+        og_url = str(cfg.get("opsgenie_api_url", "")).strip() or _OG_DEFAULT_API_URL
+        _send_webhook_alert(
+            og_url,
+            dict(alert_data, _og_api_key=og_key),
+            payload_type="opsgenie",
+        )
+        sent.append("opsgenie")
+    return sent
+
+
+def _get_alert_rules():
+    """Get all alert rules."""
+    try:
+        with _fleet_db_lock:
+            db = _fleet_db()
+            rows = db.execute(
+                "SELECT * FROM alert_rules ORDER BY created_at DESC"
+            ).fetchall()
+            db.close()
+        return [dict(r) for r in rows]
+    except Exception:
+        return []
+
+
+def _get_alert_history(limit=50):
+    """Get recent alert history."""
+    try:
+        with _fleet_db_lock:
+            db = _fleet_db()
+            rows = db.execute(
+                "SELECT * FROM alert_history ORDER BY fired_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+            db.close()
+        return [dict(r) for r in rows]
+    except Exception:
+        return []
+
+
+def _get_active_alerts():
+    """Get unacknowledged alerts from last 24h."""
+    cutoff = time.time() - 86400
+    try:
+        with _fleet_db_lock:
+            db = _fleet_db()
+            rows = db.execute(
+                "SELECT * FROM alert_history WHERE acknowledged = 0 AND fired_at > ? "
+                "ORDER BY fired_at DESC LIMIT 20",
+                (cutoff,),
+            ).fetchall()
+            db.close()
+        return [dict(r) for r in rows]
+    except Exception:
+        return []
+
+
+def _detect_error_spikes():
+    """Scan recent session JSONL files for per-agent error spikes (GH#954).
+
+    Fires one grouped alert when a session emits >= ERROR_SPIKE_THRESHOLD
+    error events within the last ERROR_SPIKE_WINDOW_SEC seconds, instead of
+    N separate alerts.  Dedup is handled by _fire_alert's per-rule_id cooldown.
+    """
+    from collections import Counter as _Counter
+
+    now = time.time()
+    window_start = now - _ERROR_SPIKE_WINDOW_SEC
+    sessions_dir = _get_sessions_dir()
+    if not os.path.isdir(sessions_dir):
+        return
+
+    for fname in os.listdir(sessions_dir):
+        if not fname.endswith(".jsonl"):
+            continue
+        if ".deleted." in fname or ".trajectory." in fname or ".checkpoint." in fname:
+            continue
+        fpath = os.path.join(sessions_dir, fname)
+        try:
+            if os.path.getmtime(fpath) < window_start - 5:
+                continue
+        except OSError:
+            continue
+
+        sid = fname[: -len(".jsonl")]
+        error_events = []
+        try:
+            with open(fpath, "r") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        obj = json.loads(line)
+                    except Exception:
+                        continue
+                    if obj.get("type") != "error":
+                        continue
+                    raw_ts = (
+                        obj.get("timestamp")
+                        or obj.get("time")
+                        or obj.get("created_at")
+                    )
+                    dt = _parse_event_timestamp(raw_ts, None)
+                    if dt is None:
+                        continue
+                    try:
+                        ts = dt.timestamp()
+                    except Exception:
+                        continue
+                    if ts < window_start:
+                        continue
+                    error_events.append(obj)
+        except OSError:
+            continue
+
+        if len(error_events) < _ERROR_SPIKE_THRESHOLD:
+            continue
+
+        msgs = []
+        for ev in error_events:
+            raw = ev.get("error") or ev.get("message") or ev.get("content") or ""
+            if isinstance(raw, dict):
+                raw = raw.get("content") or raw.get("text") or str(raw)
+            msgs.append(str(raw)[:80])
+        dominant = _Counter(msgs).most_common(1)[0][0] if msgs else "unknown error"
+
+        agent_label = sid if len(sid) <= 24 else sid[:24]
+        count = len(error_events)
+        alert_msg = (
+            f"Error spike: {agent_label}: {dominant} "
+            f"({count}× in {_ERROR_SPIKE_WINDOW_SEC}s)"
+        )
+        rule_id = (
+            "error_spike_"
+            + sid[:20]
+            + "_"
+            + dominant[:30].replace(" ", "_").replace("/", "_")
+        )
+        _fire_alert(
+            rule_id=rule_id,
+            alert_type="error_spike",
+            message=alert_msg,
+            channels=["banner"],
+            severity="error",
+        )
+
+
+def _budget_monitor_loop():
+    """Background thread: check for anomalies, agent-down, and custom alert rules."""
+    global \
+        _budget_alert_cooldowns, \
+        _security_posture_hash, \
+        _budget_paused, \
+        _budget_paused_at, \
+        _budget_paused_reason
+    while True:
+        time.sleep(60)
+        try:
+            now = time.time()
+
+            # Agent-down check
+            if (
+                _otel_last_received > 0
+                and (now - _otel_last_received) > _AGENT_DOWN_SECONDS
+            ):
+                _fire_alert(
+                    rule_id="agent_down",
+                    alert_type="agent_down",
+                    message=f"Agent appears down: no OTLP data for {int((now - _otel_last_received) / 60)} minutes",
+                    channels=["banner", "telegram"],
+                )
+
+            # Heartbeat gap check
+            if _last_heartbeat_ts > 0:
+                hb_gap = now - _last_heartbeat_ts
+                hb_threshold = _heartbeat_interval_sec * 1.5
+                if hb_gap > hb_threshold:
+                    if _heartbeat_silent_since == 0:
+                        globals()["_heartbeat_silent_since"] = now
+                    gap_min = int(hb_gap / 60)
+                    _fire_alert(
+                        rule_id="heartbeat_gap",
+                        alert_type="heartbeat_silent",
+                        message=f"Agent heartbeat silent for {gap_min} minutes (expected every {int(_heartbeat_interval_sec / 60)}m)",
+                        channels=["banner", "telegram"],
+                    )
+
+            # Anomaly check: today's cost > 2x 7-day average
+            status = _get_budget_status()
+            daily_spent = status["daily_spent"]
+            if daily_spent > 0:
+                week_avg = (
+                    status["weekly_spent"] / 7 if status["weekly_spent"] > 0 else 0
+                )
+                if week_avg > 0 and daily_spent > week_avg * 2:
+                    ratio = daily_spent / week_avg
+                    _fire_alert(
+                        rule_id="anomaly_daily",
+                        alert_type="anomaly",
+                        message=f"Spending anomaly: today ${daily_spent:.2f} is {ratio:.1f}x the 7-day average (${week_avg:.2f}/day)",
+                        channels=["banner", "telegram"],
+                    )
+                    _dispatch_configured_webhooks(
+                        "cost_spike",
+                        {
+                            "type": "cost_spike",
+                            "agent": "main",
+                            "cost_usd": round(daily_spent, 4),
+                            "threshold": round(week_avg * 2, 4),
+                            "timestamp": now,
+                            "message": f"Cost spike detected: {ratio:.1f}x daily average",
+                        },
+                    )
+
+            # Token velocity alert (GH#313): detect runaway agent loops
             try:
-                with open(cfg_path) as _f:
-                    api_key = (json.load(_f) or {}).get("api_key", "")
+                vel = _compute_velocity_status()
+                if vel["active"]:
+                    reasons_str = "; ".join(vel["reasons"])
+                    sid_hint = (
+                        f" (session: {vel['triggeringSession'][:12]}...)"
+                        if vel.get("triggeringSession")
+                        else ""
+                    )
+                    msg = f"\u26a1 Runaway loop detected{sid_hint}: {reasons_str}"
+                    _fire_alert(
+                        rule_id="token_velocity",
+                        alert_type="token_velocity",
+                        message=msg,
+                        channels=["banner", "telegram"],
+                    )
+            except Exception as _vel_err:
+                print(f"Warning: velocity check failed: {_vel_err}")
+            # Error-spike detection (GH#954): per-session N-errors-in-window grouping
+            try:
+                _detect_error_spikes()
+            except Exception as _spike_err:
+                print(f"Warning: error spike check failed: {_spike_err}")
+
+
+            # Agent error-rate check from webhook channel metrics (last 60 minutes)
+            window_start = now - 3600
+            total_wh = 0
+            error_wh = 0
+            with _metrics_lock:
+                for e in metrics_store.get("webhooks", []):
+                    ts = e.get("timestamp", 0)
+                    if ts < window_start:
+                        continue
+                    total_wh += 1
+                    et = str(e.get("type", "")).lower()
+                    if et.endswith(".error") or "error" in et:
+                        error_wh += 1
+            if total_wh >= 10:
+                error_rate = (error_wh / total_wh) * 100.0
+                if error_rate >= 20.0:
+                    rule_id = "agent_error_rate_high"
+                    last_fired = _budget_alert_cooldowns.get(rule_id, 0)
+                    if now - last_fired >= 1800:
+                        _budget_alert_cooldowns[rule_id] = now
+                        msg = f"Agent error rate high: {error_rate:.1f}% ({error_wh}/{total_wh}) in the last hour"
+                        _fire_alert(
+                            rule_id=rule_id,
+                            alert_type="agent_error_rate",
+                            message=msg,
+                            channels=["banner", "telegram"],
+                        )
+                        _dispatch_configured_webhooks(
+                            "agent_error_rate",
+                            {
+                                "type": "agent_error_rate",
+                                "agent": "main",
+                                "cost_usd": round(status.get("daily_spent", 0), 4),
+                                "threshold": 20.0,
+                                "timestamp": now,
+                                "message": msg,
+                            },
+                        )
+
+            # Security posture change check
+            posture = _detect_security_metadata() or {}
+            posture_hash = json.dumps(posture, sort_keys=True)
+            if not _security_posture_hash:
+                _security_posture_hash = posture_hash
+            elif posture_hash != _security_posture_hash:
+                _security_posture_hash = posture_hash
+                msg = "Security posture changed (sandbox/auth/network settings updated)"
+                _fire_alert(
+                    rule_id="security_posture_change",
+                    alert_type="security",
+                    message=msg,
+                    channels=["banner", "telegram"],
+                )
+                _dispatch_configured_webhooks(
+                    "security_posture_change",
+                    {
+                        "type": "security_posture_change",
+                        "agent": "main",
+                        "cost_usd": round(status.get("daily_spent", 0), 4),
+                        "threshold": 0,
+                        "timestamp": now,
+                        "message": msg,
+                    },
+                )
+
+            # Daily threshold auto-pause/alert (absolute USD)
+            cfg = _get_budget_config()
+            auto_thr = float(cfg.get("auto_pause_threshold_usd", 0) or 0)
+            auto_action = str(cfg.get("auto_pause_action", "pause") or "pause").lower()
+            if auto_thr > 0 and status.get("daily_spent", 0) >= auto_thr:
+                # Issue #1169: Pro-gate the auto-pause action. Free users
+                # get the same banner, the gateway just keeps running.
+                if auto_action == "pause" and not _auto_pause_allowed():
+                    auto_action = "alert"
+                if auto_action == "pause" and not _budget_paused:
+                    _budget_paused = True
+                    _budget_paused_at = now
+                    _budget_paused_reason = f"Auto-pause threshold exceeded: ${status['daily_spent']:.2f} / ${auto_thr:.2f}"
+                    _fire_alert(
+                        rule_id="auto_pause_daily_usd",
+                        alert_type="threshold",
+                        message=f"AUTO-PAUSE: daily spend ${status['daily_spent']:.2f} exceeded ${auto_thr:.2f}",
+                        channels=["banner", "telegram"],
+                    )
+                    _dispatch_configured_webhooks(
+                        "daily_threshold_breached",
+                        {
+                            "type": "daily_threshold_breached",
+                            "agent": "main",
+                            "cost_usd": round(status.get("daily_spent", 0), 4),
+                            "threshold": round(auto_thr, 4),
+                            "timestamp": now,
+                            "message": _budget_paused_reason,
+                        },
+                    )
+                    _pause_gateway()
+                elif auto_action == "alert":
+                    rule_id = "auto_pause_daily_alert_only"
+                    last_fired = _budget_alert_cooldowns.get(rule_id, 0)
+                    if now - last_fired >= 1800:
+                        _budget_alert_cooldowns[rule_id] = now
+                        msg = f"Daily spend alert threshold exceeded: ${status['daily_spent']:.2f} / ${auto_thr:.2f}"
+                        _fire_alert(
+                            rule_id=rule_id,
+                            alert_type="threshold",
+                            message=msg,
+                            channels=["banner", "telegram"],
+                        )
+                        _dispatch_configured_webhooks(
+                            "daily_threshold_breached",
+                            {
+                                "type": "daily_threshold_breached",
+                                "agent": "main",
+                                "cost_usd": round(status.get("daily_spent", 0), 4),
+                                "threshold": round(auto_thr, 4),
+                                "timestamp": now,
+                                "message": msg,
+                            },
+                        )
+
+            # Custom alert rules
+            rules = _get_alert_rules()
+            for rule in rules:
+                if not rule.get("enabled"):
+                    continue
+                rule_id = rule["id"]
+                rtype = rule["type"]
+                threshold = rule["threshold"]
+                channels = json.loads(rule.get("channels", '["banner"]'))
+                cooldown = rule.get("cooldown_min", 30) * 60
+
+                last_fired = _budget_alert_cooldowns.get(rule_id, 0)
+                if now - last_fired < cooldown:
+                    continue
+
+                fired = False
+                msg = ""
+
+                if rtype == "threshold":
+                    if status["daily_spent"] >= threshold:
+                        msg = f"Daily spending ${status['daily_spent']:.2f} exceeded threshold ${threshold:.2f}"
+                        fired = True
+                elif rtype == "spike":
+                    # Spike: cost in last hour > threshold x average hourly rate
+                    hour_ago = now - 3600
+                    hour_cost = 0
+                    with _metrics_lock:
+                        for e in metrics_store["cost"]:
+                            if e.get("timestamp", 0) >= hour_ago:
+                                hour_cost += e.get("usd", 0)
+                    avg_hourly = status["daily_spent"] / max(
+                        1,
+                        (
+                            now
+                            - datetime.now()
+                            .replace(hour=0, minute=0, second=0, microsecond=0)
+                            .timestamp()
+                        )
+                        / 3600,
+                    )
+                    if avg_hourly > 0 and hour_cost > avg_hourly * threshold:
+                        msg = f"Spending spike: ${hour_cost:.2f} in last hour ({(hour_cost / avg_hourly):.1f}x average)"
+                        fired = True
+                elif rtype == "token_spike":
+                    try:
+                        vel = _compute_velocity_status()
+                    except Exception:
+                        vel = None
+                    if vel:
+                        tokens_per_min = vel.get("tokensIn2Min", 0) / 2.0
+                        if tokens_per_min >= threshold:
+                            sid = vel.get("triggeringSession") or ""
+                            sid_hint = f" (session: {sid[:12]}...)" if sid else ""
+                            msg = (
+                                f"Token spike: {int(tokens_per_min):,} tokens/min "
+                                f"(threshold: {int(threshold):,}/min){sid_hint}"
+                            )
+                            fired = True
+                elif rtype == "unproductive_burn":
+                    # Issue #1707 — forward-progress signal. Fires when any
+                    # session burns >= ``threshold`` tokens per state delta
+                    # over the last 10 min window (genuine spinning, not just
+                    # busy productive burn). Pro rule.
+                    try:
+                        from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+                        from routes.local_query import local_store_via_daemon
+                        since_iso = (_dt.now(_tz.utc) - _td(minutes=10)).strftime(
+                            "%Y-%m-%dT%H:%M:%SZ"
+                        )
+                        rows = local_store_via_daemon(
+                            "query_forward_progress", since=since_iso,
+                        ) or []
+                        worst = None
+                        for r in rows:
+                            try:
+                                if float(r.get("ratio") or 0) >= float(threshold):
+                                    if worst is None or r["ratio"] > worst["ratio"]:
+                                        worst = r
+                            except (TypeError, ValueError):
+                                continue
+                        if worst:
+                            sid = (worst.get("session_id") or "")[:12]
+                            msg = (
+                                f"Unproductive burn: session {sid} burned "
+                                f"{int(worst['tokens']):,} tokens with "
+                                f"{int(worst['state_deltas'])} state deltas "
+                                f"(ratio: {int(worst['ratio']):,} tok/delta, "
+                                f"threshold: {int(threshold):,})"
+                            )
+                            fired = True
+                    except Exception:
+                        pass
+
+                if fired:
+                    _budget_alert_cooldowns[rule_id] = now
+                    try:
+                        with _fleet_db_lock:
+                            db = _fleet_db()
+                            for ch in channels:
+                                db.execute(
+                                    "INSERT INTO alert_history (rule_id, type, message, channel, fired_at) "
+                                    "VALUES (?, ?, ?, ?, ?)",
+                                    (rule_id, rtype, msg, ch, now),
+                                )
+                            db.commit()
+                            db.close()
+                    except Exception:
+                        pass
+                    for ch in channels:
+                        if ch == "telegram":
+                            _send_telegram_alert(msg)
+                        elif ch == "webhook":
+                            webhook_url = rule.get("webhook_url", "")
+                            if webhook_url:
+                                _send_webhook_alert(
+                                    webhook_url,
+                                    {"type": rtype, "message": msg, "timestamp": now},
+                                )
+
+        except Exception as e:
+            print(f"Warning: Budget monitor error: {e}")
+
+
+def _start_budget_monitor_thread():
+    """Start the background budget monitor thread."""
+    t = threading.Thread(target=_budget_monitor_loop, daemon=True)
+    t.start()
+
+
+# ── OTLP Protobuf Helpers ──────────────────────────────────────────────
+
+
+def _otel_attr_value(val):
+    """Convert an OTel AnyValue to a Python value."""
+    if val.HasField("string_value"):
+        return val.string_value
+    if val.HasField("int_value"):
+        return val.int_value
+    if val.HasField("double_value"):
+        return val.double_value
+    if val.HasField("bool_value"):
+        return val.bool_value
+    return str(val)
+
+
+def _get_data_points(metric):
+    """Extract data points from a metric regardless of type."""
+    if metric.HasField("sum"):
+        return metric.sum.data_points
+    elif metric.HasField("gauge"):
+        return metric.gauge.data_points
+    elif metric.HasField("histogram"):
+        return metric.histogram.data_points
+    elif metric.HasField("summary"):
+        return metric.summary.data_points
+    return []
+
+
+def _get_dp_value(dp):
+    """Extract the numeric value from a data point."""
+    if hasattr(dp, "as_double") and dp.as_double:
+        return dp.as_double
+    if hasattr(dp, "as_int") and dp.as_int:
+        return dp.as_int
+    if hasattr(dp, "sum") and dp.sum:
+        return dp.sum
+    if hasattr(dp, "count") and dp.count:
+        return dp.count
+    return 0
+
+
+def _get_dp_attrs(dp):
+    """Extract attributes from a data point."""
+    attrs = {}
+    for attr in dp.attributes:
+        attrs[attr.key] = _otel_attr_value(attr.value)
+    return attrs
+
+
+def _process_otlp_metrics(pb_data, content_encoding=None, content_type=None):
+    """Decode OTLP metrics protobuf/JSON and store relevant data."""
+    req = _otlp_decode(
+        pb_data,
+        metrics_service_pb2.ExportMetricsServiceRequest(),
+        content_encoding,
+        content_type,
+    )
+
+    for resource_metrics in req.resource_metrics:
+        resource_attrs = {}
+        if resource_metrics.resource:
+            for attr in resource_metrics.resource.attributes:
+                resource_attrs[attr.key] = _otel_attr_value(attr.value)
+
+        for scope_metrics in resource_metrics.scope_metrics:
+            for metric in scope_metrics.metrics:
+                name = metric.name
+                ts = time.time()
+
+                if name == "openclaw.tokens":
+                    for dp in _get_data_points(metric):
+                        attrs = _get_dp_attrs(dp)
+                        _add_metric(
+                            "tokens",
+                            {
+                                "timestamp": ts,
+                                "input": attrs.get("input_tokens", 0),
+                                "output": attrs.get("output_tokens", 0),
+                                "total": _get_dp_value(dp),
+                                "model": attrs.get(
+                                    "model", resource_attrs.get("model", "")
+                                ),
+                                "channel": attrs.get(
+                                    "channel", resource_attrs.get("channel", "")
+                                ),
+                                "provider": attrs.get(
+                                    "provider", resource_attrs.get("provider", "")
+                                ),
+                            },
+                        )
+                elif name == "openclaw.cost.usd":
+                    for dp in _get_data_points(metric):
+                        attrs = _get_dp_attrs(dp)
+                        _add_metric(
+                            "cost",
+                            {
+                                "timestamp": ts,
+                                "usd": _get_dp_value(dp),
+                                "model": attrs.get(
+                                    "model", resource_attrs.get("model", "")
+                                ),
+                                "channel": attrs.get(
+                                    "channel", resource_attrs.get("channel", "")
+                                ),
+                                "provider": attrs.get(
+                                    "provider", resource_attrs.get("provider", "")
+                                ),
+                            },
+                        )
+                elif name == "openclaw.run.duration_ms":
+                    for dp in _get_data_points(metric):
+                        attrs = _get_dp_attrs(dp)
+                        _add_metric(
+                            "runs",
+                            {
+                                "timestamp": ts,
+                                "duration_ms": _get_dp_value(dp),
+                                "model": attrs.get(
+                                    "model", resource_attrs.get("model", "")
+                                ),
+                                "channel": attrs.get(
+                                    "channel", resource_attrs.get("channel", "")
+                                ),
+                            },
+                        )
+                elif name == "openclaw.context.tokens":
+                    for dp in _get_data_points(metric):
+                        attrs = _get_dp_attrs(dp)
+                        _add_metric(
+                            "tokens",
+                            {
+                                "timestamp": ts,
+                                "input": _get_dp_value(dp),
+                                "output": 0,
+                                "total": _get_dp_value(dp),
+                                "model": attrs.get(
+                                    "model", resource_attrs.get("model", "")
+                                ),
+                                "channel": attrs.get(
+                                    "channel", resource_attrs.get("channel", "")
+                                ),
+                                "provider": attrs.get(
+                                    "provider", resource_attrs.get("provider", "")
+                                ),
+                            },
+                        )
+                elif name in (
+                    "openclaw.message.processed",
+                    "openclaw.message.queued",
+                    "openclaw.message.duration_ms",
+                ):
+                    for dp in _get_data_points(metric):
+                        attrs = _get_dp_attrs(dp)
+                        outcome = (
+                            "processed"
+                            if "processed" in name
+                            else ("queued" if "queued" in name else "duration")
+                        )
+                        _add_metric(
+                            "messages",
+                            {
+                                "timestamp": ts,
+                                "channel": attrs.get(
+                                    "channel", resource_attrs.get("channel", "")
+                                ),
+                                "outcome": outcome,
+                                "duration_ms": _get_dp_value(dp)
+                                if "duration" in name
+                                else 0,
+                            },
+                        )
+                elif name in (
+                    "openclaw.webhook.received",
+                    "openclaw.webhook.error",
+                    "openclaw.webhook.duration_ms",
+                ):
+                    for dp in _get_data_points(metric):
+                        attrs = _get_dp_attrs(dp)
+                        wtype = (
+                            "received"
+                            if "received" in name
+                            else ("error" if "error" in name else "duration")
+                        )
+                        _add_metric(
+                            "webhooks",
+                            {
+                                "timestamp": ts,
+                                "channel": attrs.get(
+                                    "channel", resource_attrs.get("channel", "")
+                                ),
+                                "type": wtype,
+                            },
+                        )
+                # OTel GenAI metric semconv (OpenLLMetry / OTel SDK auto-instrument
+                # emit these instead of the openclaw.* names). gen_ai.client.
+                # token.usage is a histogram/sum keyed by gen_ai.token.type
+                # (input|output); gen_ai.client.operation.duration is the
+                # request latency. Map them onto the same tiles as the
+                # openclaw.* path so a "bring your own agent" install lights the
+                # token / runs tiles. Unknown metrics stay silently dropped.
+                elif name == "gen_ai.client.token.usage":
+                    for dp in _get_data_points(metric):
+                        attrs = _get_dp_attrs(dp)
+                        ttype = str(attrs.get("gen_ai.token.type", "")).lower()
+                        try:
+                            val = int(_get_dp_value(dp))
+                        except (TypeError, ValueError):
+                            continue
+                        model = attrs.get("gen_ai.request.model") or attrs.get(
+                            "model", resource_attrs.get("model", "")
+                        )
+                        provider = attrs.get("gen_ai.system") or attrs.get(
+                            "gen_ai.provider.name"
+                        ) or attrs.get("provider", resource_attrs.get("provider", ""))
+                        _add_metric(
+                            "tokens",
+                            {
+                                "timestamp": ts,
+                                "input": val if ttype == "input" else 0,
+                                "output": val if ttype == "output" else 0,
+                                "total": val,
+                                "model": model,
+                                "channel": attrs.get(
+                                    "channel", resource_attrs.get("channel", "")
+                                ),
+                                "provider": provider,
+                            },
+                        )
+                elif name == "gen_ai.client.operation.duration":
+                    for dp in _get_data_points(metric):
+                        attrs = _get_dp_attrs(dp)
+                        try:
+                            # semconv unit is seconds; the runs tile stores ms.
+                            dur_ms = float(_get_dp_value(dp)) * 1000.0
+                        except (TypeError, ValueError):
+                            continue
+                        model = attrs.get("gen_ai.request.model") or attrs.get(
+                            "model", resource_attrs.get("model", "")
+                        )
+                        _add_metric(
+                            "runs",
+                            {
+                                "timestamp": ts,
+                                "duration_ms": dur_ms,
+                                "model": model,
+                                "channel": attrs.get(
+                                    "channel", resource_attrs.get("channel", "")
+                                ),
+                            },
+                        )
+
+
+_OTEL_SPAN_KIND_NAMES = {
+    0: "UNSPECIFIED",
+    1: "INTERNAL",
+    2: "SERVER",
+    3: "CLIENT",
+    4: "PRODUCER",
+    5: "CONSUMER",
+}
+
+_OTEL_STATUS_CODE_NAMES = {
+    0: "UNSET",
+    1: "OK",
+    2: "ERROR",
+}
+
+
+def _hex(b):
+    """OTel proto carries trace_id / span_id / parent_span_id as raw bytes.
+    DuckDB stores them as hex strings (matches the OTel spec's canonical
+    text form). ``b'' → ''`` so parent_span_id stays falsy for root spans."""
+    if not b:
+        return ""
+    try:
+        return b.hex() if isinstance(b, (bytes, bytearray)) else str(b)
+    except Exception:
+        return ""
+
+
+def _otel_to_row(span, resource_attrs):
+    """Translate one OTel proto Span (plus its resource attributes) to the
+    dict shape :func:`clawmetry.local_store.LocalStore.ingest_span` expects.
+
+    Issue #1007 / epic #1006. Maps common OTel attribute conventions onto
+    typed columns so the dashboard's usage / trace-tree views don't have
+    to JSON-extract on every read:
+
+      * ``gen_ai.request.model`` / ``llm.model`` / ``model`` → ``model``
+      * ``gen_ai.usage.input_tokens`` / ``llm.usage.prompt_tokens`` →
+        ``tokens_input``
+      * ``gen_ai.usage.output_tokens`` / ``llm.usage.completion_tokens`` →
+        ``tokens_output``
+      * ``gen_ai.usage.total_tokens`` → ``token_count``
+      * ``gen_ai.usage.cost_usd`` / ``llm.usage.cost`` → ``cost_usd``; when the
+        exporter ships no cost (the OTel GenAI norm — cost is not a standard
+        span attribute, so MLflow's OpenClaw plugin et al. emit token-only
+        spans), it is derived from tokens × model pricing, cache-aware, with
+        the provider resolved from ``gen_ai.provider.name`` / ``gen_ai.system``
+        or inferred from the model — same as the #2049 event path.
+      * ``gen_ai.tool.name`` / ``tool.name`` / ``code.function`` → ``tool_name``
+      * ``gen_ai.conversation.id`` / ``session.id`` / ``openclaw.session_id`` →
+        ``session_id``
+      * ``gen_ai.agent.id`` / ``agent.id`` / ``openclaw.agent_id`` (also from
+        resource) → ``agent_id``
+      * ``agent.type`` (also from resource) → ``agent_type``
+      * ``gen_ai.input.messages`` / ``gen_ai.output.messages`` (current semconv)
+        and the legacy ``gen_ai.prompt`` / ``gen_ai.completion`` → ``input`` /
+        ``output``
+      * Resource ``service.name`` → ``service_name``
+
+    Targets the OpenTelemetry GenAI semantic conventions (v1.37) so spans from
+    any conforming emitter — including MLflow's ``@mlflow/mlflow-openclaw``
+    tracer — light up ClawMetry's trace tree and cost views without a bespoke
+    per-SDK translator.
+
+    Everything not projected lands in the ``attributes`` JSON blob so the
+    span-detail panel can render any custom attributes the SDK exporter
+    set (e.g. ``gen_ai.operation.name``, ``gen_ai.agent.name``). Span events /
+    links are passed through as JSON arrays.
+    """
+    attrs = {}
+    for attr in span.attributes:
+        attrs[attr.key] = _otel_attr_value(attr.value)
+
+    # Time columns. OTel proto carries unix-nano; we store unix-seconds in
+    # ``start_ts`` / ``end_ts`` (DOUBLE) so chart libs can format them
+    # without converting twice.
+    start_ts = (span.start_time_unix_nano or 0) / 1e9
+    end_ts = (span.end_time_unix_nano or 0) / 1e9 or start_ts
+    duration_ns = max(0, (span.end_time_unix_nano or 0) - (span.start_time_unix_nano or 0))
+    duration_ms = duration_ns / 1_000_000.0
+
+    # Status + kind.
+    kind_id = getattr(span, "kind", 0) or 0
+    kind_name = _OTEL_SPAN_KIND_NAMES.get(kind_id, str(kind_id))
+    status_code_id = 0
+    status_message = ""
+    if span.HasField("status"):
+        status_code_id = span.status.code
+        status_message = span.status.message or ""
+    status_code_name = _OTEL_STATUS_CODE_NAMES.get(status_code_id, str(status_code_id))
+
+    # Attribute → typed-column projection. ``attrs`` first (per-span) so it
+    # wins over ``resource_attrs`` (resource-level fallback) — same
+    # precedence the OTel spec uses.
+    def _pick(*keys):
+        for k in keys:
+            v = attrs.get(k)
+            if v not in (None, ""):
+                return v
+            v = resource_attrs.get(k)
+            if v not in (None, ""):
+                return v
+        return None
+
+    def _pick_int(*keys):
+        v = _pick(*keys)
+        if v is None:
+            return None
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return None
+
+    def _pick_float(*keys):
+        v = _pick(*keys)
+        if v is None:
+            return None
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    model = _pick("gen_ai.request.model", "gen_ai.response.model", "llm.model", "model")
+    tokens_input = _pick_int("gen_ai.usage.input_tokens", "llm.usage.prompt_tokens", "input_tokens")
+    tokens_output = _pick_int("gen_ai.usage.output_tokens", "llm.usage.completion_tokens", "output_tokens")
+    token_count = _pick_int("gen_ai.usage.total_tokens", "llm.usage.total_tokens", "total_tokens")
+    if token_count is None and (tokens_input or tokens_output):
+        token_count = (tokens_input or 0) + (tokens_output or 0)
+    # Prompt-cache tokens (OTel GenAI semconv + Anthropic convention). Not
+    # stored as typed columns — they ride the attributes blob — but read here
+    # so the derived cost below is cache-aware (matches the #2049 event path).
+    cache_read = _pick_int("gen_ai.usage.cache_read_input_tokens", "cache_read_input_tokens") or 0
+    cache_write = _pick_int("gen_ai.usage.cache_creation_input_tokens", "cache_creation_input_tokens") or 0
+    # Provider: OTel GenAI semconv renamed gen_ai.system -> gen_ai.provider.name.
+    provider = _pick("gen_ai.provider.name", "gen_ai.system", "llm.provider", "provider") or ""
+    cost_usd = _pick_float("gen_ai.usage.cost_usd", "llm.usage.cost", "cost_usd")
+    # Cost is NOT an OTel-standard span attribute, so GenAI emitters (MLflow's
+    # OpenClaw plugin, raw OpenAI/Anthropic auto-trace, …) ship token-only spans
+    # that would read as $0 in our usage/cost views. Derive it the same way the
+    # event ingest does (#2049): tokens x model pricing, cache-aware, provider
+    # resolved from the model when the span omits it. Only fill when the exporter
+    # supplied no cost at all, so an explicit cost (even 0 for a local model) wins.
+    if cost_usd is None and model and (tokens_input or tokens_output or cache_read or cache_write):
+        try:
+            from clawmetry.providers_pricing import estimate_event_cost_usd
+            derived = estimate_event_cost_usd(
+                model,
+                input_tokens=tokens_input or 0,
+                output_tokens=tokens_output or 0,
+                cache_read_tokens=cache_read,
+                cache_write_tokens=cache_write,
+                provider=provider,
+            )
+            if derived:
+                cost_usd = derived
+        except Exception:
+            pass
+    # tool.name: OTel GenAI semconv uses gen_ai.tool.name on execute_tool spans.
+    tool_name = _pick("gen_ai.tool.name", "tool.name", "code.function")
+    # session/conversation: semconv uses gen_ai.conversation.id.
+    session_id = _pick("gen_ai.conversation.id", "session.id", "openclaw.session_id", "session_id")
+    agent_id = _pick("gen_ai.agent.id", "agent.id", "openclaw.agent_id", "agent_id") or "main"
+    service_name = resource_attrs.get("service.name") or attrs.get("service.name")
+    # Runtime identity. An explicit agent.type wins (OpenClaw / clawmetry-pro
+    # adapters set it); otherwise derive it from the OTLP resource service.name
+    # so OpenLLMetry-instrumented foreign apps appear as their OWN agent_type
+    # ("my-langchain-app" -> "my_langchain_app") instead of mis-bucketing under
+    # "openclaw". Absent service.name -> "custom". OpenClaw/clawmetry-known
+    # service names stay "openclaw" so existing OpenClaw OTLP flows are intact.
+    agent_type = _pick("agent.type", "openclaw.agent_type", "agent_type")
+    if not agent_type:
+        derived = _otlp_service_name_to_agent_type(service_name)
+        agent_type = derived or "openclaw"
+    node_id = _pick("node.id", "openclaw.node_id", "host.name")
+
+    # Span events: array of {time_unix_nano, name, attributes}.
+    events = []
+    for ev in span.events:
+        ev_attrs = {}
+        for a in ev.attributes:
+            ev_attrs[a.key] = _otel_attr_value(a.value)
+        events.append({
+            "time_unix_nano": ev.time_unix_nano,
+            "name": ev.name,
+            "attributes": ev_attrs,
+        })
+
+    # Span links: array of {trace_id, span_id, attributes}.
+    links = []
+    for ln in span.links:
+        ln_attrs = {}
+        for a in ln.attributes:
+            ln_attrs[a.key] = _otel_attr_value(a.value)
+        links.append({
+            "trace_id": _hex(ln.trace_id),
+            "span_id": _hex(ln.span_id),
+            "attributes": ln_attrs,
+        })
+
+    # input / output messages. The current semconv ships a single
+    # ``gen_ai.input.messages`` / ``gen_ai.output.messages`` value, but
+    # OpenLLMetry / traceloop-sdk emit INDEXED attributes instead:
+    #   gen_ai.prompt.0.role, gen_ai.prompt.0.content, gen_ai.prompt.1.role, ...
+    #   gen_ai.completion.0.role, gen_ai.completion.0.content, plus tool-call
+    #   variants (gen_ai.completion.0.tool_calls.0.name / .arguments).
+    # When the flat keys are absent we assemble an ordered messages list from
+    # the indexed attrs so the same downstream column gets a structured value
+    # (JSON-serialized by _to_blob, the same shape the flat path stores).
+    _MSG_CAP = 200_000  # defensive total-size cap (matches the brain-blob house style)
+
+    def _assemble_indexed(prefix):
+        """Collect gen_ai.<prefix>.<i>.<field> into an ordered [{role, content,
+        ...}] list. Returns None when no indexed attrs exist (caller falls back
+        to the flat keys). Bounded by _MSG_CAP total chars so a pathological
+        span can't blow the row up."""
+        by_index = {}
+        plen = len(prefix) + 1  # "gen_ai.prompt."
+        for k, v in attrs.items():
+            if not k.startswith(prefix + "."):
+                continue
+            rest = k[plen:]
+            dot = rest.find(".")
+            if dot <= 0:
+                continue
+            idx_str, field = rest[:dot], rest[dot + 1:]
+            try:
+                idx = int(idx_str)
+            except ValueError:
+                continue
+            by_index.setdefault(idx, {})[field] = v
+        if not by_index:
+            return None
+        out_msgs = []
+        total = 0
+        for idx in sorted(by_index.keys()):
+            fields = by_index[idx]
+            msg = {}
+            role = fields.get("role")
+            if role is not None:
+                msg["role"] = role
+            content = fields.get("content")
+            if content is not None:
+                msg["content"] = content
+            # Tool-call variants (gen_ai.completion.0.tool_calls.0.name etc.)
+            # and any other indexed sub-fields ride along verbatim so nothing
+            # is silently dropped.
+            for fk, fv in fields.items():
+                if fk in ("role", "content"):
+                    continue
+                msg[fk] = fv
+            if not msg:
+                continue
+            out_msgs.append(msg)
+            try:
+                total += len(str(content or "")) + len(str(role or ""))
             except Exception:
                 pass
-        return _jsonify({
-            "disabled": is_cloud_disabled(),
-            "configured": bool(api_key),
-            "marker_path": NOCLOUD_MARKER_PATH,
-            "env_optout": bool(os.environ.get("CLAWMETRY_NO_CLOUD", "").strip()),
-        })
+            if total >= _MSG_CAP:
+                break
+        return out_msgs or None
+
+    input_val = (attrs.get("gen_ai.input.messages") or attrs.get("gen_ai.prompt")
+                 or attrs.get("llm.prompts") or attrs.get("input"))
+    if input_val is None:
+        input_val = _assemble_indexed("gen_ai.prompt")
+    output_val = (attrs.get("gen_ai.output.messages") or attrs.get("gen_ai.completion")
+                  or attrs.get("llm.completions") or attrs.get("output"))
+    if output_val is None:
+        output_val = _assemble_indexed("gen_ai.completion")
+
+    return {
+        "span_id": _hex(span.span_id),
+        "trace_id": _hex(span.trace_id),
+        "parent_span_id": _hex(span.parent_span_id) or None,
+        "agent_type": agent_type,
+        "agent_id": agent_id,
+        "node_id": node_id,
+        "session_id": session_id,
+        "service_name": service_name,
+        "name": span.name,
+        "kind": kind_name,
+        "status_code": status_code_name,
+        "status_message": status_message,
+        "status": status_code_name,
+        "start_ts": start_ts,
+        "end_ts": end_ts,
+        "duration_ms": duration_ms,
+        "duration_ns": duration_ns,
+        "model": model,
+        "tool_name": tool_name,
+        "cost_usd": cost_usd,
+        "token_count": token_count,
+        "tokens_input": tokens_input,
+        "tokens_output": tokens_output,
+        "input": input_val,
+        "output": output_val,
+        "attributes": attrs,
+        "events": events,
+        "links": links,
+    }
+
+
+def _process_otlp_traces(pb_data, content_encoding=None, content_type=None):
+    """Decode OTLP traces protobuf and extract relevant span data.
+
+    Two-path design (issue #1007): we still feed the in-memory metrics
+    cache (the live dashboard's hot path — sub-second tiles for tokens /
+    runs / messages) AND persist every span to DuckDB via
+    ``local_store.put_span`` so the trace tree / span detail views can
+    query historical traces. The DuckDB write is best-effort wrapped in
+    try/except — a write failure must NOT break the metrics cache path.
+    """
+    req = _otlp_decode(
+        pb_data,
+        trace_service_pb2.ExportTraceServiceRequest(),
+        content_encoding,
+        content_type,
+    )
+
+    # Resolve the local store lazily so unit tests that monkeypatch the
+    # singleton in advance (or run without DuckDB) don't pay the import
+    # cost upfront.
+    _store = None
+    try:
+        from clawmetry import local_store as _ls
+        _store = _ls.get_store()
+    except Exception:
+        _store = None
+
+    for resource_spans in req.resource_spans:
+        resource_attrs = {}
+        if resource_spans.resource:
+            for attr in resource_spans.resource.attributes:
+                resource_attrs[attr.key] = _otel_attr_value(attr.value)
+
+        for scope_spans in resource_spans.scope_spans:
+            for span in scope_spans.spans:
+                attrs = {}
+                for attr in span.attributes:
+                    attrs[attr.key] = _otel_attr_value(attr.value)
+
+                ts = time.time()
+                duration_ns = span.end_time_unix_nano - span.start_time_unix_nano
+                duration_ms = duration_ns / 1_000_000
+
+                span_name = span.name.lower()
+                # Count a "run" for OpenClaw-shaped span names AND for GenAI LLM
+                # spans: OpenLLMetry / traceloop-sdk name them ``openai.chat`` /
+                # ``anthropic.chat`` / ``<vendor>.completion`` and tag the
+                # operation on ``gen_ai.operation.name`` (chat / text_completion
+                # / generate_content). Without this a "bring your own agent"
+                # install records spans but the live Runs tile stays at zero.
+                _genai_op = (attrs.get("gen_ai.operation.name") or "").lower()
+                _is_genai_run = (
+                    _genai_op in ("chat", "text_completion", "generate_content")
+                    or span_name.endswith(".chat")
+                    or span_name.endswith(".completion")
+                    or span_name in ("openai.chat", "anthropic.chat")
+                )
+                if "run" in span_name or "completion" in span_name or _is_genai_run:
+                    _add_metric(
+                        "runs",
+                        {
+                            "timestamp": ts,
+                            "duration_ms": duration_ms,
+                            "model": attrs.get(
+                                "model", resource_attrs.get("model", "")
+                            ),
+                            "channel": attrs.get(
+                                "channel", resource_attrs.get("channel", "")
+                            ),
+                        },
+                    )
+                elif "message" in span_name:
+                    _add_metric(
+                        "messages",
+                        {
+                            "timestamp": ts,
+                            "channel": attrs.get(
+                                "channel", resource_attrs.get("channel", "")
+                            ),
+                            "outcome": "processed",
+                            "duration_ms": duration_ms,
+                        },
+                    )
+
+                # Generic cost/token mapping from span ATTRIBUTES. Codex (and
+                # OTel-instrumented agents) emit cost/token telemetry on spans
+                # like ``codex.api_request`` — without this they persist to the
+                # spans table but never light the cost/usage tiles. OpenClaw cost
+                # arrives via the /v1/metrics path (openclaw.cost.usd), not span
+                # attrs, so this doesn't double-count. Same shape as /v1/logs
+                # (#2591).
+                _sc = (attrs.get("cost_usd") or attrs.get("cost.usd")
+                       or attrs.get("cost") or attrs.get("gen_ai.usage.cost_usd"))
+                if _sc is not None:
+                    try:
+                        _add_metric("cost", {
+                            "timestamp": ts, "usd": float(_sc),
+                            "model": attrs.get("model", resource_attrs.get("model", "")),
+                            "channel": attrs.get("channel", resource_attrs.get("channel", "")),
+                            "provider": attrs.get("provider", resource_attrs.get("provider", "")),
+                        })
+                    except (TypeError, ValueError):
+                        pass
+                _si = (attrs.get("gen_ai.usage.input_tokens")
+                       or attrs.get("input_tokens") or attrs.get("tokens.input")
+                       or attrs.get("prompt_tokens"))
+                _so = (attrs.get("gen_ai.usage.output_tokens")
+                       or attrs.get("output_tokens") or attrs.get("tokens.output")
+                       or attrs.get("completion_tokens"))
+                if _si is not None or _so is not None:
+                    try:
+                        _i, _o = int(_si or 0), int(_so or 0)
+                        _add_metric("tokens", {
+                            "timestamp": ts, "input": _i, "output": _o, "total": _i + _o,
+                            "model": attrs.get("model", resource_attrs.get("model", "")),
+                            "channel": attrs.get("channel", resource_attrs.get("channel", "")),
+                            "provider": attrs.get("provider", resource_attrs.get("provider", "")),
+                        })
+                    except (TypeError, ValueError):
+                        pass
+
+                # DuckDB write-through. Failures here are logged but do not
+                # break the metrics cache path above (which is what the
+                # live tiles read from). Idempotent on span_id — OTLP
+                # retries land as INSERT OR REPLACE without duping.
+                if _store is not None:
+                    try:
+                        # Keyword arg is REQUIRED: in the dashboard process
+                        # get_store() returns a _ProxyStore that forwards to the
+                        # daemon writer, and the proxy only forwards **kwargs
+                        # (positional args are dropped). With a positional span
+                        # the write silently no-ops and OTLP spans never persist
+                        # whenever the daemon owns the writer lock (i.e. every
+                        # real install). put_span is allowlisted in
+                        # routes/local_query._DAEMON_METHODS so the daemon
+                        # executes the real write.
+                        _store.put_span(span=_otel_to_row(span, resource_attrs))
+                    except Exception as e:
+                        try:
+                            import logging as _lg
+                            _lg.getLogger("clawmetry.dashboard").warning(
+                                "local_store.put_span failed: %s", e
+                            )
+                        except Exception:
+                            pass
+
+
+def _process_otlp_logs(pb_data, content_encoding=None, content_type=None):
+    """Decode OTLP logs protobuf and ingest agent EVENT records (#2596).
+
+    Claude Code (and other runtimes) export their per-turn event stream as OTel
+    *logs* — ``event_name`` like ``claude_code.api_request`` / ``tool_decision``
+    with cost/token/model attributes — not just metrics/traces, so an OTel-
+    configured install gives signal we previously dropped. We map any log record
+    carrying cost or token attributes into the same metrics cache categories as
+    /v1/metrics (cost / tokens / runs), so the cost + usage tiles light up.
+    Best-effort: a bad record never breaks the batch.
+    """
+    req = _otlp_decode(
+        pb_data,
+        logs_service_pb2.ExportLogsServiceRequest(),
+        content_encoding,
+        content_type,
+    )
+
+    def _f(attrs, *keys):
+        for k in keys:
+            if k in attrs and attrs[k] not in (None, ""):
+                return attrs[k]
+        return None
+
+    for resource_logs in req.resource_logs:
+        resource_attrs = {}
+        if resource_logs.resource:
+            for attr in resource_logs.resource.attributes:
+                resource_attrs[attr.key] = _otel_attr_value(attr.value)
+
+        for scope_logs in resource_logs.scope_logs:
+            for rec in scope_logs.log_records:
+                attrs = {}
+                for attr in rec.attributes:
+                    attrs[attr.key] = _otel_attr_value(attr.value)
+                ts = time.time()
+                model = _f(attrs, "model") or resource_attrs.get("model", "")
+                channel = _f(attrs, "channel") or resource_attrs.get("channel", "")
+                provider = _f(attrs, "provider") or resource_attrs.get("provider", "")
+
+                cost = _f(attrs, "cost_usd", "cost.usd", "cost")
+                if cost is not None:
+                    try:
+                        _add_metric("cost", {
+                            "timestamp": ts, "usd": float(cost),
+                            "model": model, "channel": channel, "provider": provider,
+                        })
+                    except (TypeError, ValueError):
+                        pass
+
+                itok = _f(attrs, "input_tokens", "tokens.input", "prompt_tokens")
+                otok = _f(attrs, "output_tokens", "tokens.output", "completion_tokens")
+                if itok is not None or otok is not None:
+                    try:
+                        i, o = int(itok or 0), int(otok or 0)
+                        _add_metric("tokens", {
+                            "timestamp": ts, "input": i, "output": o, "total": i + o,
+                            "model": model, "channel": channel, "provider": provider,
+                        })
+                    except (TypeError, ValueError):
+                        pass
+
+                dur = _f(attrs, "duration_ms", "duration.ms")
+                ev = (getattr(rec, "event_name", "") or "").lower()
+                if dur is not None and any(k in ev for k in ("request", "run", "completion")):
+                    try:
+                        _add_metric("runs", {
+                            "timestamp": ts, "duration_ms": float(dur),
+                            "model": model, "channel": channel,
+                        })
+                    except (TypeError, ValueError):
+                        pass
+
+
+def _get_otel_usage_data():
+    """Aggregate OTLP metrics into usage data for the Usage tab."""
+    today = datetime.now()
+    today_start = today.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    week_start = (
+        (today - timedelta(days=today.weekday()))
+        .replace(hour=0, minute=0, second=0, microsecond=0)
+        .timestamp()
+    )
+    month_start = today.replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0
+    ).timestamp()
+
+    daily_tokens = {}
+    daily_cost = {}
+    model_usage = {}
+
+    with _metrics_lock:
+        for entry in metrics_store["tokens"]:
+            ts = entry.get("timestamp", 0)
+            day = datetime.fromtimestamp(ts).strftime("%Y-%m-%d")
+            total = entry.get("total", 0)
+            daily_tokens[day] = daily_tokens.get(day, 0) + total
+            model = entry.get("model", "unknown") or "unknown"
+            model_usage[model] = model_usage.get(model, 0) + total
+
+        for entry in metrics_store["cost"]:
+            ts = entry.get("timestamp", 0)
+            day = datetime.fromtimestamp(ts).strftime("%Y-%m-%d")
+            daily_cost[day] = daily_cost.get(day, 0) + entry.get("usd", 0)
+
+    days = []
+    for i in range(13, -1, -1):
+        d = today - timedelta(days=i)
+        ds = d.strftime("%Y-%m-%d")
+        days.append(
+            {
+                "date": ds,
+                "tokens": daily_tokens.get(ds, 0),
+                "cost": daily_cost.get(ds, 0),
+            }
+        )
+
+    today_str = today.strftime("%Y-%m-%d")
+    today_tok = daily_tokens.get(today_str, 0)
+    week_tok = sum(v for k, v in daily_tokens.items() if _safe_date_ts(k) >= week_start)
+    month_tok = sum(
+        v for k, v in daily_tokens.items() if _safe_date_ts(k) >= month_start
+    )
+    today_cost_val = daily_cost.get(today_str, 0)
+    week_cost_val = sum(
+        v for k, v in daily_cost.items() if _safe_date_ts(k) >= week_start
+    )
+    month_cost_val = sum(
+        v for k, v in daily_cost.items() if _safe_date_ts(k) >= month_start
+    )
+
+    run_durations = []
+    with _metrics_lock:
+        for entry in metrics_store["runs"]:
+            run_durations.append(entry.get("duration_ms", 0))
+    avg_run_ms = sum(run_durations) / len(run_durations) if run_durations else 0
+
+    msg_count = len(metrics_store["messages"])
+
+    # Enhanced cost tracking for OTLP data
+    trend_data = _analyze_usage_trends(daily_tokens)
+    model_billing, billing_summary = _build_model_billing(model_usage)
+    warnings = _generate_cost_warnings(
+        today_cost_val,
+        week_cost_val,
+        month_cost_val,
+        trend_data,
+        month_tok,
+        billing_summary,
+    )
+
+    return {
+        "source": "otlp",
+        "days": days,
+        "today": today_tok,
+        "week": week_tok,
+        "month": month_tok,
+        "todayCost": round(today_cost_val, 4),
+        "weekCost": round(week_cost_val, 4),
+        "monthCost": round(month_cost_val, 4),
+        "avgRunMs": round(avg_run_ms, 1),
+        "messageCount": msg_count,
+        "modelBreakdown": [
+            {"model": k, "tokens": v}
+            for k, v in sorted(model_usage.items(), key=lambda x: -x[1])
+        ],
+        "modelBilling": model_billing,
+        "billingSummary": billing_summary,
+        "trend": trend_data,
+        "warnings": warnings,
+    }
+
+
+def _safe_date_ts(date_str):
+    """Parse a YYYY-MM-DD date string to a timestamp, returning 0 on failure."""
+    if not date_str or not isinstance(date_str, str):
+        return 0
+    try:
+        return datetime.strptime(date_str, "%Y-%m-%d").timestamp()
+    except ValueError:
+        # Invalid date format - expected but handled gracefully
+        return 0
+    except Exception as e:
+        print(f"[warn]  Warning: Unexpected error parsing date '{date_str}': {e}")
+        return 0
+
+
+def validate_configuration():
+    """Validate the detected configuration and provide helpful feedback for new users."""
+    warnings = []
+    tips = []
+    
+    # Check if workspace looks like a real OpenClaw setup
+    workspace_files = ['SOUL.md', 'AGENTS.md', 'MEMORY.md', 'memory']
+    found_files = []
+    for f in workspace_files:
+        path = os.path.join(WORKSPACE, f)
+        if os.path.exists(path):
+            found_files.append(f)
+    
+    if not found_files:
+        warnings.append(f"[warn]  No OpenClaw workspace files found in {WORKSPACE}")
+        tips.append("[tip] Create SOUL.md, AGENTS.md, or MEMORY.md to set up your agent workspace")
+    
+    # Check if log directory exists and has recent logs
+    if not os.path.exists(LOG_DIR):
+        warnings.append(f"[warn]  Log directory doesn't exist: {LOG_DIR}")
+        tips.append("[tip] Make sure OpenClaw/Moltbot is running to generate logs")
+    else:
+        # Check for recent log files
+        log_pattern = os.path.join(LOG_DIR, "*claw*.log")
+        recent_logs = [f for f in glob.glob(log_pattern) 
+                      if os.path.getmtime(f) > time.time() - 86400]  # Last 24h
+        if not recent_logs:
+            warnings.append(f"[warn]  No recent log files found in {LOG_DIR}")
+            tips.append("[tip] Start your OpenClaw agent to see real-time data")
+    
+    # Check if sessions directory exists
+    if not SESSIONS_DIR or not os.path.exists(SESSIONS_DIR):
+        warnings.append(f"[warn]  Sessions directory not found: {SESSIONS_DIR}")
+        tips.append("[tip] Sessions will appear when your agent starts conversations")
+    
+    # Check if OpenClaw binary is available
+    try:
+        subprocess.run(['openclaw', '--version'], capture_output=True, timeout=10)
+    except (subprocess.TimeoutExpired, FileNotFoundError, subprocess.SubprocessError):
+        warnings.append("[warn]  OpenClaw binary not found in PATH")
+        tips.append("[tip] Install OpenClaw: https://github.com/openclaw/openclaw")
+    
+    return warnings, tips
+
+
+def _auto_detect_data_dir():
+    """Auto-detect OpenClaw data directory, including Docker volume mounts."""
+    # Standard locations
+    candidates = [
+        os.path.expanduser('~/.openclaw'),
+        os.path.expanduser('~/.clawdbot'),
+    ]
+    # Docker volume mounts (Hostinger pattern: /docker/*/data/.openclaw)
+    try:
+        import glob as _glob
+        for pattern in ['/docker/*/data/.openclaw', '/docker/*/.openclaw',
+                        '/var/lib/docker/volumes/*/_data/.openclaw']:
+            candidates.extend(_glob.glob(pattern))
+    except Exception:
+        pass
+    # Check Docker inspect for mount points
+    try:
+        import subprocess as _sp
+        container_ids = _sp.check_output(
+            ['docker', 'ps', '-q', '--filter', 'ancestor=*openclaw*'],
+            timeout=3, stderr=_sp.DEVNULL
+        ).decode().strip().split()
+        if not container_ids:
+            # Try all containers
+            container_ids = _sp.check_output(
+                ['docker', 'ps', '-q'], timeout=3, stderr=_sp.DEVNULL
+            ).decode().strip().split()
+        for cid in container_ids[:3]:
+            try:
+                mounts = _sp.check_output(
+                    ['docker', 'inspect', cid, '--format',
+                     '{{range .Mounts}}{{.Source}}:{{.Destination}} {{end}}'],
+                    timeout=3, stderr=_sp.DEVNULL
+                ).decode().strip().split()
+                for mount in mounts:
+                    parts = mount.split(':')
+                    if len(parts) >= 1:
+                        src = parts[0]
+                        oc_path = os.path.join(src, '.openclaw')
+                        if os.path.isdir(oc_path) and oc_path not in candidates:
+                            candidates.insert(0, oc_path)
+                        # Also check if the mount itself is the .openclaw dir
+                        if src.endswith('.openclaw') and os.path.isdir(src):
+                            candidates.insert(0, src)
+            except Exception:
+                pass
+    except Exception:
+        pass
+    for c in candidates:
+        if c and os.path.isdir(c) and (
+            os.path.isdir(os.path.join(c, 'agents')) or
+            os.path.isdir(os.path.join(c, 'workspace')) or
+            os.path.exists(os.path.join(c, 'cron', 'jobs.json'))
+        ):
+            return c
+    return None
+
+def detect_config(args=None):
+    """Auto-detect OpenClaw/Moltbot paths, with CLI and env overrides."""
+    global WORKSPACE, MEMORY_DIR, LOG_DIR, SESSIONS_DIR, USER_NAME
+
+    # 0a. --openclaw-dir: set OpenClaw config directory (Issue #322 - Docker config bleed)
+    if args and getattr(args, 'openclaw_dir', None):
+        os.environ['CLAWMETRY_OPENCLAW_DIR'] = os.path.expanduser(args.openclaw_dir)
+
+    # 0. --data-dir: set defaults from OpenClaw data directory (e.g. /path/.openclaw)
+    data_dir = None
+    if args and getattr(args, 'data_dir', None):
+        data_dir = os.path.expanduser(args.data_dir)
+    elif os.environ.get("OPENCLAW_DATA_DIR"):
+        data_dir = os.path.expanduser(os.environ["OPENCLAW_DATA_DIR"])
+    else:
+        # Auto-detect: check common locations including Docker volumes
+        data_dir = _auto_detect_data_dir()
+    
+    if data_dir and os.path.isdir(data_dir):
+        # Auto-set workspace, sessions, crons from data dir
+        ws = os.path.join(data_dir, 'workspace')
+        if os.path.isdir(ws) and not (args and args.workspace):
+            if not args:
+                import argparse; args = argparse.Namespace()
+            args.workspace = ws
+        sess = os.path.join(data_dir, 'agents', 'main', 'sessions')
+        if os.path.isdir(sess) and not (args and getattr(args, 'sessions_dir', None)):
+            args.sessions_dir = sess
+
+    # 1. Workspace - where agent files live (SOUL.md, MEMORY.md, memory/, etc.)
+    if args and args.workspace:
+        WORKSPACE = os.path.expanduser(args.workspace)
+    elif os.environ.get("OPENCLAW_HOME"):
+        WORKSPACE = os.path.expanduser(os.environ["OPENCLAW_HOME"])
+    elif os.environ.get("OPENCLAW_WORKSPACE"):
+        WORKSPACE = os.path.expanduser(os.environ["OPENCLAW_WORKSPACE"])
+    else:
+        # Auto-detect: check common locations
+        candidates = [
+            _detect_workspace_from_config(),
+            os.path.expanduser("~/.openclaw/workspace"),
+            os.path.expanduser("~/.clawdbot/workspace"),
+            os.path.expanduser("~/clawd"),
+            os.path.expanduser("~/openclaw"),
+            os.getcwd(),
+        ]
+        for c in candidates:
+            if c and os.path.isdir(c) and (
+                os.path.exists(os.path.join(c, "SOUL.md")) or
+                os.path.exists(os.path.join(c, "AGENTS.md")) or
+                os.path.exists(os.path.join(c, "MEMORY.md")) or
+                os.path.isdir(os.path.join(c, "memory"))
+            ):
+                WORKSPACE = c
+                break
+        if not WORKSPACE:
+            WORKSPACE = os.getcwd()
+
+    MEMORY_DIR = os.path.join(WORKSPACE, "memory")
+
+    # 2. Log directory
+    if args and args.log_dir:
+        LOG_DIR = os.path.expanduser(args.log_dir)
+    elif os.environ.get("OPENCLAW_LOG_DIR"):
+        LOG_DIR = os.path.expanduser(os.environ["OPENCLAW_LOG_DIR"])
+    else:
+        candidates = _get_log_dirs() + [os.path.expanduser("~/.clawdbot/logs")]
+        LOG_DIR = next((d for d in candidates if os.path.isdir(d)), _get_log_dirs()[0])
+
+    # 3. Sessions directory (transcript .jsonl files)
+    if args and getattr(args, 'sessions_dir', None):
+        SESSIONS_DIR = os.path.expanduser(args.sessions_dir)
+    elif os.environ.get("OPENCLAW_SESSIONS_DIR"):
+        SESSIONS_DIR = os.path.expanduser(os.environ["OPENCLAW_SESSIONS_DIR"])
+    else:
+        candidates = [
+            os.path.expanduser('~/.openclaw/agents/main/sessions'),
+            os.path.expanduser('~/.clawdbot/agents/main/sessions'),
+            os.path.join(WORKSPACE, 'sessions') if WORKSPACE else None,
+            os.path.expanduser('~/.openclaw/sessions'),
+            os.path.expanduser('~/.clawdbot/sessions'),
+        ]
+        # Also scan agents dirs
+        for agents_base in [os.path.expanduser('~/.openclaw/agents'), os.path.expanduser('~/.clawdbot/agents')]:
+            if os.path.isdir(agents_base):
+                for agent in os.listdir(agents_base):
+                    p = os.path.join(agents_base, agent, 'sessions')
+                    if p not in candidates:
+                        candidates.append(p)
+        SESSIONS_DIR = next((d for d in candidates if d and os.path.isdir(d)), candidates[0] if candidates else None)
+
+    # 4. User name (shown in Flow visualization)
+    if args and args.name:
+        USER_NAME = args.name
+    elif os.environ.get("OPENCLAW_USER"):
+        USER_NAME = os.environ["OPENCLAW_USER"]
+    else:
+        USER_NAME = "You"
+
+    # ── Register blueprints (local-only) ───────────────────────────────────
+    app.register_blueprint(bp_alerts)
+    app.register_blueprint(bp_autonomy)
+    app.register_blueprint(bp_auth)
+    app.register_blueprint(bp_brain)
+    app.register_blueprint(bp_budget)
+    app.register_blueprint(bp_channels)
+    app.register_blueprint(bp_components)
+    app.register_blueprint(bp_config)
+    app.register_blueprint(bp_crons)
+    app.register_blueprint(bp_gateway)
+    app.register_blueprint(bp_harness)
+    app.register_blueprint(bp_health)
+    app.register_blueprint(bp_logs)
+    app.register_blueprint(bp_memory)
+    app.register_blueprint(bp_otel)
+    app.register_blueprint(bp_otlp_traces)
+    app.register_blueprint(bp_overview)
+    app.register_blueprint(bp_security)
+    app.register_blueprint(bp_sessions)
+    app.register_blueprint(bp_sla)
+    app.register_blueprint(bp_tracing)
+    app.register_blueprint(bp_usage)
+    app.register_blueprint(bp_version)
+    app.register_blueprint(bp_version_impact)
+    app.register_blueprint(bp_skills)
+    app.register_blueprint(bp_heartbeat)
+    app.register_blueprint(bp_selfconfig)
+    app.register_blueprint(bp_agents)
+    app.register_blueprint(bp_inventory)
+    app.register_blueprint(bp_reasoning)
+    app.register_blueprint(bp_plugins)
+    app.register_blueprint(bp_local_query)
+    app.register_blueprint(bp_dives)
+    app.register_blueprint(bp_scheduler)
+    app.register_blueprint(bp_policy)
+    app.register_blueprint(bp_turn_anatomy)
+    app.register_blueprint(bp_tool_catalog)
+    app.register_blueprint(bp_context_economics)
+    app.register_blueprint(bp_device)
+    app.register_blueprint(bp_openapi)
+    app.register_blueprint(bp_workspaces)
+    app.register_blueprint(bp_bootstrap)
+    app.register_blueprint(bp_insights)
+    app.register_blueprint(bp_review)
+    app.register_blueprint(bp_evals)
+    app.register_blueprint(bp_hitl)
+
+    # Register the single supported runtime adapter (OpenClaw only).
+    from clawmetry.adapters import registry as _adapter_registry
+    from clawmetry.adapters.openclaw import OpenClawAdapter
+    _adapter_registry.register(OpenClawAdapter())
+
+    # vivekchand/clawmetry#748 — Initial-sync progress for the dashboard
+    # banner. The sync daemon writes ~/.clawmetry/sync_progress.json after
+    # each phase; we just stream it through. Local-only, no auth.
+    @app.route("/api/sync-progress", endpoint="sync_progress")
+    def _sync_progress():
+        from flask import jsonify as _jsonify
+        progress_path = os.path.expanduser("~/.clawmetry/sync_progress.json")
+        if not os.path.isfile(progress_path):
+            return _jsonify({"error": "no sync progress yet"}), 404
+        try:
+            with open(progress_path) as _f:
+                return _jsonify(json.load(_f))
+        except Exception as _e:
+            return _jsonify({"error": f"unreadable: {_e}"}), 500
 
     # ────────────────────────────────────────────────────────────────────────
 
@@ -11914,427 +9939,6 @@ def get_local_ip():
 
 # ── HTML Template ───────────────────────────────────────────────────────
 
-DASHBOARD_HTML = r"""
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ClawMetry</title>
-<link rel="icon" href="/favicon.ico" type="image/x-icon">
-<link rel="icon" href="/static/img/logo.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;700&family=Noto+Sans+Hebrew:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v=version) }}">
-<script src="{{ url_for('static', filename='js/nav-dropdown.js', v=version) }}"></script>
-<script src="{{ url_for('static', filename='js/alerts.js', v=version) }}" defer></script>
-<script src="{{ url_for('static', filename='js/dives.js', v=version) }}" defer></script>
-<!-- Vendored + pinned (no external CDN, no supply-chain risk): marked renders
-     transcript markdown, DOMPurify sanitizes it before it touches innerHTML.
-     See cmSafeMarkdown() in app.js — never call marked.parse() into the DOM directly. -->
-<script src="{{ url_for('static', filename='vendor/marked.min.js', v=version) }}"></script>
-<script src="{{ url_for('static', filename='vendor/purify.min.js', v=version) }}"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
-</head>
-<body data-theme="dark" class="booting">
-{% include 'partials/overlays.html' %}
-<div class="zoom-wrapper" id="zoom-wrapper">
-<div class="nav">
-  <h1><a href="https://clawmetry.com" style="display:flex;align-items:center;gap:7px;text-decoration:none;color:inherit"><img src="/static/img/logo.svg" width="22" height="22" style="border-radius:4px;vertical-align:middle;flex-shrink:0" alt="ClawMetry"><span><span style="color:#ffffff">Claw</span><span style="color:#E5443A">Metry</span></span></a></h1>
-  <span id="version-badge" class="version-badge" title="ClawMetry version">v{{ version }}</span>
-  <div id="workspace-switcher" style="display:none;position:relative;margin-left:8px;">
-    <button id="workspace-switcher-btn" onclick="toggleWorkspaceSwitcher(event)" title="Switch profile (this machine). Local OpenClaw profiles only. For fleet view across multiple machines, upgrade to Pro." style="background:var(--button-bg);color:var(--text-tertiary);border:none;border-radius:8px;padding:8px 12px;cursor:pointer;display:flex;align-items:center;box-shadow:var(--card-shadow);transition:all 0.15s;">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-      <span id="workspace-switcher-label" style="display:none">default</span>
-    </button>
-    <div id="workspace-switcher-menu" style="display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:240px;max-height:320px;overflow-y:auto;background:var(--bg-card,#1c2333);border:1px solid var(--border-color,rgba(255,255,255,0.1));border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,0.35);z-index:200;padding:4px;"></div>
-  </div>
-  <!-- Global runtime switcher: scope session views to one agent runtime
-       (OpenClaw / Claude Code / Codex / NanoClaw / …). Hidden until >1 runtime
-       is detected, so single-runtime installs are unchanged. -->
-  <div id="cm-global-runtime-wrap" style="display:none;align-items:center;gap:6px;">
-    <span style="font-size:11px;color:var(--text-muted);font-weight:600;">Runtime</span>
-    <select id="cm-global-runtime" onchange="_cmOnGlobalRuntimeChange(this)" title="Scope session views to a single agent runtime" style="font-size:12px;font-weight:600;padding:7px 10px;border:1px solid var(--border-color,rgba(255,255,255,0.22));border-radius:8px;background:var(--button-bg,transparent);color:var(--text-tertiary,#cbd5e1);cursor:pointer;"></select>
-  </div>
-  <div class="theme-toggle" onclick="var o=document.getElementById('gw-setup-overlay');o.dataset.mandatory='false';document.getElementById('gw-setup-close').style.display='';o.style.display='flex'" data-i18n-title="topbar.gateway_settings" title="Gateway settings" style="cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
-  <div class="theme-toggle" id="alerts-bell-btn" onclick="switchTab('alerts')" data-i18n-title="topbar.active_alerts" title="Active alerts" style="cursor:pointer;position:relative;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="alerts-bell-badge" style="display:none;position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;border-radius:10px;padding:0 4px;font-size:9px;font-weight:700;min-width:14px;line-height:14px;text-align:center;">0</span></div>
-
-  <div class="theme-toggle" id="logout-btn" onclick="clawmetryLogout()" data-i18n-title="topbar.logout" title="Logout" style="display:none;cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></div>
-  <div class="i18n-switcher" id="i18n-switcher" style="position:relative;">
-    <div id="i18n-switcher-btn" onclick="i18nToggleMenu(event)" data-i18n-title="i18n.language" title="Language" style="cursor:pointer;display:flex;align-items:center;gap:6px;border:1px solid var(--border-color,rgba(255,255,255,0.22));border-radius:8px;padding:7px 10px;color:var(--text-tertiary,#cbd5e1);background:var(--button-bg,transparent);transition:all 0.15s;" onmouseover="this.style.background='rgba(127,127,127,0.12)'" onmouseout="this.style.background='var(--button-bg,transparent)'">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-      <span id="i18n-current-label" style="font-size:12px;font-weight:700;letter-spacing:0.3px;">EN</span>
-      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.7;"><polyline points="6 9 12 15 18 9"/></svg>
-    </div>
-    <div id="i18n-switcher-menu" role="menu" style="display:none;position:absolute;top:calc(100% + 6px);right:0;min-width:180px;max-height:360px;overflow-y:auto;background:var(--bg-card,#1c2333);border:1px solid var(--border-color,rgba(255,255,255,0.1));border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,0.35);z-index:200;padding:4px;"></div>
-  </div>
-  <div class="zoom-controls">
-    <button class="zoom-btn" onclick="zoomOut()" data-i18n-title="topbar.zoom_out" title="Zoom out (Ctrl/Cmd + -)">−</button>
-    <span class="zoom-level" id="zoom-level" data-i18n-title="topbar.zoom_level" title="Current zoom level. Ctrl/Cmd + 0 to reset">100%</span>
-    <button class="zoom-btn" onclick="zoomIn()" data-i18n-title="topbar.zoom_in" title="Zoom in (Ctrl/Cmd + +)">+</button>
-  </div>
-  {% if legacy_nav %}
-  <div class="nav-tabs">
-    <div class="nav-tab" onclick="switchTab('flow')">Flow</div>
-    <div class="nav-tab" onclick="switchTab('brain')">Brain</div>
-    <div class="nav-tab active" onclick="switchTab('overview')">Overview <span id="nav-stuck-badge" style="display:none;background:#ef4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;margin-left:4px;">0</span></div>
-    <div class="nav-tab" onclick="switchTab('approvals')" title="Cloud-mediated approval queue">Approvals <span id="nav-approvals-badge" style="display:none;background:#ef4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;margin-left:4px;">0</span></div>
-    <div class="nav-tab" onclick="switchTab('alerts')" title="Get notified when something goes wrong">Alerts <span id="nav-alerts-badge" style="display:none;background:#ef4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;margin-left:4px;">0</span></div>
-    <div class="nav-tab" onclick="switchTab('notifications')" title="Slack / Email / PagerDuty / Telegram channels">Notifications</div>
-    <div class="nav-tab" onclick="switchTab('context')" title="See what context the LLM receives each turn">Context</div>
-    <div class="nav-tab" onclick="switchTab('usage')">Tokens</div>
-    <div class="nav-tab" id="crons-tab" onclick="switchTab('crons')">Crons</div>
-    <div class="nav-tab" onclick="switchTab('memory')">Memory</div>
-    <div class="nav-tab" onclick="switchTab('security')">Security</div>
-    <div class="nav-tab" id="nemoclaw-tab" onclick="switchTab('nemoclaw')" style="display:none;">NemoClaw</div>
-    <!-- History tab hidden until mature -->
-    <!-- <div class="nav-tab" onclick="switchTab('history')">History</div> -->
-    {% if v2_enabled %}
-    <a class="nav-tab v1-to-v2-link" href="/v2" style="text-decoration:none;color:#E5443A;border-color:rgba(229,68,58,0.35);" title="Open the v2 (beta) dashboard">&#10024; Try v2 (beta) &#8599;</a>
-    {% endif %}
-  <div id="cloud-cta-btn" onclick="openCloudModal()" style="display:none;margin-left:8px;cursor:pointer;padding:6px 12px;border:1px solid rgba(96,165,250,0.5);border-radius:8px;font-size:12px;font-weight:600;color:#60a5fa;white-space:nowrap;transition:all 0.2s;user-select:none;" onmouseover="this.style.background='rgba(96,165,250,0.1)'" onmouseout="this.style.background='transparent'"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:4px"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Enable Cloud Sync</div>
-  <div id="cloud-connected-badge" onclick="window.open('https://app.clawmetry.com/cloud','_blank')" style="display:none;margin-left:8px;cursor:pointer;padding:6px 12px;border:1px solid rgba(34,197,94,0.4);border-radius:8px;font-size:12px;font-weight:600;color:#22c55e;white-space:nowrap;transition:all 0.2s;user-select:none;" onmouseover="this.style.background='rgba(34,197,94,0.08)'" onmouseout="this.style.background='transparent'">&#9679; Cloud Connected</div>
-  </div>
-  {% else %}
-  {# Phase-1 IA refactor (issue #1659): the top-nav keeps the logo / zoom
-     / theme toggles, but tab navigation moves to the left sidebar below.
-     Hidden chrome (cloud CTA, cloud-connected badge, v2 link) stays in the
-     header because the rest of the JS still hides/shows them by id. #}
-  <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
-    {% if v2_enabled %}
-    <a class="nav-tab v1-to-v2-link" href="/v2" style="text-decoration:none;color:#E5443A;border-color:rgba(229,68,58,0.35);" title="Open the v2 (beta) dashboard">&#10024; Try v2 (beta) &#8599;</a>
-    {% endif %}
-    <div id="cloud-cta-btn" onclick="openCloudModal()" style="display:none;cursor:pointer;padding:6px 12px;border:1px solid rgba(96,165,250,0.5);border-radius:8px;font-size:12px;font-weight:600;color:#60a5fa;white-space:nowrap;transition:all 0.2s;user-select:none;" onmouseover="this.style.background='rgba(96,165,250,0.1)'" onmouseout="this.style.background='transparent'"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:4px"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Enable Cloud Sync</div>
-    <div id="cloud-connected-badge" onclick="window.open('https://app.clawmetry.com/cloud','_blank')" style="display:none;cursor:pointer;padding:6px 12px;border:1px solid rgba(34,197,94,0.4);border-radius:8px;font-size:12px;font-weight:600;color:#22c55e;white-space:nowrap;transition:all 0.2s;user-select:none;" onmouseover="this.style.background='rgba(34,197,94,0.08)'" onmouseout="this.style.background='transparent'">&#9679; Cloud Connected</div>
-  </div>
-  {% endif %}
-</div>
-{% include 'partials/cloud-modal.html' %}
-
-
-{% include 'partials/banners.html' %}
-
-{% include 'partials/budget-modal.html' %}
-
-{% if not legacy_nav %}
-{# Phase-1 IA refactor (issue #1659): 220px left sidebar + content grid.
-   Primary nav holds 7 buckets; everything else lives in the Advanced
-   drawer. Mobile (<=768px) collapses sidebar to an off-canvas hamburger
-   triggered by #left-nav-mobile-toggle. #}
-<button id="left-nav-mobile-toggle" type="button" aria-label="Open navigation" onclick="toggleLeftNavMobile()">&#9776;</button>
-<div class="app-shell">
-  <aside id="left-nav" role="navigation" aria-label="Primary">
-    <div class="left-nav-section">
-      <div class="left-nav-item" data-tab="inventory" onclick="switchTab('inventory')" data-i18n-title="nav.inventory_tooltip" title="Every agent on this machine: what it runs, what it costs, is it alive, who owns it">
-        <span class="left-nav-icon" aria-hidden="true">&#9783;</span>
-        <span class="left-nav-label" data-i18n="nav.inventory">Agents</span>
-      </div>
-      <div class="left-nav-item left-nav-item-group active" data-tab="overview" onclick="switchTab('overview')" data-i18n-title="nav.live_trace_tooltip" title="Live view of every running agent">
-        <span class="left-nav-icon" aria-hidden="true">&#9679;</span>
-        <span class="left-nav-label" data-i18n="nav.live_trace">Live trace</span>
-        <span id="nav-stuck-badge" class="left-nav-badge" style="display:none;">0</span>
-        <button type="button" class="left-nav-group-chevron" id="left-nav-live-toggle" aria-expanded="true" aria-controls="left-nav-live-list" aria-label="Toggle Live trace sub-items" onclick="event.stopPropagation(); toggleLiveDrawer();">&#9662;</button>
-      </div>
-      <div class="left-nav-group-list" id="left-nav-live-list">
-        <div class="left-nav-item left-nav-item-sub" data-tab="flow" onclick="switchTab('flow')">
-          <span class="left-nav-label" data-i18n="nav.flow">Flow</span>
-        </div>
-        <div class="left-nav-item left-nav-item-sub" data-tab="brain" onclick="switchTab('brain')">
-          <span class="left-nav-label" data-i18n="nav.brain">Brain</span>
-        </div>
-        <div class="left-nav-item left-nav-item-sub" data-tab="models" onclick="switchTab('models')">
-          <span class="left-nav-label" data-i18n="nav.models">Models</span>
-        </div>
-        <div class="left-nav-item left-nav-item-sub" data-tab="context" onclick="switchTab('context')" data-i18n-title="nav.llm_context_tooltip" title="What the LLM sees on each turn">
-          <span class="left-nav-label" data-i18n="nav.llm_context">LLM Context</span>
-        </div>
-        <div class="left-nav-item left-nav-item-sub" id="left-nav-tracing" data-tab="tracing" onclick="switchTab('tracing')" data-i18n-title="nav.tracing_tooltip" title="Every trace: span waterfall, tree, and agent graph">
-          <span class="left-nav-label" data-i18n="nav.tracing">Tracing</span>
-        </div>
-        <div class="left-nav-item left-nav-item-sub" id="left-nav-agents" data-tab="agents" onclick="switchTab('agents')" title="Cross-session agent spawn topology from span data">
-          <span class="left-nav-label">Agent Graph</span>
-        </div>
-        <div class="left-nav-item left-nav-item-sub" id="left-nav-turn-anatomy" data-tab="turn-anatomy" onclick="switchTab('turn-anatomy')" title="Decompose a turn into prompt, model, tools, compaction and reply">
-          <span class="left-nav-label">Turn anatomy</span>
-        </div>
-        <div class="left-nav-item left-nav-item-sub" id="left-nav-tool-catalog" data-tab="tool-catalog" onclick="switchTab('tool-catalog')" title="Every tool the agent uses by provenance, with call count and p50/p95 latency">
-          <span class="left-nav-label">Tool catalog</span>
-        </div>
-        <div class="left-nav-item left-nav-item-sub" id="left-nav-context-economics" data-tab="context-economics" onclick="switchTab('context-economics')" title="Context-window utilization over time, compaction triggers and tokens reclaimed">
-          <span class="left-nav-label">Context economics</span>
-        </div>
-        <div class="left-nav-item left-nav-item-sub" id="left-nav-harness" data-tab="harness" onclick="switchTab('harness')" title="What the selected runtime uniquely exposes — beyond the generic tabs" style="display:none">
-          <span class="left-nav-label">Harness</span>
-        </div>
-        <div class="left-nav-item left-nav-item-sub" id="left-nav-swimlane" data-tab="swimlane" onclick="switchTab('swimlane')" title="Compare up to 4 sessions or runtimes side by side as parallel live lanes">
-          <span class="left-nav-label">Swimlane</span>
-        </div>
-      </div>
-
-      <div class="left-nav-item" data-tab="approvals" onclick="switchTab('approvals')" data-i18n-title="nav.approvals_tooltip" title="Cloud-mediated approval queue">
-        <span class="left-nav-icon" aria-hidden="true">&#10003;</span>
-        <span class="left-nav-label" data-i18n="nav.approvals">Approvals</span>
-        <span id="nav-approvals-badge" class="left-nav-badge" style="display:none;">0</span>
-      </div>
-      <div class="left-nav-item" data-tab="alerts" onclick="switchTab('alerts')" data-i18n-title="nav.alerts_tooltip" title="Get notified when something goes wrong with your agents">
-        <span class="left-nav-icon" aria-hidden="true">&#9873;</span>
-        <span class="left-nav-label" data-i18n="nav.alerts">Alerts</span>
-        <span id="nav-alerts-badge" class="left-nav-badge" style="display:none;">0</span>
-      </div>
-      <div class="left-nav-item" data-tab="usage" onclick="switchTab('usage')" data-i18n-title="nav.cost_tooltip" title="Token spend &amp; cost analytics">
-        <span class="left-nav-icon" aria-hidden="true">&#36;</span>
-        <span class="left-nav-label" data-i18n="nav.cost">Cost</span>
-      </div>
-      <div class="left-nav-item" data-tab="dives" onclick="switchTab('dives')" title="Ask questions about your AI usage in plain English">
-        <span class="left-nav-icon" aria-hidden="true">&#128270;</span>
-        <span class="left-nav-label">Dives</span>
-      </div>
-      <div class="left-nav-item" data-tab="transcripts" onclick="switchTab('transcripts')" data-i18n-title="nav.session_replay_tooltip" title="Conversations across channels (Telegram, Signal, WhatsApp, &hellip;)">
-        <span class="left-nav-icon" aria-hidden="true">&#9787;</span>
-        <span class="left-nav-label"><span data-i18n="nav.session_replay">Session replay</span> <span class="left-nav-beta" data-i18n="nav.beta">(beta)</span></span>
-      </div>
-      <div class="left-nav-item" data-tab="crons" id="crons-tab" onclick="switchTab('crons')" data-i18n-title="nav.crons_tooltip" title="Scheduled agent jobs">
-        <span class="left-nav-icon" aria-hidden="true">&#9202;</span>
-        <span class="left-nav-label" data-i18n="nav.crons">Crons</span>
-      </div>
-      <div class="left-nav-item" data-tab="memory" onclick="switchTab('memory')" data-i18n-title="nav.memory_tooltip" title="Persistent memory files the agent reads on boot">
-        <span class="left-nav-icon" aria-hidden="true">&#9873;</span>
-        <span class="left-nav-label" data-i18n="nav.memory">Memory</span>
-      </div>
-    </div>
-
-    <button type="button" class="left-nav-advanced-toggle" id="left-nav-advanced-toggle" onclick="toggleAdvancedDrawer()" aria-expanded="false">
-      <span class="left-nav-label" data-i18n="nav.advanced">Advanced</span>
-      <span class="left-nav-advanced-chevron" aria-hidden="true">&#9662;</span>
-    </button>
-    <div class="left-nav-advanced-list" id="left-nav-advanced-list" hidden>
-      <div class="left-nav-item left-nav-item-sub" data-tab="notifications" onclick="switchTab('notifications')">
-        <span class="left-nav-label" data-i18n="nav.notifications">Notifications</span>
-      </div>
-      <div class="left-nav-item left-nav-item-sub" data-tab="security" onclick="switchTab('security')">
-        <span class="left-nav-label" data-i18n="nav.security">Security</span>
-      </div>
-      <div class="left-nav-item left-nav-item-sub" data-tab="policy" onclick="switchTab('policy')" title="Which tools each agent can run, where they run, and what got approved or blocked">
-        <span class="left-nav-label" data-i18n="nav.tool_policy">Tool Policy</span>
-      </div>
-      <div class="left-nav-item left-nav-item-sub" data-tab="skills" onclick="switchTab('skills')">
-        <span class="left-nav-label" data-i18n="nav.skills">Skills</span>
-      </div>
-      <div class="left-nav-item left-nav-item-sub" data-tab="selfevolve" onclick="switchTab('selfevolve')">
-        <span class="left-nav-label" data-i18n="nav.self_evolve">Self-Evolve</span>
-      </div>
-      <div class="left-nav-item left-nav-item-sub" data-tab="version-impact" onclick="switchTab('version-impact')">
-        <span class="left-nav-label" data-i18n="nav.version_impact">Version impact</span>
-      </div>
-      <!-- Rate limits tab removed: cloud endpoint is hard-disabled by design
-           (rate-limit state is per-node, doesn't ride the snapshot), and
-           the local panel rendered empty for ~95% of users because the
-           feed requires either OTLP exporter on the gateway or the opt-in
-           clawmetry.track interceptor. Per-provider spend already lives on
-           the Cost tab; 429s surface in Brain + Reliability. The
-           /api/rate-limits endpoint stays for power users scripting it. -->
-      <div class="left-nav-item left-nav-item-sub" data-tab="nemoclaw" id="nemoclaw-tab" onclick="switchTab('nemoclaw')" style="display:none;">
-        <span class="left-nav-label">NemoClaw</span>
-      </div>
-    </div>
-  </aside>
-  <main class="app-shell-content">
-{% endif %}
-
-<!-- OVERVIEW (Split-Screen Hacker Dashboard) -->
-{% include 'tabs/overview.html' %}
-
-<!-- AGENT INVENTORY (single-pane control-tower roster) -->
-{% include 'tabs/inventory.html' %}
-
-<!-- ALERTS (Cloud-Pro feature) -->
-{% include 'tabs/alerts.html' %}
-
-<!-- USAGE -->
-{% include 'tabs/usage.html' %}
-
-<!-- DIVES (NL-to-SQL-to-chart over local DuckDB) -->
-{% include 'tabs/dives.html' %}
-
-<!-- CRONS -->
-{% include 'tabs/crons.html' %}
-
-<!-- MEMORY -->
-{% include 'tabs/memory.html' %}
-
-<!-- TRANSCRIPTS -->
-{% include 'tabs/transcripts.html' %}
-
-
-<!-- UPGRADE IMPACT -->
-{% include 'tabs/version-impact.html' %}
-
-<!-- SESSION CLUSTERS -->
-{% include 'tabs/clusters.html' %}
-
-<!-- HISTORY -->
-
-<!-- Rate limits panel removed -- see sidebar comment above. -->
-
-{% include 'tabs/history.html' %}
-
-<!-- FLOW -->
-{% include 'tabs/flow.html' %}
-
-<!-- BRAIN -->
-{% include 'tabs/brain.html' %}
-
-<!-- SELF-EVOLVE -->
-{% include 'tabs/selfevolve.html' %}
-
-<!-- NOTIFICATIONS -->
-{% include 'tabs/notifications.html' %}
-
-<!-- CONTEXT INSPECTOR -->
-{% include 'tabs/context.html' %}
-
-<!-- TRACING (Phoenix/Arize-style: span waterfall + tree + agent graph) -->
-{% include 'tabs/tracing.html' %}
-
-<!-- AGENT GRAPH (cross-session agent spawn topology, issue #1012) -->
-{% include 'tabs/agents.html' %}
-
-<!-- TURN ANATOMY (per-turn waterfall + stalled detector, P0-3) -->
-{% include 'tabs/turn-anatomy.html' %}
-
-<!-- TOOL CATALOG (provenance + p50/p95 latency + error rate, P1-3) -->
-{% include 'tabs/tool-catalog.html' %}
-{% include 'tabs/context-economics.html' %}
-
-<!-- HARNESS (declarative per-runtime custom panel; #2667) -->
-{% include 'tabs/harness.html' %}
-
-<!-- SWIMLANE COMPARE — N parallel live lanes (sessions / runtimes) -->
-{% include 'tabs/swimlane.html' %}
-
-<!-- SECURITY -->
-{% include 'tabs/security.html' %}
-
-<!-- TOOL POLICY + SANDBOX + EXEC-APPROVAL AUDIT (governance, PRD P1-1) -->
-{% include 'tabs/policy.html' %}
-
-<!-- APPROVALS — cloud-mediated approval queue (#667) -->
-{% include 'tabs/approvals.html' %}
-
-<!-- MODEL ATTRIBUTION (theme 2) -->
-{% include 'tabs/models.html' %}
-
-<!-- NEMOCLAW GOVERNANCE -->
-{% include 'tabs/nemoclaw.html' %}
-
-<!-- SUB-AGENT TREE (theme 2) -->
-{% include 'tabs/subagents.html' %}
-
-<!-- SKILLS FIDELITY (#687) -->
-{% include 'tabs/skills.html' %}
-
-
-{% if not legacy_nav %}
-  </main>
-</div> <!-- end app-shell -->
-{% endif %}
-<script src="{{ url_for('static', filename='js/i18n.js', v=version) }}"></script>
-<script src="{{ url_for('static', filename='js/runtime-logos.js', v=version) }}"></script>
-<script src="{{ url_for('static', filename='js/app.js', v=version) }}"></script>
-</div> <!-- end zoom-wrapper -->
-
-<!-- Component Detail Modal -->
-<div class="comp-modal-overlay" id="comp-modal-overlay" onclick="if(event.target===this)closeCompModal()">
-  <div class="comp-modal-card">
-    <div class="comp-modal-header">
-      <div class="comp-modal-title" id="comp-modal-title">Component</div>
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <div class="time-travel-toggle" id="time-travel-toggle" onclick="toggleTimeTravelMode()" title="Enable time travel">🕰️</div>
-        <div class="comp-modal-close" onclick="closeCompModal()">&times;</div>
-      </div>
-    </div>
-    <div class="time-travel-bar" id="time-travel-bar">
-      <div class="time-travel-controls">
-        <div class="time-nav-btn" onclick="timeTravel('prev-day')" title="Previous day">‹</div>
-        <div class="time-scrubber">
-          <div class="time-slider" id="time-slider" onclick="onTimeSliderClick(event)">
-            <div class="time-slider-thumb" id="time-slider-thumb"></div>
-          </div>
-          <div class="time-display" id="time-display">Loading...</div>
-        </div>
-        <div class="time-nav-btn" onclick="timeTravel('next-day')" title="Next day">›</div>
-        <div class="time-nav-btn" onclick="timeTravel('now')" title="Back to now">⏹</div>
-      </div>
-    </div>
-    <div class="comp-modal-body" id="comp-modal-body">Loading...</div>
-    <div class="comp-modal-footer" id="comp-modal-footer">Last updated: --</div>
-  </div>
-</div>
-
-<!-- Task Detail Modal -->
-<div class="modal-overlay" id="task-modal-overlay" onclick="if(event.target===this)closeTaskModal()">
-  <div class="modal-card">
-    <div class="modal-header">
-      <div class="modal-header-left">
-        <div class="modal-title" id="modal-title">Task Name</div>
-        <div class="modal-session-key" id="modal-session-key">session-id</div>
-      </div>
-      <div class="modal-header-right">
-        <label class="modal-auto-refresh"><input type="checkbox" id="modal-auto-refresh-cb" checked onchange="toggleModalAutoRefresh()"> Auto-refresh</label>
-        <div class="modal-close" onclick="closeTaskModal()">&times;</div>
-      </div>
-    </div>
-    <div class="modal-tabs">
-      <div class="modal-tab active" onclick="switchModalTab('summary')">Summary</div>
-      <div class="modal-tab" onclick="switchModalTab('narrative')">Narrative</div>
-      <div class="modal-tab" onclick="switchModalTab('full')">Full Logs</div>
-      <div class="modal-tab" onclick="switchModalTab('tools')">Tools</div>
-      <div class="modal-tab" onclick="switchModalTab('models')">Model Journey</div>
-      <div class="modal-tab" onclick="switchModalTab('subagents')">Subagents</div>
-    </div>
-    <div class="modal-content" id="modal-content">Loading...</div>
-    <div class="modal-footer">
-      <span id="modal-event-count">--</span>
-      <span id="modal-msg-count">--</span>
-    </div>
-  </div>
-</div>
-
-<!-- Gateway Setup Wizard -->
-<div id="gw-setup-overlay" data-mandatory="false" onclick="if(event.target===this && this.dataset.mandatory!=='true'){this.style.display='none'}" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:10000; align-items:center; justify-content:center; font-family:Manrope,sans-serif;">
-  <div style="background:var(--bg-secondary, #1a1a2e); border:1px solid var(--border-primary, #333); border-radius:16px; padding:40px; max-width:440px; width:90%; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,0.5); position:relative;">
-    <button id="gw-setup-close" onclick="document.getElementById('gw-setup-overlay').style.display='none'" style="display:none; position:absolute; top:12px; right:16px; background:none; border:none; color:var(--text-muted, #888); font-size:22px; cursor:pointer; padding:4px 8px; line-height:1;">✕</button>
-    <img src="/static/img/logo.svg" style="width:64px;height:64px;margin-bottom:16px;display:block;margin-left:auto;margin-right:auto;" alt="ClawMetry">
-    <h2 style="color:var(--text-primary, #fff); margin:0 0 8px; font-size:24px; font-weight:700;">ClawMetry Setup</h2>
-    <p style="color:var(--text-muted, #888); margin:0 0 24px; font-size:14px;">Enter your OpenClaw gateway token to connect.</p>
-    <input id="gw-token-input" type="password" placeholder="Paste your gateway token" 
-      style="width:100%; padding:12px 16px; border:1px solid var(--border-primary, #444); border-radius:8px; background:var(--bg-primary, #111); color:var(--text-primary, #fff); font-size:14px; font-family:monospace; box-sizing:border-box; outline:none; margin-bottom:8px;"
-      onkeydown="if(event.key==='Enter')gwSetupConnect()">
-    <div id="gw-setup-hint" style="color:var(--text-muted, #888); font-size:12px; margin:0 0 4px; text-align:left;">
-      <div style="font-weight:600;color:var(--text-secondary, #aaa);margin:6px 0 4px;">Local install (pip / brew / install.sh)</div>
-      <code style="display:block;color:var(--text-accent, #0af); background:rgba(0,170,255,0.1); padding:6px 8px; border-radius:4px; font-size:11px; word-break:break-all;">cat ~/.openclaw/openclaw.json | python3 -c "import json,sys;print(json.load(sys.stdin)['gateway']['auth']['token'])"</code>
-      <div style="font-weight:600;color:var(--text-secondary, #aaa);margin:8px 0 4px;">Docker install</div>
-      <code style="display:block;color:var(--text-accent, #0af); background:rgba(0,170,255,0.1); padding:6px 8px; border-radius:4px; font-size:11px; word-break:break-all;">docker exec $(docker ps -q) env | grep TOKEN</code>
-      <div style="font-weight:600;color:var(--text-secondary, #aaa);margin:8px 0 4px;">Remote / Docker / reverse-proxy</div>
-      <span style="color:var(--text-muted, #888);">Set <code style="color:var(--text-accent, #0af);">OPENCLAW_GATEWAY_URL=http://&lt;host&gt;:18789</code> env var, or enter the URL below.</span>
-    </div>
-    <p id="gw-url-hint" style="color:var(--text-muted, #666); font-size:11px; margin:0 0 16px; text-align:left;"><span style="color:var(--text-secondary,#aaa);">Gateway URL</span> <span style="color:var(--text-faint,#555);">(auto-detected for local; required for remote / Docker / reverse-proxy)</span><br><input id="gw-url-input" type="text" placeholder="http://localhost:18789" style="width:100%; margin-top:4px; padding:4px 8px; border:1px solid var(--border-primary, #444); border-radius:4px; background:var(--bg-primary, #111); color:var(--text-primary, #fff); font-size:11px; font-family:monospace; box-sizing:border-box;"></p>
-    <div id="gw-setup-error" style="color:#ff4444; font-size:13px; margin-bottom:12px; display:none;"></div>
-    <div id="gw-setup-status" style="color:var(--text-accent, #0af); font-size:13px; margin-bottom:12px; display:none;"></div>
-    <button onclick="gwSetupConnect()" id="gw-connect-btn"
-      style="width:100%; padding:12px; border:none; border-radius:8px; background:var(--bg-accent, #0f6fff); color:#fff; font-size:15px; font-weight:600; cursor:pointer; font-family:Manrope,sans-serif;">
-      Connect
-    </button>
-    <p style="color:var(--text-faint, #555); font-size:11px; margin:16px 0 0;">Token is stored locally on this ClawMetry instance.</p>
-  </div>
-</div>
-
-<script src="{{ url_for('static', filename='js/gw-setup.js', v=version) }}"></script>
-
-</body>
-</html>
-"""
 
 
 # ── API Routes ──────────────────────────────────────────────────────────
@@ -18672,7 +16276,6 @@ def _run_server(args):
     _start_fleet_maintenance_thread()
     _start_budget_monitor_thread()
     _start_session_health_thread()
-    start_update_check_thread()
     # Weekly Insights Digest cron — gated by CLAWMETRY_INSIGHTS=1 (no-op
     # when the flag is unset). Daemon thread, dies with the process.
     try:
@@ -18681,17 +16284,6 @@ def _run_server(args):
             print("  Insights:   [ok] Weekly digest cron registered (Mon 9am local)")
     except Exception as _ins_exc:
         print(f"  Insights:   [warn] cron not started: {_ins_exc}")
-
-    # Outbound OTLP exporter — gated by CLAWMETRY_OTEL_EXPORT_ENDPOINT (no-op
-    # when unset). Emits GenAI semantic convention spans to Datadog / Grafana /
-    # Honeycomb / any OTLP HTTP collector. Daemon thread, dies with the process.
-    try:
-        from clawmetry.otel_exporter import start_exporter as _start_otel_exporter
-        if _start_otel_exporter():
-            _otel_ep = os.environ.get("CLAWMETRY_OTEL_EXPORT_ENDPOINT", "")
-            print(f"  OTLP Export:[ok] Exporting to {_otel_ep}")
-    except Exception as _otel_exc:
-        print(f"  OTLP Export:[warn] not started: {_otel_exc}")
 
     try:
         print(BANNER.format(version=__version__))

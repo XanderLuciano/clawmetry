@@ -50,7 +50,6 @@ bp_gateway = Blueprint('gateway', __name__)
 bp_auth = Blueprint('auth', __name__)
 bp_otel = Blueprint('otel', __name__)
 bp_version_impact = Blueprint('version_impact', __name__)
-bp_cloud_relay = Blueprint('cloud_relay', __name__)
 # NOTE: This blueprint owns /api/export/traces (outbound OTLP traces export,
 # shipped in #2206). It must NOT share its name with routes/otel_export.py's
 # bp_otel_export (which owns /api/otel/export, the older Enterprise OTLP/JSON
@@ -349,135 +348,6 @@ def api_version():
         except Exception:
             update_available = latest != current
     return {"current": current, "latest": latest, "update_available": update_available}
-
-
-def perform_self_update(reason: str = "manual", restart: bool = True,
-                        target_version=None):
-    """Core self-update: ``pip install -U clawmetry`` then schedule a process
-    restart. Returns ``(payload_dict, http_status)``.
-
-    Shared by the manual ``/api/update`` route and the background auto-updater
-    (``routes/update_check.py``) so both use one vetted upgrade+restart path.
-    Safe to call from a worker thread — the restart is scheduled on a Timer
-    that exits the process (launchd/systemd respawns it on the new wheel).
-
-    ``restart=False`` installs the new wheel but does NOT exit the process —
-    the auto-updater uses it for an unsupervised daemon (nothing would
-    respawn it); the new version applies on the next start.
-
-    ``target_version`` pins the install to a specific version (e.g.
-    ``clawmetry==0.12.510``). The auto-updater passes the newest aged-in
-    release here so it never jumps to a too-fresh absolute latest; a manual
-    update leaves it None and takes the absolute latest.
-    """
-    import dashboard as _d
-    import subprocess as _sp
-    import threading as _thr
-    import logging as _log
-
-    _ulog = _log.getLogger(__name__)
-    old_version = _d.__version__
-    _pip_spec = ("clawmetry==" + str(target_version)) if target_version else "clawmetry"
-    _ulog.info("self-update (%s): pip install -U %s from v%s", reason, _pip_spec, old_version)
-    py = sys.executable
-    # Bootstrap pip via the stdlib's ensurepip first. The daemon's venv at
-    # ~/.clawmetry/bin/python3 is provisioned WITHOUT pip by uv-style
-    # installers (uv venv defaults to --no-pip), so `python -m pip ...`
-    # exits 1 with "No module named pip" — which the banner used to surface
-    # as just "Command [...] returned non-zero exit status 1." with no
-    # actionable detail (stderr was piped to DEVNULL). ensurepip is in the
-    # stdlib, idempotent if pip already exists, and cheap. Burned 2026-05-23.
-    try:
-        _sp.run(
-            [py, "-m", "ensurepip", "--upgrade", "--default-pip"],
-            timeout=60, capture_output=True,
-        )
-    except Exception:
-        # If ensurepip itself isn't available the pip call below will surface
-        # a real error message via capture_output, which we now return verbatim.
-        pass
-    try:
-        proc = _sp.run(
-            # --no-cache-dir dodges the uv-cache-stale-after-[RELEASE] race
-            # (see feedback_uv_cache_stale_after_release.md): a fresh PyPI
-            # publish is sometimes shadowed by uv's "already at latest" cache.
-            [py, "-m", "pip", "install", "--upgrade", "--no-cache-dir", _pip_spec],
-            timeout=180, capture_output=True, text=True,
-        )
-        if proc.returncode != 0:
-            # Surface pip's actual last lines so the banner is actionable —
-            # the old code swallowed everything into DEVNULL.
-            tail = ((proc.stdout or "") + (proc.stderr or "")).strip()[-800:]
-            return {"ok": False,
-                    "error": f"pip exit {proc.returncode}: {tail or '(no output)'}"}, 500
-    except _sp.TimeoutExpired:
-        return {"ok": False, "error": "pip install timed out after 180s"}, 500
-    except Exception as exc:
-        return {"ok": False, "error": str(exc)}, 500
-    # Re-read new version from pip metadata
-    new_version = old_version
-    try:
-        out = _sp.check_output(
-            [sys.executable, "-m", "pip", "show", "clawmetry"],
-            timeout=10,
-        ).decode()
-        for line in out.splitlines():
-            if line.startswith("Version:"):
-                new_version = line.split(":", 1)[1].strip()
-                break
-    except Exception:
-        pass
-
-    # Arm the crash-loop rollback guard BEFORE any restart: if the new wheel
-    # boot-loops, the daemon's next boots detect it and pip-roll back to
-    # ``old_version`` (clawmetry/update_guard.py — firmware-OTA style).
-    try:
-        from clawmetry.update_guard import arm_rollback_guard
-        arm_rollback_guard(old_version, new_version, reason)
-    except Exception:
-        pass
-
-    if not restart:
-        _ulog.info("self-update (%s): upgraded v%s -> v%s; restart deferred "
-                   "(unsupervised process keeps running the old build until "
-                   "its next start)", reason, old_version, new_version)
-        return {"ok": True, "old_version": old_version,
-                "new_version": new_version, "restart_deferred": True}, 200
-
-    # Schedule restart after response is sent.
-    # CRITICAL: kick the sync daemon FIRST. Otherwise it keeps the OLD wheel in
-    # memory until launchctl restarts it on next boot (see
-    # ``feedback_restart_both_processes_after_upgrade.md``).
-    def _restart():
-        import os as _os
-        import platform as _pl
-
-        if _pl.system() == "Darwin":
-            try:
-                uid = _os.getuid()
-                _sp.run(
-                    ["launchctl", "kickstart", "-k",
-                     f"gui/{uid}/com.clawmetry.sync"],
-                    timeout=5,
-                    stdout=_sp.DEVNULL,
-                    stderr=_sp.DEVNULL,
-                    check=False,
-                )
-            except Exception:
-                pass  # daemon may not be running; dashboard restart is enough
-        _os._exit(0)
-
-    _ulog.info("self-update (%s): upgraded v%s -> v%s; restarting in 2s",
-               reason, old_version, new_version)
-    _thr.Timer(2.0, _restart).start()
-    return {"ok": True, "old_version": old_version, "new_version": new_version}, 200
-
-
-@bp_version.route("/api/update", methods=["POST"])
-def api_update():
-    """Self-update clawmetry via pip, then schedule process restart."""
-    payload, status = perform_self_update(reason="manual")
-    return payload, status
 
 
 @bp_version.route("/api/install-age")
@@ -833,134 +703,6 @@ def api_auth_detected_token():
 # Allowed event names. Keep this tiny — every new value is an analytics
 # schema commitment. Today we only ship the one funnel we got burned on
 # in #1357 (typo'd pgrep killed auto-detect).
-_ANON_ALLOWED_EVENTS = frozenset({"auth_fail_first_load"})
-_ANON_ALLOWED_UA = frozenset({"chrome", "safari", "firefox", "other"})
-_ANON_LOG_PATH = os.path.expanduser("~/.clawmetry/anon_events.jsonl")
-# Hard caps: defence in depth against anything that slips past the JS
-# helpers and posts pathological payloads.
-_ANON_VERSION_MAX = 32
-_ANON_EVENT_MAX = 64
-_ANON_LOG_MAX_BYTES = 5 * 1024 * 1024  # 5 MB rolling cap — older entries pruned.
-
-# Fields that MUST NEVER appear in a body — defense against accidental PII
-# leak if a future caller forgets the schema. Server rejects 400 on any.
-_ANON_FORBIDDEN_FIELDS = frozenset({
-    "token", "auth", "authorization", "bearer", "password", "secret",
-    "ip", "remote_addr", "x_forwarded_for", "user_id", "email", "username",
-    "session_id", "cookie",
-})
-
-
-def _anon_append_local(payload: dict) -> None:
-    """Append ``payload`` as a JSONL line to the local durable log.
-
-    Local DuckDB is process-locked (see memory: DuckDB locks at PROCESS
-    level — daemon owns the writer). We don't want to add a daemon-proxy
-    hop for a fire-and-forget telemetry ping, so we use a plain JSONL
-    file as the durable record. The daemon can flush it to cloud later;
-    losing a few lines on crash is acceptable for a counter ping.
-    """
-    try:
-        os.makedirs(os.path.dirname(_ANON_LOG_PATH), exist_ok=True)
-        # Rolling cap: if the file is over the limit, truncate. We could
-        # do a proper rotate, but this is a counter ping — keeping the
-        # most recent 5 MB is more than enough for funnel-loss analysis.
-        try:
-            if os.path.getsize(_ANON_LOG_PATH) > _ANON_LOG_MAX_BYTES:
-                with open(_ANON_LOG_PATH, "w"):
-                    pass
-        except OSError:
-            pass
-        with open(_ANON_LOG_PATH, "a") as fh:
-            fh.write(json.dumps(payload, separators=(",", ":")) + "\n")
-    except Exception:
-        # Telemetry must never break the dashboard. Eat all errors.
-        pass
-
-
-def _anon_forward_cloud(payload: dict) -> None:
-    """Best-effort POST to the cloud analytics ingest. Fail-silent.
-
-    The cloud endpoint may not exist yet — that's fine, the local JSONL
-    is the durable record. We try anyway so once cloud catches up, the
-    OSS side starts feeding live data without another release.
-    """
-    try:
-        import urllib.request as _ur
-        req = _ur.Request(
-            "https://app.clawmetry.com/api/admin/anon-event",
-            data=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        # Short timeout — never block the OSS request thread on the cloud.
-        _ur.urlopen(req, timeout=2).close()
-    except Exception:
-        pass
-
-
-@bp_auth.route("/api/anon-auth-fail-ping", methods=["POST"])
-def api_anon_auth_fail_ping():
-    """Receive an anonymous funnel-loss ping from the dashboard JS.
-
-    Triggered by the OSS dashboard's bootstrap path when ``/api/auth/check``
-    rejects on first page-load with no prior token in localStorage. The
-    typo regression of #1357 was completely invisible to us because no
-    such ping existed; this is the early-warning canary so we catch the
-    next one within a day instead of a week.
-
-    Strict allowlist on schema — any unexpected field, any token-like
-    name, any unbucketed UA class is a 400. We default-deny to keep the
-    "anonymous only" invariant verifiable from a single function.
-    """
-    body = request.get_json(silent=True) or {}
-    if not isinstance(body, dict):
-        return jsonify({"error": "body must be a JSON object"}), 400
-
-    # Defense in depth: reject any forbidden field before parsing the
-    # allowed ones. If a future client (or attacker) tries to sneak
-    # ``{event: ..., token: "leak"}`` past us, we'd rather 400 than
-    # silently drop the token and persist the rest.
-    for key in body.keys():
-        if str(key).strip().lower() in _ANON_FORBIDDEN_FIELDS:
-            return jsonify({"error": "forbidden field in body"}), 400
-
-    event = str(body.get("event") or "").strip()
-    version = str(body.get("version") or "").strip()
-    ua_class = str(body.get("user_agent_class") or "").strip().lower()
-
-    if event not in _ANON_ALLOWED_EVENTS:
-        return jsonify({"error": "unknown event"}), 400
-    if ua_class not in _ANON_ALLOWED_UA:
-        return jsonify({"error": "unknown user_agent_class"}), 400
-    if not version or len(version) > _ANON_VERSION_MAX:
-        return jsonify({"error": "invalid version"}), 400
-    if len(event) > _ANON_EVENT_MAX:
-        return jsonify({"error": "event too long"}), 400
-
-    # Build the durable record. Server stamps ``ts`` (UTC seconds) so the
-    # client clock can't pollute the time series. No IP, no user id, no
-    # token — explicitly so.
-    payload = {
-        "ts": int(time.time()),
-        "event": event,
-        "version": version,
-        "user_agent_class": ua_class,
-    }
-    # Both helpers swallow their own errors, but we wrap defensively
-    # too: if a future refactor accidentally lets an exception escape,
-    # we still return 200 to the dashboard instead of breaking boot.
-    try:
-        _anon_append_local(payload)
-    except Exception:
-        pass
-    try:
-        _anon_forward_cloud(payload)
-    except Exception:
-        pass
-    return jsonify({"ok": True})
-
-
 @bp_auth.route("/auth")
 def auth_token():
     """Accept ?token=XXX, store in localStorage via JS, redirect to /.
@@ -1000,40 +742,21 @@ _v1_root = "/v1/" if os.environ.get("CLAWMETRY_V2_DEFAULT") == "1" else "/"
 @bp_auth.route(_v1_root)
 def index():
     import dashboard as _d
-    # v2_enabled gates the unobtrusive "Try v2" link in the v1 sidebar
-    # (week-1 migration plan, README §"What to communicate"). Mirrors the
-    # same env var the v2 blueprint registration in dashboard.py uses, so we
-    # never advertise /v2 to users who'd hit a 404.
-    v2_enabled = os.environ.get("CLAWMETRY_V2") == "1"
-    # Issue #1603: server-side Pro-tier gate. Tab templates branch on this
-    # so the Pro-feature DOM (NemoClaw governance shell, alerts rule editor
-    # modal) never enters the page for Free users. Eliminates the first-paint
-    # flash where the full Pro UI rendered, then a client-side overlay slammed
-    # down on top — a frame-perfect click could bypass the gate, and Free
-    # users could screenshot the Pro UI source. Fail-closed: any error in
-    # ``_is_pro_user`` returns False, which matches the conservative default
-    # the helper itself uses.
-    try:
-        is_pro = bool(_d._is_pro_user())
-    except Exception:
-        is_pro = False
-    # Phase-1 IA refactor (issue #1659): power-user opt-out via `?legacy_nav=1`
-    # falls back to the old top-nav layout. Default is the new 7-item left-nav
-    # + Advanced drawer. Boolean-coerce so any truthy value in the query string
-    # ("1", "true", "yes") flips the legacy template branch on.
-    legacy_nav_raw = request.args.get("legacy_nav", "")
-    legacy_nav = legacy_nav_raw.lower() in ("1", "true", "yes", "on")
-    resp = make_response(
-        render_template_string(
-            _d.DASHBOARD_HTML,
-            version=_d.__version__,
-            v2_enabled=v2_enabled,
-            is_pro=is_pro,
-            legacy_nav=legacy_nav,
-        )
-    )
-    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    return resp
+    # Local-only API root: no embedded SPA. Frontend (Nuxt) consumes the
+    # /api/* JSON endpoints over HTTP.
+    return jsonify({
+        "name": "ClawMetry",
+        "version": _d.__version__,
+        "mode": "local-only",
+        "api": [
+            "/api/overview",
+            "/api/usage",
+            "/api/sessions",
+            "/api/crons",
+            "/api/memory",
+            "/api/health",
+        ],
+    })
 
 
 # ── OTLP receiver routes ──────────────────────────────────────────────────────────────────
@@ -1158,11 +881,6 @@ def api_otel_status():
         for k in _d.metrics_store:
             counts[k] = len(_d.metrics_store[k])
     export_stats: dict = {}
-    try:
-        from clawmetry.otel_exporter import get_stats as _otel_get_stats
-        export_stats = _otel_get_stats()
-    except Exception:
-        pass
     return jsonify(
         {
             "available": _d._HAS_OTEL_PROTO,
@@ -1470,176 +1188,3 @@ def api_version_impact():
             "transitions": transitions,
         }
     )
-
-
-# ── Heartbeat-piggyback subscribe queue (issue #1595) ────────────────────────
-# The cloud-relay path queues query-shape requests against a per-(owner, node)
-# list that the daemon drains during its next /ingest/heartbeat. With no upper
-# bound, a refresh-happy viewer (5 panels x 12 polls/min x 10 min open) can
-# stuff 500+ stale entries into the queue, starving the freshest subscribes
-# behind dead work. The fix:
-#
-#   * Cap each (owner, node) queue at QUEUE_MAX_LEN (env-overridable).
-#   * On overflow: drop the OLDEST entry (FIFO eviction). Recent subscribes
-#     are more likely to reflect current viewer intent — dropping the
-#     newest would punish the active tab.
-#   * Emit a ``subscribe_queue_overflow`` metric (counter + sample dropped
-#     key) so cloud can alert on stuck viewers.
-#   * Surface ``queue_len`` in the subscribe response so clients can
-#     back off when the queue starts to fill (signal to the polling JS to
-#     slow its auto-refresh until the daemon catches up).
-#
-# The real cloud-side implementation lives in ``clawmetry-cloud``; this OSS
-# copy is the canonical reference + smoke target so we can drift-test the
-# contract from this repo's CI without spinning up the cloud Flask app.
-
-# Per-(owner, node) ring buffer cap. 100 covers a generous 5-panel
-# dashboard burst at the default 60 s drain cadence; lower it in tests
-# via the env var to exercise the overflow path without enqueueing 100
-# entries.
-QUEUE_MAX_LEN = max(1, int(os.environ.get("CLAWMETRY_SUBSCRIBE_QUEUE_MAX", "100")))
-
-# Allowlist mirrors the cloud-side gatekeeper + routes/local_query._SHAPES.
-# Keep these in sync — drift is caught by tests/test_heartbeat_relay_e2e.py.
-_SUBSCRIBE_ALLOWED_SHAPES = frozenset({
-    "events", "sessions", "aggregates", "health", "transcript",
-})
-
-# Module state. The lock is held across the small critical section that
-# coalesces dupes + appends + computes queue_len so two concurrent subscribes
-# can't race past the cap.
-_subscribe_queues: dict = {}            # (owner, node) -> deque[query dict]
-_subscribe_memo: dict = {}              # (owner, node, args_hash) -> cache_key
-_subscribe_lock = threading.Lock()
-
-# Overflow metric. ``count`` ticks once per dropped entry; ``last_dropped``
-# keeps a sample so an operator can see *which* key starved (owner/node/shape
-# + the args_hash that was evicted). Cleared by tests via _reset_subscribe_state.
-subscribe_queue_overflow = {
-    "count": 0,
-    "last_dropped": None,  # {"owner", "node", "shape", "args_hash", "ts"}
-}
-
-_log = logging.getLogger(__name__)
-
-
-def _hash_subscribe_args(shape: str, args: dict) -> str:
-    """Deterministic short hash so identical (shape, args) collapse to one
-    cache_key — matches the cloud-side hashing in
-    ``tests/test_heartbeat_relay_e2e.py:_hash_args``."""
-    payload = json.dumps({"shape": shape, "args": args or {}}, sort_keys=True)
-    return hashlib.sha256(payload.encode()).hexdigest()[:32]
-
-
-def _reset_subscribe_state() -> None:
-    """Test-only helper. Clear queues + memo + overflow metric so each
-    test starts from a clean module state."""
-    with _subscribe_lock:
-        _subscribe_queues.clear()
-        _subscribe_memo.clear()
-        subscribe_queue_overflow["count"] = 0
-        subscribe_queue_overflow["last_dropped"] = None
-
-
-@bp_cloud_relay.route("/api/cloud/subscribe", methods=["POST"])
-def api_cloud_subscribe():
-    """Enqueue a (shape, args) cache_key for the next daemon heartbeat drain.
-
-    Response shape:
-      { cache_key, query_id, status: "queued"|"cache_hit"|"rejected",
-        eta_sec, queue_len }
-
-    ``queue_len`` is the post-append depth of THIS subscribe's
-    (owner, node) queue — the dashboard JS should treat anything
-    >= QUEUE_MAX_LEN * 0.8 as a backpressure signal and slow its
-    auto-refresh until the next drain catches up.
-
-    On overflow the oldest queued entry is dropped (FIFO eviction) and
-    the ``subscribe_queue_overflow`` counter ticks. The newly enqueued
-    subscribe is always accepted — recent intent wins.
-    """
-    body = request.get_json(silent=True) or {}
-    owner = (body.get("owner") or "default").strip() or "default"
-    node_id = (body.get("node_id") or "").strip()
-    shape = body.get("shape")
-    args = body.get("args") or {}
-
-    if not node_id:
-        return jsonify({"error": "node_id required"}), 400
-    if shape not in _SUBSCRIBE_ALLOWED_SHAPES:
-        return jsonify({
-            "error": f"unknown shape: {shape!r}",
-            "allowed_shapes": sorted(_SUBSCRIBE_ALLOWED_SHAPES),
-            "status": "rejected",
-        }), 400
-
-    args_hash = _hash_subscribe_args(shape, args)
-    queue_key = (owner, node_id)
-    memo_key = (owner, node_id, args_hash)
-
-    with _subscribe_lock:
-        # Coalesce: if this exact (owner, node, shape, args) is already
-        # queued, return the same cache_key instead of stacking dupes.
-        existing = _subscribe_memo.get(memo_key)
-        if existing is not None:
-            depth = len(_subscribe_queues.get(queue_key, ()))
-            return jsonify({
-                "cache_key": existing,
-                "query_id": existing,
-                "status": "queued",
-                "eta_sec": 60,
-                "queue_len": depth,
-            })
-
-        cache_key = f"ck_{uuid.uuid4().hex[:24]}"
-        entry = {
-            "id": cache_key,
-            "cache_key": cache_key,
-            "shape": shape,
-            "args": args,
-            "args_hash": args_hash,
-            "enqueued_at": time.time(),
-        }
-
-        q = _subscribe_queues.get(queue_key)
-        if q is None:
-            q = collections.deque(maxlen=QUEUE_MAX_LEN)
-            _subscribe_queues[queue_key] = q
-
-        # Drop-oldest FIFO: if we're at cap, evict head BEFORE appending so
-        # we can capture the dropped entry for the overflow metric. (deque
-        # with maxlen would silently drop on append; doing it explicitly
-        # lets us emit the metric.)
-        if len(q) >= q.maxlen:
-            dropped = q.popleft()
-            # Forget the memo so a re-subscribe for the dropped shape is
-            # accepted rather than coalesced onto a key the daemon will
-            # never see.
-            _subscribe_memo.pop(
-                (owner, node_id, dropped.get("args_hash", "")), None
-            )
-            subscribe_queue_overflow["count"] += 1
-            subscribe_queue_overflow["last_dropped"] = {
-                "owner": owner,
-                "node": node_id,
-                "shape": dropped.get("shape"),
-                "args_hash": dropped.get("args_hash"),
-                "ts": time.time(),
-            }
-            _log.warning(
-                "subscribe_queue_overflow owner=%s node=%s dropped_shape=%s "
-                "queue_cap=%d", owner, node_id,
-                dropped.get("shape"), q.maxlen,
-            )
-
-        q.append(entry)
-        _subscribe_memo[memo_key] = cache_key
-        depth = len(q)
-
-    return jsonify({
-        "cache_key": cache_key,
-        "query_id": cache_key,
-        "status": "queued",
-        "eta_sec": 60,
-        "queue_len": depth,
-    })

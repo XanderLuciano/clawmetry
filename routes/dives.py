@@ -128,7 +128,7 @@ def _list_dives() -> list[dict]:
 def _call_llm_for_sql(question: str, store, history: list | None = None) -> dict:
     """Return the LLM-generated {sql, chart_type, x, y, title, description} spec."""
     import shutil
-    from routes.advisor import (
+    from routes._llm import (
         _load_anthropic_auth,
         _call_anthropic_api,
         _call_via_claude_cli,

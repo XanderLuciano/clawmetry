@@ -22,7 +22,7 @@ Design rules:
     :class:`DeterministicEvalResult` with a human reason, never an exception —
     a broken check must not take down the eval pass.
   * **Built-ins are FREE-tier.** They run on the user's box over local data and
-    cost nothing, so they ship in OSS (no entitlement gate).
+    cost nothing, so they ship in OSS (no extra gate).
 
 Public API:
     EvalInput(output_text=..., tool_calls=[...], had_error=False)

@@ -429,21 +429,14 @@ def _bind_params(now: datetime.datetime) -> dict:
 # error) we fall back to the same "<n> rows" stub that the no-key path
 # already produces. No new failure modes introduced.
 
-# Cloud-relay endpoint. Env override mirrors clawmetry/sync.py + cli.py.
-INGEST_URL = os.environ.get(
-    "CLAWMETRY_INGEST_URL", "https://ingest.clawmetry.com"
-)
-RELAY_SYNTHESIZE_URL = INGEST_URL.rstrip("/") + "/api/insights/synthesize"
+# Local-only build: no cloud relay. Synthesis uses the local Anthropic key
+# (direct) or falls back to a "<n> rows" stub when no key is configured.
 
 
 def _resolve_synthesis_credential(cfg: dict) -> tuple[str, str | None]:
     """Pick the synthesis path. Returns ``(mode, secret)`` where mode is one
-    of ``"direct"`` (local Anthropic key), ``"relay"`` (cloud-paired user
-    with no local key, secret = ``cm_`` bearer), or ``"none"`` (OSS-only,
-    no key set — emit the stub fallback).
-
-    Direct beats relay so a Pro user who explicitly configured their own
-    Anthropic key keeps full cost attribution on their invoice.
+    of ``"direct"`` (local Anthropic key) or ``"none"`` (no key set — emit
+    the stub fallback).
     """
     k = (cfg.get("anthropic_api_key") or "").strip()
     if k:
@@ -451,17 +444,6 @@ def _resolve_synthesis_credential(cfg: dict) -> tuple[str, str | None]:
     env = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if env:
         return "direct", env
-    # Fall through to relay only when the node is cloud-paired. Read the
-    # bearer via the same helper dashboard.py uses (``_read_cloud_token``);
-    # any failure (no token, OSS-only) returns ``("none", None)`` so the
-    # user-facing fallback stays the existing "no key" stub.
-    try:
-        import dashboard as _d
-        tok = (_d._read_cloud_token() or "").strip()
-    except Exception:
-        tok = ""
-    if tok.startswith("cm_"):
-        return "relay", tok
     return "none", None
 
 
@@ -521,41 +503,6 @@ def _synthesize_via_anthropic(
     return text or f"{len(rows)} rows.", tokens
 
 
-def _synthesize_via_relay(
-    cm_token: str, title: str, hint: str, rows: list[dict]
-) -> tuple[str, int]:
-    """Relay-mode call to ``ingest.clawmetry.com/api/insights/synthesize``.
-
-    The cloud service runs the LLM call on the user's behalf using its
-    pooled Anthropic key and bills against the paired plan. Expected
-    response shape: ``{"text": "...", "tokens": <int>}``. Any non-2xx or
-    network error raises and the caller falls back to the stub narrative.
-    """
-    body = {
-        "model": SYNTHESIS_MODEL,
-        "max_tokens": 220,
-        "title": title,
-        "hint": hint,
-        "rows": rows[:20],  # cap mirrors direct path
-        "prompt": _build_synthesis_prompt(title, hint, rows),
-    }
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {cm_token}",
-    }
-    req = urllib.request.Request(
-        RELAY_SYNTHESIZE_URL,
-        data=json.dumps(body).encode("utf-8"),
-        headers=headers,
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=SYNTHESIS_TIMEOUT_SECS) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    text = (data.get("text") or "").strip()
-    tokens = int(data.get("tokens") or 0)
-    return text or f"{len(rows)} rows.", tokens
-
-
 def _synthesize_narrative(
     secret: str,
     title: str,
@@ -564,13 +511,11 @@ def _synthesize_narrative(
     mode: str = "direct",
 ) -> tuple[str, int]:
     """Sonnet → ≤3-sentence narrative. Returns ``(narrative, tokens_used)``;
-    falls back to ``"<n> rows."`` on any error. ``mode`` selects between
-    the direct Anthropic call and the cloud relay (#1420 P0b)."""
+    falls back to ``"<n> rows."`` on any error. Local-only build supports
+    only the direct Anthropic call."""
     if not rows:
         return "no data this week.", 0
     try:
-        if mode == "relay":
-            return _synthesize_via_relay(secret, title, hint, rows)
         return _synthesize_via_anthropic(secret, title, hint, rows)
     except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as exc:
         log.warning("insights: synthesis failed for %r (mode=%s): %s", title, mode, exc)

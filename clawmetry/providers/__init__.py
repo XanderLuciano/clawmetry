@@ -39,39 +39,17 @@ def init_providers(
     fleet_db: str = "",
 ) -> ClawMetryDataProvider:
     """
-    Initialize built-in providers and set the active one.
+    Initialize the local provider and set it active.
     Called once at dashboard startup after path detection.
+
+    Local-only: no Turso/cloud provider and no third-party entry-point
+    discovery. The only storage backend is the local disk.
     """
     from clawmetry.providers.local import LocalDataProvider
 
     register_provider("local", LocalDataProvider)
 
-    try:
-        from clawmetry.providers.turso import TursoDataProvider
-
-        register_provider("turso", TursoDataProvider)
-    except Exception as e:
-        logger.debug("Turso provider not available: %s", e)
-
-    # Load 3rd-party providers via entry points
-    try:
-        import importlib.metadata
-
-        for ep in importlib.metadata.entry_points(group="clawmetry.providers"):
-            try:
-                cls = ep.load()
-                register_provider(ep.name, cls)
-                logger.info(f"Loaded provider plugin: {ep.name!r}")
-            except Exception as e:
-                logger.warning(f"Failed to load provider {ep.name!r}: {e}")
-    except Exception:
-        pass
-
-    provider_name = os.environ.get("CLAWMETRY_PROVIDER", "local")
-    if provider_name not in _registry:
-        provider_name = "local"
-
-    provider = _registry[provider_name](
+    provider = LocalDataProvider(
         sessions_dir=sessions_dir,
         log_dir=log_dir,
         workspace=workspace,

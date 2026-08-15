@@ -1879,29 +1879,12 @@ class LocalStore:
         if not event.get("ts"):
             raise ValueError("event must include 'ts'")
         # Defense-in-depth: scrub secret-shaped values before they rest in
-        # DuckDB (events are stored plaintext pre-E2E). Issue #2197.
+        # DuckDB (events are stored plaintext). Issue #2197.
         try:
             from clawmetry import redaction as _redaction
             event = _redaction.redact_event(event)
         except Exception:
             pass  # never let redaction block ingest
-        # Optional SIEM/syslog forward (Issue #2199). Off unless
-        # CLAWMETRY_SIEM_HOST is set; non-blocking enqueue, drops + counts
-        # if the bounded queue is full. Runs *after* redaction so secrets
-        # never leave via syslog either.
-        try:
-            from clawmetry import siem as _siem
-            _siem.forward_event(event)
-        except Exception:
-            pass  # never let the SIEM hook block ingest
-        # Optional OTLP/HTTP push forward (Pro feature; #2262 catalogue).
-        # Off unless CLAWMETRY_OTLP_ENDPOINT is set + tier unlocks
-        # otel_export. Same non-blocking-enqueue contract as SIEM.
-        try:
-            from clawmetry import otel_push as _otelp
-            _otelp.forward_event(event)
-        except Exception:
-            pass  # never let the OTLP push hook block ingest
         with self._ring_lock:
             if len(self._ring) >= RING_MAX:
                 self._dropped += 1
