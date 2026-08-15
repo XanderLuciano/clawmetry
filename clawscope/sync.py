@@ -291,6 +291,51 @@ CONFIG_FILE = CONFIG_DIR / "config.json"
 STATE_FILE = CONFIG_DIR / "sync-state.json"
 LOG_FILE = CONFIG_DIR / "sync.log"
 
+CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+log = logging.getLogger("clawscope-sync")
+log.setLevel(logging.INFO)
+if not log.handlers:
+    _fmt = logging.Formatter("%(asctime)s [clawscope-sync] %(levelname)s %(message)s")
+    _sh = logging.StreamHandler(sys.stdout)
+    _sh.setFormatter(_fmt)
+    log.addHandler(_sh)
+    # If stdout is already redirected to LOG_FILE (e.g. launchd), skip the
+    # FileHandler to avoid duplicate lines.
+    _stdout_is_log = False
+    try:
+        if hasattr(sys.stdout, "fileno"):
+            _stdout_stat = os.fstat(sys.stdout.fileno())
+            _log_stat = os.stat(str(LOG_FILE))
+            _stdout_is_log = (
+                _stdout_stat.st_dev == _log_stat.st_dev
+                and _stdout_stat.st_ino == _log_stat.st_ino
+            )
+    except Exception:
+        pass
+    if not _stdout_is_log:
+        try:
+            _fh = logging.FileHandler(str(LOG_FILE), encoding="utf-8")
+            _fh.setFormatter(_fmt)
+            log.addHandler(_fh)
+        except Exception:
+            pass
+    log.propagate = False
+
+# ── Daemon-error → DuckDB event handler constants (PRD #1133 layer 4) ──
+_DAEMON_ERROR_AGENT_ID = "clawscope-daemon"
+_DAEMON_ERROR_AGENT_TYPE = "clawscope"
+_DAEMON_ERROR_EVENT_TYPE = "daemon.error"
+_DAEMON_ERROR_DEDUP_PREFIX_LEN = 80
+_DAEMON_ERROR_DEDUP_BUCKET_SEC = 60
+
+# ── Gateway process metric capture (issue #852 follow-up) ──
+GATEWAY_METRIC_INTERVAL_SEC = 30
+GATEWAY_METRIC_DEDUP_WINDOW_SEC = 300        # 5 min
+GATEWAY_METRIC_DEDUP_RSS_TOLERANCE_MB = 5.0  # don't re-write within ±5 MB
+GATEWAY_METRIC_DEDUP_CPU_TOLERANCE_PCT = 2.0  # don't re-write within ±2% CPU
+_LAST_GATEWAY_METRIC_TS: float | None = None
+_LAST_GATEWAY_METRIC: dict | None = None
+
 POLL_INTERVAL = 15  # seconds between sync cycles
 STREAM_INTERVAL = 2  # seconds between real-time stream pushes
 
@@ -2384,6 +2429,46 @@ def sync_sessions_recent(
 # and misses every real message.
 
 
+# Directory names under ``~/.openclaw/<channel>/`` that hold conversation
+# transcripts, keyed by channel provider. The sync daemon tails any of these
+# that are present; a missing one is silently skipped.
+_CHANNEL_DIRS: tuple[str, ...] = (
+    "telegram",
+    "signal",
+    "whatsapp",
+    "discord",
+    "slack",
+    "irc",
+    "imessage",
+    "webchat",
+    "googlechat",
+    "msteams",
+    "bluebubbles",
+    "matrix",
+    "mattermost",
+    "line",
+    "nostr",
+    "twitch",
+    "feishu",
+    "zalo",
+    "tlon",
+    "synologychat",
+    "nextcloudtalk",
+    "clickclack",
+    "buzz",
+)
+
+# Filenames inside ``~/.openclaw/<channel>/`` that are NOT conversation
+# transcripts — they're per-adapter bookkeeping (offset trackers, schema
+# manifests, etc.). Skip them so we don't crash on JSON-object-per-file
+# layouts and don't pollute ``events`` with daemon plumbing.
+_CHANNEL_NON_TRANSCRIPT_BASENAMES: frozenset[str] = frozenset({
+    "update-offset-default.json",
+    "schema.json",
+    "manifest.json",
+})
+
+
 def _list_channel_transcripts(channel_dir: str) -> list[str]:
     """Return paths to all *transcript* files under a single channel dir.
 
@@ -3304,6 +3389,52 @@ def cron_schedule_to_cli_args(schedule):
     return [], "unsupported schedule kind: %r" % kind
 
 
+CRON_STATE_HEARTBEAT_SEC = 300  # 5 minutes
+
+
+def _openclaw_state_sqlite() -> Path:
+    """Path to OpenClaw v2026.6.5+ consolidated state DB."""
+    return Path(_get_openclaw_dir()) / "state" / "openclaw.sqlite"
+
+
+def _load_jobs_from_state_sqlite() -> list | None:
+    """Read cron job definitions from OpenClaw v2026.6.5+ state/openclaw.sqlite.
+
+    Returns a list of job dicts in the same shape as the legacy jobs.json
+    ``jobs`` array, or None when the DB is absent or unreadable.
+    """
+    db = _openclaw_state_sqlite()
+    if not db.exists():
+        return None
+    try:
+        import sqlite3
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+        try:
+            rows = conn.execute("SELECT job_json, state_json FROM cron_jobs").fetchall()
+        finally:
+            conn.close()
+        jobs: list = []
+        for job_json_str, state_json_str in rows:
+            try:
+                j = json.loads(job_json_str) if job_json_str else {}
+            except Exception:
+                continue
+            if not isinstance(j, dict):
+                continue
+            try:
+                j_state = json.loads(state_json_str) if state_json_str else {}
+            except Exception:
+                j_state = {}
+            # Merge runtime state into top-level dict to match flat-file shape
+            if isinstance(j_state, dict) and j_state and "state" not in j:
+                j["state"] = j_state
+            jobs.append(j)
+        return jobs
+    except Exception as e:
+        log.debug("sync_crons: SQLite fallback load error: %s", e)
+        return None
+
+
 def sync_crons(config: dict, state: dict, paths: dict) -> int:
     """Sync cron job definitions to cloud.
 
@@ -3324,25 +3455,32 @@ def sync_crons(config: dict, state: dict, paths: dict) -> int:
     # Stored as list (not tuple) because JSON round-trip turns tuples into lists.
     job_dedup: dict = state.setdefault("cron_state_dedup", {})
 
-    # Find cron jobs.json
+    # Find cron jobs.json; fall back to state/openclaw.sqlite for OpenClaw v2026.6.5+
     Path.home()
     cron_candidates = [
         Path(_get_openclaw_dir()) / "cron" / "jobs.json",
         Path(_get_openclaw_dir()) / "agents" / "main" / "cron" / "jobs.json",
     ]
     cron_file = next((str(p) for p in cron_candidates if p.exists()), None)
+    _sqlite_jobs: list | None = None
     if not cron_file:
-        _record_sync_progress("crons", 0, 0)  # terminal: no cron file, nothing to sync
-        return 0
+        _sqlite_jobs = _load_jobs_from_state_sqlite()
+        if _sqlite_jobs is None:
+            _record_sync_progress("crons", 0, 0)  # terminal: no cron file, nothing to sync
+            return 0
 
     try:
         import hashlib
 
-        raw = open(cron_file, "rb").read()
-        h = hashlib.md5(raw).hexdigest()
-        file_unchanged = h == last_hash
-        data = json.loads(raw)
-        jobs = data.get("jobs", []) if isinstance(data, dict) else data
+        if _sqlite_jobs is not None:
+            jobs = _sqlite_jobs
+            h, file_unchanged = "", False
+        else:
+            raw = open(cron_file, "rb").read()
+            h = hashlib.md5(raw).hexdigest()
+            file_unchanged = h == last_hash
+            data = json.loads(raw)
+            jobs = data.get("jobs", []) if isinstance(data, dict) else data
 
         now_ts = time.time()
         events = []
@@ -3586,6 +3724,64 @@ def _parse_cron_run_line(line: str, job_id: str, node_id: str) -> dict | None:
     return run
 
 
+def _sync_cron_runs_from_state_sqlite(config: dict, state: dict, store) -> int:
+    """Ingest new cron_run_logs rows from OpenClaw v2026.6.5+ state/openclaw.sqlite.
+
+    Uses rowid as an append-only cursor (persisted in
+    state["cron_sqlite_run_last_rowid"]) so each daemon cycle only processes
+    rows it hasn't seen yet. Returns the count of newly ingested rows.
+    """
+    db = _openclaw_state_sqlite()
+    if not db.exists():
+        return 0
+    node_id = config.get("node_id", "") if isinstance(config, dict) else ""
+    last_rowid = int(state.get("cron_sqlite_run_last_rowid", 0))
+    try:
+        import sqlite3
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+        try:
+            rows = conn.execute(
+                "SELECT rowid, entry_json FROM cron_run_logs"
+                " WHERE rowid > ? ORDER BY rowid",
+                (last_rowid,),
+            ).fetchall()
+        finally:
+            conn.close()
+    except Exception as e:
+        log.debug("sync_cron_runs: SQLite fallback error: %s", e)
+        return 0
+    n_ingested = 0
+    max_rowid = last_rowid
+    for rowid, entry_json_str in rows:
+        max_rowid = max(max_rowid, rowid)
+        try:
+            entry = json.loads(entry_json_str) if entry_json_str else {}
+        except Exception:
+            continue
+        if not isinstance(entry, dict):
+            continue
+        job_id = str(
+            entry.get("job_id") or entry.get("jobId")
+            or entry.get("cron_job_id") or entry.get("cronJobId")
+            or ""
+        )
+        run = _parse_cron_run_line(json.dumps(entry), job_id, node_id)
+        if run is None:
+            continue
+        try:
+            store.ingest_cron_run(run)
+            n_ingested += 1
+        except Exception as e_in:
+            log.debug(
+                "sync_cron_runs: sqlite ingest failed for rowid %d: %s", rowid, e_in
+            )
+    if max_rowid > last_rowid:
+        state["cron_sqlite_run_last_rowid"] = max_rowid
+    if n_ingested:
+        log.debug("sync_cron_runs: SQLite fallback ingested %d rows", n_ingested)
+    return n_ingested
+
+
 def sync_cron_runs(config: dict, state: dict, paths: dict) -> int:
     """Ingest new lines from ``~/.openclaw/cron/runs/*.jsonl`` into
     ``cron_runs`` in the local DuckDB store.
@@ -3612,7 +3808,13 @@ def sync_cron_runs(config: dict, state: dict, paths: dict) -> int:
     offsets: dict = state.setdefault("cron_run_offsets", {})
     runs_dirs = _cron_run_dirs()
     if not runs_dirs:
-        return 0
+        # OpenClaw v2026.6.5+ stores run logs in state/openclaw.sqlite
+        try:
+            store = _ls.get_store()
+        except Exception as e:
+            log.debug("sync_cron_runs: get_store failed: %s", e)
+            return 0
+        return _sync_cron_runs_from_state_sqlite(config, state, store)
 
     try:
         store = _ls.get_store()
@@ -3621,11 +3823,14 @@ def sync_cron_runs(config: dict, state: dict, paths: dict) -> int:
         return 0
 
     n_ingested = 0
+    found_jsonl = False
     for runs_dir in runs_dirs:
         try:
             jsonl_files = sorted(runs_dir.glob("*.jsonl"))
         except OSError:
             continue
+        if jsonl_files:
+            found_jsonl = True
         for fpath in jsonl_files:
             try:
                 job_id = fpath.stem  # filename without ``.jsonl``
@@ -3665,6 +3870,11 @@ def sync_cron_runs(config: dict, state: dict, paths: dict) -> int:
             except Exception as e_f:
                 log.debug("sync_cron_runs: file %s failed: %s", fpath, e_f)
                 continue
+    # OpenClaw v2026.6.5+ stores run logs in state/openclaw.sqlite; if the
+    # legacy jsonl dirs exist but contain no transcripts, ingest from the
+    # consolidated state DB instead.
+    if not found_jsonl:
+        n_ingested += _sync_cron_runs_from_state_sqlite(config, state, store)
     if n_ingested:
         log.debug("sync_cron_runs: ingested %d new rows", n_ingested)
     return n_ingested
@@ -3682,9 +3892,12 @@ _RUN_LEDGER_SRC_COLS = (
 
 def _openclaw_task_ledger_paths() -> list[Path]:
     """Candidate locations of OpenClaw's run ledger SQLite, newest layout
-    first. OpenClaw 2026.5.x writes ``~/.openclaw/tasks/runs.sqlite``."""
+    first. OpenClaw v2026.6.5+ stores the task ledger in the consolidated
+    ``state/openclaw.sqlite`` (``task_runs`` table); older releases used
+    ``~/.openclaw/tasks/runs.sqlite``."""
     oc = Path(_get_openclaw_dir())
     return [
+        oc / "state" / "openclaw.sqlite",
         oc / "tasks" / "runs.sqlite",
         Path("/root/.openclaw/tasks/runs.sqlite"),
         Path("/sandbox/.openclaw/tasks/runs.sqlite"),
@@ -10151,6 +10364,7 @@ def run_daemon() -> None:
             # entirely — the user observed "I message Diya on Telegram and
             # ClawScope shows nothing in Brain." Failure is non-fatal: the
             # next cycle will retry from the saved offset.
+            ev = 0
             try:
                 ev += sync_channel_messages(config, state, paths)
             except Exception as _ce:
