@@ -43,6 +43,10 @@ useSeoMeta({
       </UDashboardSidebar>
 
       <UDashboardPanel>
+        <template #header>
+          <UDashboardNavbar title="clawmetry" />
+        </template>
+
         <template #body>
           <NuxtPage />
         </template>
