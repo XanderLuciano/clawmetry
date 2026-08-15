@@ -57,15 +57,104 @@ when the tap is disabled, but future scope grants start working immediately.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import logging
 import os
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Callable, Iterable
 
 log = logging.getLogger("clawscope-sync")  # share the daemon logger sink
+
+
+# ── Device identity (ed25519) for WS operator pairing ───────────────────
+#
+# The gateway grants the shared-secret token full operator scopes over HTTP
+# only. Over WebSocket, an operator client must present a stable *device
+# identity* and be approved via ``openclaw devices approve``. We generate +
+# persist an ed25519 keypair; on approval the gateway issues a device token,
+# which we cache and reuse on subsequent connects.
+
+_IDENTITY_FILE = Path.home() / ".clawscope" / "device-identity.json"
+_DEVICE_TOKEN_FILE = Path.home() / ".clawscope" / "device-token.json"
+
+
+def _b64u(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).decode().rstrip("=")
+
+
+def _b64u_dec(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def _load_or_create_device_identity() -> dict:
+    """Return a stable device identity {deviceId, publicKey, privateSeed}.
+
+    Loads the persisted keypair, or generates + saves a fresh ed25519 pair
+    (owner-only 0o600 perms on the private material).
+    """
+    if _IDENTITY_FILE.exists():
+        try:
+            data = json.loads(_IDENTITY_FILE.read_text())
+            if all(k in data for k in ("deviceId", "publicKey", "privateSeed")):
+                return data
+        except (OSError, ValueError):
+            pass
+    from cryptography.hazmat.primitives import serialization as _ser
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    priv = Ed25519PrivateKey.generate()
+    raw_pub = priv.public_key().public_bytes(_ser.Encoding.Raw, _ser.PublicFormat.Raw)
+    data = {
+        "deviceId": hashlib.sha256(raw_pub).hexdigest(),
+        "publicKey": _b64u(raw_pub),
+        "privateSeed": _b64u(priv.private_bytes(_ser.Encoding.Raw, _ser.PrivateFormat.Raw, _ser.NoEncryption())),
+    }
+    _IDENTITY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(str(_IDENTITY_FILE), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f)
+    except OSError:
+        pass
+    return data
+
+
+def _sign_device_payload(private_seed_b64: str, payload: str) -> str:
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    priv = Ed25519PrivateKey.from_private_bytes(_b64u_dec(private_seed_b64))
+    return _b64u(priv.sign(payload.encode("utf-8")))
+
+
+def _build_device_auth_payload_v2(
+    device_id: str, client_id: str, client_mode: str, role: str,
+    scopes: list[str], signed_at_ms: int, token: str, nonce: str,
+) -> str:
+    return "|".join([
+        "v2", device_id, client_id, client_mode, role,
+        ",".join(scopes), str(signed_at_ms), token or "", nonce,
+    ])
+
+
+def _load_device_token() -> str | None:
+    try:
+        return json.loads(_DEVICE_TOKEN_FILE.read_text()).get("deviceToken")
+    except (OSError, ValueError):
+        return None
+
+
+def _store_device_token(token: str) -> None:
+    _DEVICE_TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(str(_DEVICE_TOKEN_FILE), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump({"deviceToken": token}, f)
+    except OSError:
+        pass
 
 
 # ── Defaults & config ────────────────────────────────────────────────────
@@ -340,6 +429,7 @@ class GatewayTap:
         self.frames_seen = 0
         self.rows_written = 0
         self.last_error: str | None = None
+        self._last_pairing_request_id: str | None = None
 
     # ── lifecycle ──────────────────────────────────────────────────────
 
@@ -410,19 +500,30 @@ class GatewayTap:
         ws = websocket.create_connection(f"{ws_url}/", timeout=10)
         ws.settimeout(30)
 
-        # Drain initial challenge frame (if any). Best-effort — some
-        # gateway builds push it, some don't.
-        try:
-            ws.settimeout(2)
-            ws.recv()
-        except Exception:
-            pass
+        # Read the pre-connect challenge (nonce) — required to sign the
+        # device auth payload. Loop over any pre-connect frames until we
+        # see ``connect.challenge``.
+        nonce = None
+        ws.settimeout(5)
+        for _ in range(5):
+            try:
+                frame = json.loads(ws.recv())
+            except Exception:
+                continue
+            if frame.get("type") == "event" and frame.get("event") == "connect.challenge":
+                nonce = frame.get("payload", {}).get("nonce")
+                break
         ws.settimeout(30)
 
-        # Connect handshake. Negotiate the widest protocol range we know
-        # (3..4): older gateways speak only 3, OpenClaw 2026.5.28+ requires
-        # 4 — sending a 3..3 window makes the newer gateway reject the
-        # handshake with `protocol-mismatch`.
+        # Device identity + pairing. Present a stable ed25519 identity and
+        # request operator.read (least privilege). Use a cached device token
+        # if we have one; otherwise fall back to the shared-secret token,
+        # which the gateway uses to mint the pending pairing request.
+        identity = _load_or_create_device_identity()
+        device_token = _load_device_token()
+        signed_at_ms = int(time.time() * 1000)
+        auth_token = device_token or self.token or ""
+
         cid = f"clawscope-tap-{uuid.uuid4().hex[:8]}"
         connect_params = {
             "minProtocol": 3,
@@ -435,12 +536,23 @@ class GatewayTap:
                 "instanceId": cid,
             },
             "role": "operator",
-            "scopes": ["operator.admin", "operator.read"],
+            "scopes": ["operator.read"],
         }
-        # Only send `auth` when we actually have a token — a no-auth
-        # gateway (auth.mode = "none") rejects/ignores an empty token block,
-        # and we must never claim credentials we don't have.
-        if self.token:
+        if nonce:
+            payload = _build_device_auth_payload_v2(
+                identity["deviceId"], "cli", "cli", "operator",
+                ["operator.read"], signed_at_ms, auth_token, nonce,
+            )
+            connect_params["device"] = {
+                "id": identity["deviceId"],
+                "publicKey": identity["publicKey"],
+                "signature": _sign_device_payload(identity["privateSeed"], payload),
+                "signedAt": signed_at_ms,
+                "nonce": nonce,
+            }
+        if device_token:
+            connect_params["auth"] = {"deviceToken": device_token}
+        elif self.token:
             connect_params["auth"] = {"token": self.token}
         connect_msg = {
             "type": "req",
@@ -451,31 +563,50 @@ class GatewayTap:
         ws.send(json.dumps(connect_msg))
 
         granted: list[str] = []
+        session_keys: list[str] = []
         for _ in range(10):
             r = json.loads(ws.recv())
             if r.get("type") == "res" and r.get("id") == cid:
                 if not r.get("ok"):
+                    err = r.get("error", {}) or {}
+                    if err.get("code") == "NOT_PAIRED" or (err.get("details", {}) or {}).get("code") == "PAIRING_REQUIRED":
+                        details = err.get("details", {}) or {}
+                        req_id = details.get("requestId", "?")
+                        if req_id != self._last_pairing_request_id:
+                            self._last_pairing_request_id = req_id
+                            log.warning(
+                                "gateway WS tap: device pairing required — "
+                                "approve with `openclaw devices approve %s` "
+                                "(deviceId=%s, role=operator, scopes=operator.read)",
+                                req_id, identity["deviceId"],
+                            )
+                        raise RuntimeError("device pairing required (not yet approved)")
                     raise RuntimeError(
                         f"gateway connect rejected: "
-                        f"{r.get('error', {}).get('message', 'unknown')}"
+                        f"{err.get('message', 'unknown')}"
                     )
-                granted = (
-                    r.get("payload", {}).get("auth", {}).get("scopes") or []
-                )
+                auth = r.get("payload", {}).get("auth", {}) or {}
+                granted = auth.get("scopes") or []
+                if auth.get("deviceToken"):
+                    _store_device_token(auth["deviceToken"])
+                # Collect recently-active session keys for per-session
+                # message subscriptions.
+                for agent in (r.get("payload", {}).get("snapshot", {}).get("agents") or []):
+                    for sess in (agent.get("sessions", {}).get("recent") or []):
+                        k = sess.get("key")
+                        if k and k not in session_keys:
+                            session_keys.append(k)
                 break
         else:
             raise RuntimeError("gateway never replied to connect")
 
-        # Best-effort subscribe. The gateway pushes some events
-        # (`health`) without subscription, but per-channel message
-        # bodies require explicit subscribe — and require
-        # `operator.read` scope. We log loudly but DON'T abort if the
-        # subscribe is rejected: the tap still sees `health` channel
-        # snapshots and any future-protocol push events.
-        sub_methods = (
-            ("sessions.messages.subscribe", {}),
-            ("sessions.subscribe", {}),
-        )
+        # Best-effort subscribe. ``sessions.subscribe`` (no params) is the
+        # global session-list subscription; per-session message bodies need
+        # ``sessions.messages.subscribe`` with a ``key``. Subscribe to the
+        # global list plus the recently-active session keys from the snapshot.
+        sub_methods = [("sessions.subscribe", {})]
+        for key in session_keys:
+            sub_methods.append(("sessions.messages.subscribe", {"key": key}))
         sub_ok = False
         for method, params in sub_methods:
             sid = f"sub-{uuid.uuid4().hex[:6]}"
@@ -499,11 +630,7 @@ class GatewayTap:
                         else:
                             err = r.get("error", {}).get("message", "?")
                             log.warning(
-                                "gateway WS tap: %s rejected (%s) — "
-                                "inbound channel bodies will not arrive "
-                                "until OpenClaw grants `operator.read` "
-                                "scope to the gateway token. See "
-                                "openclaw/openclaw issue tracker.",
+                                "gateway WS tap: %s rejected (%s)",
                                 method, err,
                             )
                         break
