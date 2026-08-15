@@ -13,25 +13,35 @@ export default defineNuxtConfig({
 
   compatibilityDate: '2025-01-15',
 
-  // Local-only backend API. `apiBase` defaults to `/api` (same origin); in dev
-  // the Nitro proxy below forwards `/api` + `/static` to the Flask backend on
-  // :8900. Exposed via `public` so `useApi` can build URLs in both the browser
-  // and during SSR.
+  // Local-only backend API. `apiBase` is same-origin (`/api`). The Flask
+  // backend is now API-only (no HTML) and runs on :8901 as the `clawlytics`
+  // PM2 app. `devProxy` covers dev; `routeRules` covers the production SSR
+  // server so `/api/**` is forwarded to Flask in both modes.
   runtimeConfig: {
     public: {
       apiBase: '/api'
-    }
+    },
+    // Flask API target, overridable via NUXT_BACKEND_ORIGIN env at deploy.
+    backendOrigin: 'http://127.0.0.1:8901'
   },
 
   nitro: {
     devProxy: {
       '/api': {
-        target: 'http://localhost:8900',
+        target: 'http://localhost:8901',
         changeOrigin: true
       },
       '/static': {
-        target: 'http://localhost:8900',
+        target: 'http://localhost:8901',
         changeOrigin: true
+      }
+    },
+    routeRules: {
+      '/api/**': {
+        proxy: `${process.env.NUXT_BACKEND_ORIGIN || 'http://127.0.0.1:8901'}/api/**`
+      },
+      '/static/**': {
+        proxy: `${process.env.NUXT_BACKEND_ORIGIN || 'http://127.0.0.1:8901'}/static/**`
       }
     }
   },
